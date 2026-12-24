@@ -22,7 +22,7 @@ class Quick extends Stage {
   }
   clock() { return this.gone * 1000; } // the game's own seconds, however fast it's played
   wait(ms) { this.gone += ms / 1000; return Promise.resolve(); }
-  async loop(fn) { for (let sum = 0, n = 0; ;) { this.look(); this.player?.(); sum += this.dt; this.gone += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
+  async loop(fn, until = () => Infinity) { for (let sum = 0, n = 0; ;) { this.look(); this.player?.(); if (until() < Infinity) return sum; sum += this.dt; this.gone += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
   q(sel) { return this.root.querySelector(sel); }
   // Has a look at the screen each time it's changed, and notes what doesn't fit.
   look() {

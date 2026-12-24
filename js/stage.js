@@ -23,6 +23,9 @@ globalThis.addEventListener?.('pointerdown', ev => { last = { ...last, x: ev.cli
 globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev), number: /^\d$/.test(ev.key) ? clock() : -1e9, sent: ev.key === 'Enter' && clock() - last.number < 1500 }; }, true);
 const NEW = 350, SHORT = 200; // ms: how long a control is new for, and the shortest hold that was meant
 export const clock = () => performance.now() * FAST();
+// When a press was let go, on the clock the frames go by. A phone that's busy says so late. (After a sleep the two clocks
+// can part, and then it's now.)
+const when = ev => { const now = performance.now(), t = ev.timeStamp; return t <= now && t > now - 500 ? t : now; };
 // The press going on now is the second half of a double tap, on something that only came up (at `up`) with the first half.
 // A quick press anywhere else counts.
 export const hurried = (up, now = clock()) => last.again && now - up < NEW;
@@ -63,18 +66,20 @@ export class Stage {
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
   clock() { return clock(); }
   // Calls fn(seconds since last time, seconds so far) every frame until it returns true. A slow phone gets all the time
-  // that went by, in steps no longer than a slow frame. Time away from the page doesn't count.
-  loop(fn) {
+  // that went by, in steps no longer than a slow frame. Time away from the page doesn't count. until() is when it was all
+  // over, once it is: the last step goes no further than that, and goes back if a frame has already been past it.
+  loop(fn, until = () => Infinity) {
     return new Promise(done => {
       let was = performance.now(), sum = 0;
       const frame = now => {
         if (!this.on) return;
-        let left = Math.max(0, Math.min(.5, (now - Math.max(was, this.back)) / 1000)); was = now;
+        const end = until(), over = end < Infinity;
+        let left = Math.max(over ? -Math.min(.5, sum / FAST()) : 0, Math.min(.5, ((over ? end : now) - (end < this.back ? was : Math.max(was, this.back))) / 1000)); was = now;
         do {
           const dt = Math.min(.05, left); left -= dt; sum += dt * FAST();
           if (fn(dt * FAST(), sum)) { done(sum); return; }
         } while (left > 1e-6 && this.on);
-        requestAnimationFrame(frame);
+        if (over) done(sum); else requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
@@ -114,7 +119,8 @@ export class Stage {
     await this.choose([[label, 1, 'main last']]);
     return result;
   }
-  // One big button that's held down, by one finger or key at a time. onDown and onUp are called once each. A press too
+  // One big button that's held down, by one finger or key at a time. onDown and onUp are called once each, onUp with the
+  // moment it was let go, for loop: what counts is what the screen had got to then, not by the next frame. A press too
   // short to be meant calls slip instead of onUp, if there is one. `beside` is another button, to its left.
   hold(label, onDown, onUp, { slip, beside } = {}) {
     const b = h(`<button type="button" class="btn big hold">${label}</button>`);
@@ -126,19 +132,19 @@ export class Stage {
       // On a button that's only just come up, it counts once the button's been there long enough, if it's still held.
       if (this.early()) this.wait(NEW - (this.clock() - this.up)).then(start); else start();
     };
-    const lift = who => {
+    const lift = (ev, who) => {
       if (by == null || (who != null && by.who !== who)) return;
       const held = since == null ? null : this.clock() - since; by = since = null; b.classList.remove('down');
-      if (held != null) (slip && held < SHORT ? slip : onUp)();
+      if (held != null) (slip && held < SHORT ? slip : onUp)(when(ev));
     };
     this.listen(b, 'pointerdown', ev => { if (ev.button > 0 || by != null) return; try { b.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } press(ev.pointerId, ev); });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.listen(b, t, ev => lift(ev.pointerId));
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.listen(b, t, ev => lift(ev, ev.pointerId));
     this.listen(b, 'contextmenu', ev => ev.preventDefault());
     // Space holds it from anywhere but another button or link, and Enter when it has the focus.
     this.listen(window, 'keydown', ev => { const on = control(ev); if (b.isConnected && (on === b ? goes(ev) : !on && ev.key === ' ')) { if (ev.repeat) ev.preventDefault(); else press(ev.key, ev); } });
-    this.listen(window, 'keyup', ev => lift(ev.key));
-    this.listen(window, 'blur', () => lift());
-    this.listen(document, 'visibilitychange', () => { if (document.hidden) lift(); });
+    this.listen(window, 'keyup', ev => lift(ev, ev.key));
+    this.listen(window, 'blur', ev => lift(ev));
+    this.listen(document, 'visibilitychange', ev => { if (document.hidden) lift(ev); });
     if (beside) { const row = h('<div class="row n2"></div>'); row.append(beside, b); this.show(row); } else this.show(b);
     return b;
   }

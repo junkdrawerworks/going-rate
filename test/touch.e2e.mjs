@@ -92,6 +92,27 @@ const parts = {
     // Nor does sliding off. The finger that pressed does.
     await f.move(1, x, 200); await pause(p, 200); assert.equal(await say(p), 'Going up…'); await f.up(1); await said(p, /Going once/, 500);
   },
+  async 'what counts is when you let go, however slow the phone'(p) {
+    // The same hold, drawn at 60 frames a second and at 22, on a clock that's moved on by hand. `late` is how long the phone
+    // takes to say the finger's up: by then it may have drawn past it.
+    const held = async (id, ms, every, late) => {
+      await open(p, id); await pause(p, 50);
+      return p.evaluate(async ([ms, every, late]) => {
+        let t = performance.now(), at = null; const due = [], b = document.querySelector('.hold'), point = type => b.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true, cancelable: true }));
+        performance.now = () => t; Object.defineProperty(Event.prototype, 'timeStamp', { get: () => at ?? t }); window.requestAnimationFrame = f => due.push(f);
+        const breath = () => new Promise(done => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); });
+        const start = t; point('pointerdown'); await breath();
+        for (let n = 1; start + n * every < start + ms + late; n++) { t = start + n * every; for (const f of due.splice(0)) f(t); await breath(); }
+        t = start + ms + late; at = start + ms; point('pointerup'); at = null; t += every; for (const f of due.splice(0)) f(t); await breath();
+        return Number(document.querySelector('.wheels, .ask').textContent.replace(/[^\d.]/g, ''));
+      }, [ms, every, late]);
+    };
+    await p.addInitScript(() => { let a = 7; Math.random = () => { a = a + 1831565813 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
+    for (const [id, ms, near] of [['fill-er-up', 3100, .021], ['paddle-up', 900, 1]]) {
+      const all = []; for (const [every, late] of [[1000 / 60, 0], [45, 0], [45, 40], [1000 / 60, 30]]) all.push(await held(id, ms, every, late));
+      assert.ok(all[0] > 10 && Math.max(...all) - Math.min(...all) <= near, `${id}: ${all}`);
+    }
+  },
   async 'going away ends a hold'(p, c) {
     const f = await hand(p, c); await open(p, 'paddle-up'); await f.down(1, ...await middle(p, '.hold')); await pause(p, 400);
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });

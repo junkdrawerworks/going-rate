@@ -11,7 +11,7 @@ import { layout, swing } from '../js/games/measure-up.js';
 import { placed, flock } from '../js/games/pecking-order.js';
 import { extension, hits, caller } from '../js/games/wrong-number.js';
 import { ride, TOP, WRONG } from '../js/games/going-up.js';
-import { flow, drip, grade } from '../js/games/fill-er-up.js';
+import { flow, pumped, drip, grade } from '../js/games/fill-er-up.js';
 import { limitFor, load, best } from '../js/games/moving-day.js';
 import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
 import { Stage, aloud } from '../js/stage.js';
@@ -72,6 +72,7 @@ test('Going Up: enough floors, nothing twice, never a coin toss', () => seeds(20
   for (let i = 1; i < l.length; i++) assert.ok(Math.max(l[i].price, l[i - 1].price) / Math.min(l[i].price, l[i - 1].price) > 1.1);
 }));
 test('Fill ’Er Up: it opens up, and the drip is small', () => { assert.ok(flow(0) === 1 && flow(1) < flow(2) && flow(9) === 8); seeds(100, rnd => { const d = drip(3, rnd); assert.ok(d > 0 && d < .5); }); assert.deepEqual([-.01, 0, .1, .11, 1, 1.01].map(grade), [0, 3, 3, 2, 2, 1]); });
+test('Fill ’Er Up: what’s been pumped is the flow, added up', () => { for (const end of [.5, 2.5, 6]) { let v = 0; for (let t = .0005; t < end; t += .001) v += flow(t) * .001; assert.ok(Math.abs(pumped(end) - v) < .005, `${end}: ${v}`); } });
 test('Moving Day: something always fits, and the edges are right', () => {
   seeds(500, rnd => { const p = draw(rnd, 6, ['good', 'grand']).map(i => i.price); for (const s of [.35, .5, .65, .8]) assert.ok(limitFor(p, s) >= Math.min(...p)); });
   assert.deepEqual([1000, 1001, 900, 899].map(t => load(t, 1000)), ['full', 'over', 'full', 'fine']);

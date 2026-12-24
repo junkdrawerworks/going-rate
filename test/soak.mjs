@@ -14,6 +14,7 @@ function clockwork() {
   let ids = 0; const real = setTimeout.bind(window);
   const V = globalThis.V = { t: 1000, frames: [], timers: [], heard: new Set(), hidden: false, rest: ms => new Promise(done => real(done, ms)) };
   performance.now = () => V.t;
+  Object.defineProperty(Event.prototype, 'timeStamp', { get: () => V.t });
   window.requestAnimationFrame = f => { V.frames.push(f); return ++ids; };
   window.setTimeout = (f, ms = 0, ...a) => { V.timers.push({ at: V.t + (ms || 0), f, a, id: ++ids }); return ids; };
   window.clearTimeout = id => { V.timers = V.timers.filter(x => x.id !== id); };

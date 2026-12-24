@@ -5,6 +5,8 @@ import * as sound from '../sound.js';
 
 // Dollars a second, t seconds into a squeeze: a trickle that opens right up.
 export const flow = t => 1 + 7 * Math.min(1, t / 2.5) ** 1.5;
+// What that comes to after t seconds, however many frames they were drawn in.
+export const pumped = t => t < 2.5 ? t + 7 * (t / 2.5) ** 2.5 : 9.5 + 8 * (t - 2.5);
 // What the nozzle lets go after you do.
 export const drip = (t, rnd) => Math.round(flow(t) * (.01 + rnd() * .035) * 100) / 100;
 export const grade = left => left < 0 ? 0 : left <= .1 ? 3 : left <= 1 ? 2 : 1;
@@ -23,16 +25,16 @@ export default {
     let v = 0;
     const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / 3.199).toFixed(3); }; show();
     for (let go = 0; go < 2; go++) {
-      let on = false, t = 0, clicks = 0, slipped, answer;
+      const had = v; let off = Infinity, t = 0, clicks = 0, slipped, answer;
       s.say(go ? `${aloud(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
-      const start = () => { on = true; slipped = false; pump.classList.add('running'); s.say(''); answer(true); }, stop = () => { on = false; };
+      const start = () => { off = Infinity; slipped = false; pump.classList.add('running'); s.say(''); answer(true); }, stop = at => { off = at; };
       if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.press(leave, () => answer(false)); s.hold('Hold to top it off', start, stop, { beside: leave }); }
       // A tap on the first one isn't a squeeze: the pump goes back to nothing. A short second one is a real top-up.
-      else s.hold('Hold to pump', start, stop, { slip() { stop(); slipped = true; v = t = clicks = 0; show(); pump.classList.remove('running'); s.say('Hold it down to pump.'); } });
+      else s.hold('Hold to pump', start, stop, { slip() { slipped = true; v = t = clicks = 0; show(); pump.classList.remove('running'); s.say('Hold it down to pump.'); } });
       let pressed;
       do {
         pressed = await new Promise(done => { answer = done; });
-        if (pressed) await s.loop(dt => { if (slipped) return true; t += dt; v += flow(t) * dt; show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return !on || v > goal + 6; });
+        if (pressed) await s.loop(dt => { if (slipped) return true; t += dt; v = had + pumped(t); show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return v > goal + 6; }, () => off);
       } while (slipped);
       if (!pressed) break;
       s.ctl.replaceChildren(); pump.classList.remove('running'); pump.classList.add('dripping'); sound.thunk();
