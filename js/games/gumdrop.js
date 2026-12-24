@@ -4,10 +4,15 @@ import { card, reveal, money, h } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const W = 320, H = 400, R = 10, PEG = 4, CUPS = [100, 50, 250, 25, 250, 50, 100], CUP_TOP = 342;
-export const PEGS = Array.from({ length: 8 }, (_, row) => Array.from({ length: row % 2 ? 7 : 8 }, (_, i) => [(row % 2 ? 40 : 20) + i * 40, 70 + row * 33])).flat();
+// Six pegs to a row. Every other row is shifted half a gap, which puts its end pegs in the walls. A gap a ball can get
+// into has to be one it can get out of: the narrowest, from an end peg to the wall, is 22.7 for a ball 20 across.
+const GAP = W / 6, EDGE = GAP / 2;
+export const PEGS = Array.from({ length: 8 }, (_, row) => Array.from({ length: row % 2 ? 7 : 6 }, (_, i) => [(row % 2 ? 0 : EDGE) + i * GAP, 70 + row * 33])).flat();
 const DIV = W / CUPS.length;
+// A ball can be dropped from anywhere between the end pegs of the top row.
+export const aimed = x => Math.max(EDGE, Math.min(W - EDGE, x));
 // One step of the ball's fall. Returns 'peg' when it hits one.
-export function step(b, dt) {
+export function step(b, dt, pegs = PEGS) {
   let hit = '';
   b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
   const bounce = (px, py, rad) => {
@@ -17,14 +22,19 @@ export function step(b, dt) {
     b.x = px + nx * min; b.y = py + ny * min;
     if (vn < 0) { b.vx -= 1.5 * vn * nx; b.vy -= 1.5 * vn * ny; b.vx += (b.rnd() - .5) * 26; hit = 'peg'; }
   };
-  for (const [x, y] of PEGS) if (Math.abs(y - b.y) < 20) bounce(x, y, PEG);
+  if (!(b.y < b.slip)) for (const [x, y] of pegs) if (Math.abs(y - b.y) < 20) bounce(x, y, PEG);
   for (let i = 1; i < CUPS.length; i++) if (b.y > CUP_TOP - R) bounce(i * DIV, Math.max(CUP_TOP, Math.min(b.y, H)), 2);
   if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) * .5; }
   if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) * .5; }
+  // Whatever has caught it, a ball that's been no lower for a second slips past the pegs that are holding it.
+  if (!(b.y < (b.low ?? 0) + .5)) { b.low = b.y; b.still = 0; } else if ((b.still += dt) > 1) { b.still = 0; b.slip = b.y + R + PEG * 2; }
   return hit;
 }
+const DOWN = H - R - 4;
 export const cupAt = x => Math.max(0, Math.min(CUPS.length - 1, Math.floor(x / DIV)));
-export function fall(x, rnd) { const b = { x, y: 14, vx: 0, vy: 0, rnd }; for (let i = 0; i < 6000 && b.y < H - R - 4; i++) step(b, 1 / 240); return cupAt(b.x); }
+// A whole fall: the cup it lands in and the seconds it takes, or no cup (-1) if it isn't down in 12.
+export function drop(x, rnd, pegs) { const b = { x: aimed(x), y: 14, vx: 0, vy: 0, rnd }; let i = 0; while (b.y <= DOWN && i < 2880) { step(b, 1 / 240, pegs); i++; } return { cup: b.y > DOWN ? cupAt(b.x) : -1, secs: i / 240 }; }
+export const fall = (x, rnd) => drop(x, rnd).cup;
 
 const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O];
 export default {
@@ -56,7 +66,7 @@ export default {
       <text class="till" x="160" y="-7" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.M}">$0</text><g class="balls"></g><g class="aim"><path d="M0 34 l-6 -9 h12Z" fill="${PAL.K}"/><circle cy="14" r="${R}"/></g></svg>`));
     const svg = s.set.firstElementChild, aim = svg.querySelector('.aim'), cups = [...svg.querySelectorAll('.cups g')], layer = svg.querySelector('.balls');
     let x = W / 2;
-    const place = v => { x = Math.max(R + 1, Math.min(W - R - 1, v)); aim.setAttribute('transform', `translate(${x} 0)`); };
+    const place = v => { x = aimed(v); aim.setAttribute('transform', `translate(${x} 0)`); };
     for (let n = 0; n < balls; n++) {
       const f = HUE[n % 5];
       aim.querySelector('circle').setAttribute('fill', f); aim.style.display = ''; place(x);
@@ -82,7 +92,7 @@ export default {
       await s.loop((dt, sum) => {
         for (spare += dt; spare > 1 / 240; spare -= 1 / 240) if (step(b, 1 / 240) && b.vy < 400) sound.peg();
         dot.setAttribute('cx', b.x); dot.setAttribute('cy', Math.min(b.y, H - R - 2));
-        return b.y > H - R - 4 || sum > 12;
+        return b.y > DOWN || sum > 12;
       });
       const k = cupAt(b.x), got = pay[k];
       cash += got; pay[k] *= 2; sound.ding();

@@ -4,7 +4,7 @@ import { ITEMS, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
 import { GAMES, MIDDLE } from '../js/games/index.js';
 import { hammer } from '../js/games/paddle-up.js';
-import { fall, CUPS } from '../js/games/gumdrop.js';
+import { drop, CUPS } from '../js/games/gumdrop.js';
 import { rise } from '../js/games/high-water.js';
 import { where } from '../js/games/paper-or-plastic.js';
 import { layout, swing } from '../js/games/measure-up.js';
@@ -43,7 +43,17 @@ test('Paddle Up: the highest bid that is not over', () => {
   assert.equal(hammer([500, 499, 2, 3], 500), 0);
   assert.equal(hammer([501, 600, 700, 800], 500), -1);
 });
-test('Gumdrop: every ball gets down to a cup', () => seeds(300, (rnd, i) => { const k = fall(11 + i % 298, rnd); assert.ok(k >= 0 && k < CUPS.length); }));
+test('Gumdrop: every ball gets down to a cup, and soon', () => seeds(1500, (rnd, i) => {
+  const { cup, secs } = drop(i / 1500 * 320, rnd); assert.ok(cup >= 0 && cup < CUPS.length && secs < 9, `dropped at ${i / 1500 * 320}: cup ${cup} after ${secs}s`);
+}));
+test('Gumdrop: a ball that does get caught slips free', () => {
+  // The first board. Its end pegs stood closer to the walls than a ball is wide, and one ball in five stopped there.
+  const old = Array.from({ length: 8 }, (_, row) => Array.from({ length: row % 2 ? 7 : 8 }, (_, i) => [(row % 2 ? 40 : 20) + i * 40, 70 + row * 33])).flat();
+  seeds(1000, (rnd, i) => assert.ok(drop(i / 1000 * 320, rnd, old).cup >= 0, `dropped at ${i / 1000 * 320}`));
+});
+test('Gumdrop: no spot to aim at is a sure thing', () => {
+  for (let x = 0; x <= 320; x += 20) { const n = CUPS.map(() => 0); seeds(200, rnd => n[drop(x, rnd).cup]++); assert.ok(Math.max(...n) < 160, `dropped at ${x}: ${n}`); }
+});
 test('High Water: an inch a dollar, and the pump within one', () => { assert.equal(rise(4, 30, 36), 10); assert.equal(rise(4, 36, 30), 10); assert.equal(rise(4, 30, 31), 1); assert.equal(rise(2, 30, 30), 0); });
 test('Paper or Plastic: both ends of the sign count', () => { assert.deepEqual([29.99, 30, 32, 32.01].map(t => where(t, 30)), ['under', 'in', 'in', 'over']); });
 test('Measure Up: the price can always be caught', () => seeds(500, rnd => {
