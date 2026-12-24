@@ -189,7 +189,7 @@ button { font: inherit; color: inherit; }
 /* bigger screens: more games to a row on the floor */
 @media (min-width: 820px) {
   #app.floor, #app.garage { max-width: 1000px; }
-  .hero { min-height: 330px; padding: 40px; } .logo { font-size: 118px; }
+  .hero { min-height: 390px; padding: 40px; } .stripes { height: auto; } .logo { font-size: 118px; }
   .shows { grid-template-columns: 2fr 1fr; } .games { grid-template-columns: repeat(4, 1fr); } .shelf { grid-template-columns: repeat(6, 1fr); }
   .playing, .card { border-inline: 1px solid #0001; }
 }

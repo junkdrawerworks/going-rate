@@ -8,7 +8,7 @@
 // fingerprint of every file in SHELL: change any of them and test/e2e.mjs fails until FILES is changed to match (it
 // says what to), which changes this file, so every copy is made whole again at once.
 const CACHE = 'going-rate-v2'; // bump the number when the file list changes
-const FILES = '846ef7c7'; // test/e2e.mjs checks this
+const FILES = '2440f685'; // test/e2e.mjs checks this
 const SHELL = [
   './', 'css/app.css', 'fonts/figtree.woff2', 'fonts/shrikhand.woff2', 'icon-180.png', 'icon-192.png', 'icon.svg',
   'index.html', 'js/app.js', 'js/games/boiling-point.js', 'js/games/fill-er-up.js', 'js/games/going-up.js',
