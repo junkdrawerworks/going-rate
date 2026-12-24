@@ -1,6 +1,6 @@
 // Fill ’Er Up: hold the pump and stop on the dollar. Two squeezes, and the hose always drips a little.
 import { r, c, l, p, PAL } from '../items.js';
-import { cents, h } from '../stage.js';
+import { cents, h, holdTo } from '../stage.js';
 import * as sound from '../sound.js';
 
 // Dollars a second, t seconds into a squeeze: a trickle that opens right up.
@@ -23,7 +23,7 @@ export default {
     const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / 3.199).toFixed(3); }; show();
     for (let go = 0; go < 2; go++) {
       let on = false, t = 0, clicks = 0, slipped, answer;
-      s.say(go ? `${cents(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. Hold to pump.`);
+      s.say(go ? `${cents(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
       const start = () => { on = true; slipped = false; pump.classList.add('running'); s.say(''); answer(true); }, stop = () => { on = false; };
       if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.press(leave, () => answer(false)); s.hold('Hold to top it off', start, stop, { beside: leave }); }
       // A tap on the first one isn't a squeeze: the pump goes back to nothing. A short second one is a real top-up.

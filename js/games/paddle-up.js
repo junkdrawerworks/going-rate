@@ -1,7 +1,7 @@
 // Paddle Up: an auction. The price climbs while you hold your paddle up; let go before it passes the going rate.
 import { r, c, l, p, PAL } from '../items.js';
 import { normal, shuffle } from '../rng.js';
-import { card, reveal, money, h } from '../stage.js';
+import { card, reveal, money, h, holdTo } from '../stage.js';
 import * as sound from '../sound.js';
 
 const CROWD = ['Dot', 'Walt', 'Marge', 'Gus', 'Fern', 'Lou', 'Opal', 'Hank', 'Trudy', 'Vern', 'Bev', 'Stan'];
@@ -32,7 +32,7 @@ export default {
       s.set.replaceChildren(h(`<div class="lot"><p class="lot-n">Lot ${i + 1} of 3</p>${card(it)}<p class="ask" aria-live="off">${money(start)}</p>
         <ol class="paddles">${['You', ...crowd].map((n, j) => `<li class="${j ? 'up' : ''}">${paddle(j ? 12 + j * 7 : 7, PAL[HUES[j]])}<b>${n}</b><i></i></li>`).join('')}</ol></div>`));
       const ask = s.set.querySelector('.ask'), seats = [...s.set.querySelectorAll('.paddles li')], bids = [null, null, null, null];
-      s.say(`Bidding opens at ${money(start)}. Hold to get in.`);
+      s.say(`Bidding opens at ${money(start)}. ${i ? 'Hold to get in.' : holdTo('get in')}`);
       let up = false, slipped, at = start, chant = 0, go;
       // A rival's bid is the limit, not wherever the price has got to when the screen is next drawn.
       const drop = j => { bids[j] = j ? Math.max(start, limits[j - 1]) : Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); sound.thunk(); };

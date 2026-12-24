@@ -39,6 +39,7 @@ export default {
     for (let go = 0; go < 2; go++) {
       if (!go) s.say('Tap two hens to swap them. Cheapest up top.');
       const said = s.choose([['That’s the order', 1, 'main']]); offer();
+      if (go) s.focus(rows[order[0]].querySelector('button'));
       await said;
       if (picked >= 0) rows[picked].classList.remove('picked'); picked = -1;
       const ok = placed(order, prices), n = ok.filter(Boolean).length;

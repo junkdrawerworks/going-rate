@@ -117,6 +117,32 @@ const parts = {
     await open(p, 'paddle-up'); assert.deepEqual(await styles('.hold'), ['none', 'none', 'manipulation', 'none']);
     await open(p, 'gumdrop'); assert.deepEqual((await styles('.pickme')).slice(0, 3), ['none', 'none', 'manipulation']);
   },
+  async 'Going Up and High Water by keyboard alone'(p) {
+    const key = k => p.keyboard.press(k), focus = () => p.evaluate(() => document.activeElement.textContent);
+    await p.goto(`${base}#going-up`); while (await focus() !== 'Play') await key('Tab'); await key('Enter');
+    for (;;) { // The buttons have the focus as they come up. Tab once for the other.
+      await p.waitForSelector('.ctl button', { timeout: 8000 }); const on = await focus(); if (await p.locator('.last').count()) { assert.equal(on, await text(p, '.last')); break; }
+      assert.equal(on, '▼ Less'); await pause(p, 360); if (Math.random() < .5) await key('Tab'); await key('Enter'); await p.waitForSelector('.ctl button', { state: 'detached' });
+    }
+    await pause(p, 360); await key('Enter'); await p.waitForSelector('#again');
+    await p.goto(`${base}#high-water`); while (await focus() !== 'Play') await key('Tab'); await key('Enter'); await p.waitForSelector('.pad');
+    // Enter on a key reached by Tab types it, and Enter on Back leaves.
+    while (await focus() !== '4') await key('Tab'); await key('Enter'); assert.equal(await text(p, '.entry'), '$4'); await key('0'); assert.equal(await text(p, '.entry'), '$40');
+    await key('Tab'); await key('Shift+Tab'); while (await focus() !== '‹') await key('Shift+Tab'); await key('Enter'); await p.waitForSelector('.hero');
+    await p.goto(`${base}#high-water`); await p.click('#play'); await p.click('.key >> nth=3'); await p.click('.key >> nth=10'); await key('Enter'); // clicked, so Enter guesses
+    await said(p, /You said \$40|pump’s running/);
+    await p.waitForSelector('.ctl button:not(.key)', { timeout: 8000 }); await pause(p, 360); assert.match(await focus(), /Next thing|Fetch a towel/); await key('Enter');
+    while (!await p.locator('.last, #again').count()) { if (await p.locator('.pad').count()) { await p.keyboard.type('38'); await key('Enter'); } else if (await p.locator('.ctl button').count()) { await pause(p, 360); await key('Enter'); } await pause(p, 100); }
+    await pause(p, 360); if (await p.locator('.last').count()) await key('Enter'); await p.waitForSelector('#again');
+  },
+  async 'keys on the buttons that are held'(p) {
+    await open(p, 'fill-er-up'); assert.match(await say(p), /or hold Space/); await p.focus('.hold');
+    await p.keyboard.down('Enter'); await pause(p, 700); await p.keyboard.up('Enter'); await p.waitForSelector('.ctl .plain'); const was = await dollars(p); assert.ok(was > .4);
+    await pause(p, 400); await p.focus('.ctl .plain'); await p.keyboard.down(' '); await pause(p, 300); assert.equal(await dollars(p), was, 'Space pumped from Leave it there'); await p.keyboard.up(' '); await p.waitForSelector('.last');
+    // Space held past the spill, repeating as a real one does, doesn't press what comes up next.
+    await open(p, 'fill-er-up'); await p.keyboard.down(' '); while (!await p.locator('.last').count()) { await p.keyboard.down(' '); await pause(p, 40); }
+    for (let i = 0; i < 5; i++) { await p.keyboard.down(' '); await pause(p, 40); } await p.keyboard.up(' '); await pause(p, 200); assert.match(await say(p), /on your shoes/); assert.ok(await p.locator('.last').count());
+  },
   async 'quick, meant presses all count'(p, c) {
     const f = await hand(p, c); await open(p, 'high-water'); const at = {}; for (const [k, n] of [['4', 3], ['0', 10], ['go', 11]]) at[k] = await middle(p, `.key >> nth=${n}`);
     for (const k of ['4', '4', 'go']) { await f.tap(...at[k], 25); await pause(p, 35); } await said(p, /You said \$44|pump’s running/, 500);

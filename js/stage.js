@@ -8,6 +8,8 @@ export const money = v => '$' + v.toLocaleString('en-US', Number.isInteger(v) ? 
 export const cents = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export function h(html) { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; }
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// What a game says about a button that's held, the first time: there's a keyboard where there's a mouse.
+export const holdTo = what => (matchMedia('(pointer: fine)').matches ? `Hold the button to ${what}, or hold Space.` : `Hold to ${what}.`);
 const FAST = () => globalThis.GOING_RATE_FAST || 1; // the tests run the clock faster
 
 // The last thing pressed anywhere, by finger, mouse or key. `again` is a press in the same place as the one before it,
@@ -28,6 +30,9 @@ export function reveal(el, price, good) {
   g.innerHTML = `<b>${money(price)}</b>`;
 }
 
+// The button or link a key was pressed on.
+export const control = ev => ev.target.closest?.('button, a, [role=button]') || null;
+
 export class Stage {
   constructor(root, id, seed, opts = {}) {
     this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.up = this.back = -1e9;
@@ -35,6 +40,13 @@ export class Stage {
     root.replaceChildren(this.root);
     [this.set, this.line, this.ctl] = this.root.children;
     this.listen(document, 'visibilitychange', () => { this.back = performance.now(); });
+    // A key held down isn't pressed again by the next control to come up, and nor is one pressed twice in a hurry. (A
+    // button that's held looks after itself.)
+    this.listen(window, 'keydown', ev => {
+      const on = control(ev), ours = this.ctl.contains(on);
+      if (!goes(ev) || (on && !ours) || (this.ctl.querySelector('.hold') && (!on || on.matches('.hold')))) return;
+      if (ev.repeat ? ours : this.early()) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+    }, { capture: true });
   }
   // Items off the shelves, at this show's prices if it's a show.
   draw(n, tiers, more) { return draw(this.rnd, n, tiers, { price: this.opts.price, ...more }); }
@@ -64,10 +76,12 @@ export class Stage {
     return this.loop((dt, sum) => { const k = Math.min(1, sum / secs); fn(from + (to - from) * (1 - (1 - k) ** 3)); return k >= 1; });
   }
   listen(el, type, fn, more = {}) { el.addEventListener(type, fn, { signal: this.off.signal, ...more }); }
-  // Puts up a control or a row of them.
+  // Puts up a control or a row of them. After a key, the focus goes to the main one, or the first.
   show(el) {
     this.ctl.replaceChildren(el); this.up = this.clock();
+    this.focus(el.matches('button') ? el : el.querySelector('.main, .hold') || el.querySelector('button'));
   }
+  focus(el) { if (last.key) el?.focus({ preventScroll: true }); }
   // The press going on now is the second half of a double tap, on a control that only came up with the first half. A quick
   // press anywhere else counts.
   early() { return last.again && this.clock() - this.up < NEW; }
@@ -113,8 +127,8 @@ export class Stage {
     this.listen(b, 'pointerdown', ev => { if (ev.button > 0 || by != null) return; try { b.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } press(ev.pointerId, ev); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.listen(b, t, ev => lift(ev.pointerId));
     this.listen(b, 'contextmenu', ev => ev.preventDefault());
-    // Space holds it too.
-    this.listen(window, 'keydown', ev => { if (b.isConnected && ev.key === ' ') { if (ev.repeat) ev.preventDefault(); else press(ev.key, ev); } });
+    // Space holds it from anywhere but another button or link, and Enter when it has the focus.
+    this.listen(window, 'keydown', ev => { const on = control(ev); if (b.isConnected && (on === b ? goes(ev) : !on && ev.key === ' ')) { if (ev.repeat) ev.preventDefault(); else press(ev.key, ev); } });
     this.listen(window, 'keyup', ev => lift(ev.key));
     this.listen(window, 'blur', () => lift());
     this.listen(document, 'visibilitychange', () => { if (document.hidden) lift(); });
@@ -126,7 +140,7 @@ export class Stage {
     const el = h(`<div class="pad"><output class="entry" aria-label="Your price">$<span></span></output>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, action].map(k => `<button type="button" class="key ${typeof k === 'number' ? '' : k === action ? 'go' : 'del'}" ${k === '⌫' ? 'aria-label="Delete"' : ''}>${k}</button>`).join('')}</div></div>`);
     const show = el.querySelector('span');
-    let text = '', waiting = null;
+    let text = '', waiting = null, tabbed = false; // tabbed: a key of the pad has the focus, and it got there by keyboard
     const put = k => {
       if (!waiting) return;
       if (k === 'go') { if (!+text) return; const v = +text, w = waiting; text = ''; waiting = null; show.textContent = ''; el.classList.add('idle'); w(v); return; }
@@ -134,9 +148,11 @@ export class Stage {
       sound.tick(); show.textContent = text;
     };
     el.querySelectorAll('.key').forEach(b => this.listen(b, 'click', () => put(b.classList.contains('go') ? 'go' : b.classList.contains('del') ? 'del' : b.textContent)));
+    this.listen(el, 'focusin', () => { tabbed = last.key; });
     this.listen(window, 'keydown', ev => {
       if (!el.isConnected || ev.ctrlKey || ev.metaKey) return;
-      if (/^\d$/.test(ev.key)) put(ev.key); else if (ev.key === 'Backspace') put('del'); else if (ev.key === 'Enter') { ev.preventDefault(); put('go'); }
+      const on = control(ev);
+      if (/^\d$/.test(ev.key)) put(ev.key); else if (ev.key === 'Backspace') put('del'); else if (ev.key === 'Enter' && (!on || (el.contains(on) && !tabbed))) { ev.preventDefault(); put('go'); }
     });
     this.ctl.replaceChildren(el); this.up = this.clock();
     return { el, next: () => new Promise(done => { waiting = done; el.classList.remove('idle'); }), stop() { waiting = null; } };

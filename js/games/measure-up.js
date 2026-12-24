@@ -1,6 +1,6 @@
 // Measure Up: a hook runs up and down a tape measure marked in dollars. Lock it when the price is between its jaws.
 import { r, c, l, p, PAL } from '../items.js';
-import { card, reveal, money, h } from '../stage.js';
+import { card, reveal, money, h, control } from '../stage.js';
 import * as sound from '../sound.js';
 
 export function layout(price, rnd) {
@@ -30,7 +30,7 @@ export default {
       s.show(b);
       // It locks as the finger comes down, not when it's lifted.
       s.listen(b, 'pointerdown', ev => { if (!(ev.button > 0) && !s.early()) lock(ev); }); s.press(b, lock);
-      s.listen(window, 'keydown', ev => { if (ev.key === ' ' && b.isConnected) lock(ev); });
+      s.listen(window, 'keydown', ev => { if (ev.key === ' ' && b.isConnected && (control(ev) || b) === b) lock(ev); });
       if (!go) s.say('Out it goes. Lock it when the price is between the jaws.');
       await s.loop(dt => {
         t += dt / (4.2 - go * .4);

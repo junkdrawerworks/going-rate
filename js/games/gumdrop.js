@@ -1,7 +1,7 @@
 // Gumdrop: earn gumballs by knowing which costs more, then drop them through the pegs of a gumball machine.
 import { r, c, l, p, PAL } from '../items.js';
 import { mulberry } from '../rng.js';
-import { card, reveal, money, h } from '../stage.js';
+import { card, reveal, money, h, control } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const W = 320, H = 400, R = 10, PEG = 4, CUPS = [100, 50, 250, 25, 250, 50, 100], CUP_TOP = 342;
@@ -91,7 +91,7 @@ export default {
         svg.addEventListener('pointerup', ev => { if (held === ev.pointerId) go(); }, o);
         svg.addEventListener('pointercancel', ev => { if (held === ev.pointerId) held = null; }, o);
         s.press(s.ctl.querySelector('button'), go);
-        addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') place(x - 8); if (ev.key === 'ArrowRight') place(x + 8); if (ev.key === ' ') { ev.preventDefault(); go(); } }, o);
+        addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') place(x - 8); if (ev.key === 'ArrowRight') place(x + 8); if (ev.key === ' ' && (!control(ev) || s.ctl.contains(control(ev)))) { ev.preventDefault(); go(); } }, o);
         s.off.signal.addEventListener('abort', () => one.abort());
       });
       s.ctl.replaceChildren(); aim.style.display = 'none'; s.say('');
