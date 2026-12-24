@@ -173,6 +173,9 @@ parts['a screen that can’t be drawn gives way to the floor'] = async (p, c) =>
   await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, marks: [], over: true, filed: true, total: 0 } })));
   await p.goto(`${base}#today`); await p.reload(); assert.match(await text(p, '.warn'), /^Something went wrong/);
   await p.click('.g-gumdrop'); await now(p, '#play');
+  // Nor does a part left half-way that can't be filed keep the page from opening.
+  await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 1, playing: 'a tab that’s gone', total: 0 } })));
+  await p.goto(base); await p.reload(); await now(p, '.hero');
   // And a game that falls over in the middle does too.
   await p.route('**/js/games/high-water.js', async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace('const was = deep;', 'throw new Error("oh no");') }); });
   await p.goto(`${base}#high-water`); await p.reload(); await p.click('#play'); await now(p, '.pad'); await p.keyboard.type('30'); await p.keyboard.press('Enter');

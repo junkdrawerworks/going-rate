@@ -199,5 +199,5 @@ app.addEventListener('click', ev => { if (ev.detail && hurried(came)) { ev.preve
 document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); go(a.getAttribute('href')); } });
 store.onChange(() => { look(); redraw(); });
 // A part left by a tab that's gone is settled before anything's drawn. If another tab still has it, that's not waited for.
-Promise.race([look(), new Promise(done => setTimeout(done, 200))]).then(route);
+Promise.race([look(), new Promise(done => setTimeout(done, 200))]).then(route, route);
 if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
