@@ -57,6 +57,9 @@ export const whistle = () => { tone({ freq: 1500, dur: 1.2, gain: .09, slide: 1.
 // A telephone at the other end of the line: two soft rings. And one that's in use.
 export const ring = () => [0, .32].forEach(at => { for (let i = 0; i < 6; i++) tone({ freq: i % 2 ? 480 : 440, dur: .06, gain: .06, at: at + i * .04 }); });
 export const busy = () => [0, .28].forEach(at => tone({ freq: 310, dur: .16, type: 'triangle', gain: .07, at }));
+// Paper tearing, and plastic that stretches until it doesn't, with a can getting away.
+export const rip = () => { for (let i = 0; i < 9; i++) burst({ dur: .05, freq: 3400 - i * 190, q: .8, gain: .12 + i % 3 * .05, type: 'highpass', at: i * .035 }); };
+export const snap = () => { [.18, .3, .4].forEach(at => burst({ dur: .05, freq: 1500, q: 4, gain: .08, at })); burst({ dur: .05, freq: 2400, q: 1, gain: .35, at: .5 }); for (let i = 0; i < 6; i++) burst({ dur: .05, freq: 500 + i % 2 * 160, q: 5, gain: .16 - i * .02, at: .8 + i * .15 }); };
 export const cluck = () => { tone({ freq: 620, dur: .06, type: 'square', gain: .04, slide: .7 }); tone({ freq: 780, dur: .1, type: 'square', gain: .04, slide: .6, at: .09 }); };
 export function win(big = false) {
   const run = big ? [523, 659, 784, 1047, 784, 1047, 1319, 1568] : [523, 659, 784, 1047];

@@ -40,7 +40,7 @@ Once you've played a game three times, the show goes straight into it from the p
 - **Gumdrop.** You start with five gumballs, and lose one each time you don't pick the dearer of two groceries. The ones you get right are yours to take home. Then drop what's left through the pegs. Each time a cup pays, it's worth double to the next ball.
 - **High Water.** Price three things from the basement. Every dollar you're off is an inch of water, and the cat is sitting at 20. Keep it dry and the three things are yours, with $500 on top.
 - **Boiling Point.** Say prices until you hit one to the dollar. Every miss heats the kettle, more the further off it was, and one kettle has to last for two prizes.
-- **Paper or Plastic.** Seven groceries come down the belt one at a time. Bag up to three of each and land the total inside a $2 window.
+- **Paper or Plastic.** Pick one. It changes nothing but how the bag gives out. Then seven groceries come down the belt one at a time. Bag up to three of each and land the total inside a $2 window.
 - **Measure Up.** A hook runs up and down a tape measure marked in dollars. Lock it with the price between its jaws. You get two tries.
 - **Pecking Order.** Five hens, each minding a prize. Put them in order from cheapest to dearest.
 - **Wrong Number.** The price is a four-digit extension and you have the digits, scrambled. Two calls to get through, and $1,000 on top if you do it on the first.

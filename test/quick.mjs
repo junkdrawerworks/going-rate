@@ -86,14 +86,14 @@ const players = {
     };
   },
   'paper-or-plastic'(s, seed, how) {
-    let plan = null, i = 0;
+    let plan = null, i = 0; // and the bag goes by the seed, if it isn't said: paper for an even one
     const work = () => {
       const lo = num(s.q('.goal b').textContent);
       const go = (k, t, a) => { if (t >= lo) return t <= lo + 2 ? a : null; if (k === 7) return null; for (let n = 0; n < 4; n++) { const x = go(k + 1, Math.round((t + n * s.items[k].price) * 100) / 100, [...a, n]); if (x) return x; } return null; };
       if (how === 'each') return Array(7).fill(1);
       return how === 'in' ? go(0, 0, []) || Array(7).fill(0) : Array(7).fill(how === 'over' ? 3 : 0);
     };
-    return () => { if (s.ctl.querySelector('.n4')) { plan ||= work(); s.ctl.querySelectorAll('button')[plan[i++]].click(); } else s.button()?.click(); };
+    return () => { if (s.said.at(-1) === 'Paper or plastic?' && s.button()) s.button(s.opts.bag || (seed % 2 ? 'Plastic' : 'Paper')).click(); else if (s.ctl.querySelector('.n4')) { plan ||= work(); s.ctl.querySelectorAll('button')[plan[i++]].click(); } else s.button()?.click(); };
   },
   // Which lock to get it with, or neither.
   'measure-up'(s, seed, how) {
@@ -193,7 +193,7 @@ export function eyes() {
     if (s.line.scrollHeight > s.line.clientHeight + 1) out.push('the announcer’s line is cut');
     // Everything on the set is on it, and inside whatever it's part of.
     for (const x of s.set.querySelectorAll('*')) {
-      if (x.ownerSVGElement || x.closest('.out .prize, .paddles svg, .gone, .broke, .split, .cable, .car, .steam')) continue;
+      if (x.ownerSVGElement || x.closest('.out .prize, .paddles svg, .gone, .broke, .split, .can, .cable, .car, .steam')) continue;
       const b = box(x); if (!b.width || !b.height || getComputedStyle(x).display === 'inline') continue;
       if (b.top < set.top - 1 || b.bottom > set.bottom + 1 || b.left < -1 || b.right > W + 1) out.push(`${name(x)} is off the set: ${px(b.top)} to ${px(b.bottom)}, and the set is ${px(set.top)} to ${px(set.bottom)}${b.left < -1 || b.right > W + 1 ? `; ${px(b.left)} to ${px(b.right)} across` : ''}`);
       else if (!x.closest('.disc .tag, .look .tag') && x.parentElement !== s.set) { const a = box(x.parentElement); if (b.top < a.top - 1.5 || b.bottom > a.bottom + 1.5) out.push(`${name(x)} sticks out of ${name(x.parentElement)}: ${px(b.top)} to ${px(b.bottom)}, not ${px(a.top)} to ${px(a.bottom)}`); }

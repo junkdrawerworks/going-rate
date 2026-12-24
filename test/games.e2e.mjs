@@ -28,7 +28,7 @@ const ENDINGS = {
   gumdrop: [['right', x => drops(x).length === 5 && sum(drops(x)) >= 500, machine], ['miss one', x => drops(x).length === 4, machine], ['wrong', /the only gumball you had left/, machine]],
   'high-water': [['dry', /On the nose/, { n: 3, cash: 500, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, cash: 500, mark: '🟩' }], [[7, 7, 6], /nothing to spare/, { n: 3, cash: 500, mark: '🟩' }], [[6, 7, 8], /wet cat/, { n: 0, mark: '🟥' }], ['wet', /^(That’s o|O)ne wet cat\./, { n: 0, mark: '🟥' }]],
   'boiling-point': [['closer', /exactly/, { n: 2, mark: '🟩' }], [2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistl.*The going rate was/, { n: 1, mark: '🟨', won: false }], [0, /whistl.*The going rate was/, { n: 0, mark: '🟥' }]],
-  'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the bag/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
+  'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the side of the bag|There go the handles/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
   'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /^It was \$/, { n: 0, mark: '🟥' }]],
   'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /^\d of 5\. ./, { n: 0, mark: '🟥' }]],
   'wrong-number': [[1, /got through, first time\. That’s \$1,000 on top\.$/, { n: 1, cash: 1000, mark: '🟩' }], [2, /got through\.$/, { n: 1, mark: '🟨' }], [0, /Wrong number/, { n: 0, mark: '🟥' }]],
@@ -40,7 +40,7 @@ const ENDINGS = {
 // show, when the pump pays nothing, it's the truck.
 const HEADS = {
   'paddle-up': x => ['Outbid', 'Sold', 'Sold', 'Clean sweep'][x.items.length], gumdrop: x => (x.won ? 'Sweet' : 'Small change'), 'high-water': x => (x.won ? 'One dry cat' : 'One wet cat'),
-  'boiling-point': x => ['Boiled over', 'Half a pot', 'Kept its cool'][x.items.length], 'paper-or-plastic': (x, how) => ({ in: 'Bagged it', over: 'Split bag', short: 'Light bag' })[how],
+  'boiling-point': x => ['Boiled over', 'Half a pot', 'Kept its cool'][x.items.length], 'paper-or-plastic': (x, how) => ({ in: 'Bagged it', over: x.seed % 2 ? 'Handles gone' : 'Split bag', short: 'Light bag' })[how],
   'measure-up': x => (x.won ? 'It measures up' : 'It didn’t measure up'), 'pecking-order': x => (x.won ? 'Rules the roost' : 'Ruffled feathers'), 'wrong-number': x => (x.won ? 'You got through' : 'Nobody home'),
   'going-up': x => (x.won ? 'The roof' : 'Going down'), 'fill-er-up': (x, how, inShow) => ({ full: 'Full tank', near: 'Close enough', short: inShow ? 'A pickup' : 'Running low', over: inShow ? 'A hatchback' : 'Overfilled' })[how],
   'moving-day': (x, how) => ({ full: 'The whole lawn', over: 'Broken axle' })[how] || 'Off it goes',
@@ -55,6 +55,20 @@ const SLOW = ['paddle-up', 'high-water', 'measure-up', 'boiling-point', 'pecking
 const open = async p => { await p.goto(base); await p.waitForSelector('.hero'); };
 
 const parts = [
+  // Paper or plastic is asked first and changes nothing but how the bag goes: the same things come down the belt at the same prices, and
+  // it pays the same. What's been bagged is in it, and one that gives out says how.
+  [async p => {
+    await open(p);
+    for (const [seed, how] of [[1, 'in'], [2, 'over'], [3, 'short']]) {
+      const [a, b] = await p.evaluate(async ([seed, how]) => { const { play } = await import('/test/quick.mjs'), out = []; for (const bag of ['Paper', 'Plastic']) out.push(await play('paper-or-plastic', seed, how, { bag })); return out; }, [seed, how]);
+      assert.deepEqual([a.moves[0], b.moves[0]], ['paper', 'plastic']); assert.deepEqual(a.moves.slice(1), b.moves.slice(1)); for (const x of [a, b]) assert.equal(x.said[0], 'Paper or plastic?');
+      const same = ({ dealt, items, cash, won, mark, score }) => ({ dealt, items, cash, won, mark, score }); assert.deepEqual(same(a), same(b));
+      const has = (x, what) => x.shown.split(`class="${what}"`).length - 1, over = how === 'over'; assert.deepEqual([has(a, 'tumble') > 0, has(a, 'can'), has(b, 'tumble'), has(b, 'can')], [over, 0, 0, +over]);
+      if (over) { assert.ok(a.said.at(-1).endsWith('There goes the side of the bag.') && a.line.endsWith('the bag tore down the side.'), a.line); assert.ok(b.said.at(-1).endsWith('There go the handles.') && b.line.endsWith('the handles went.'), b.line); }
+      const art = await p.evaluate(async ([shown, ids]) => { const { byId } = await import('/js/items.js'), box = document.createElement('div'), bare = html => { box.innerHTML = html; return box.innerHTML; }, set = document.createElement('div'); set.innerHTML = shown; const whole = set.querySelector('.bag .whole').innerHTML; return ids.map(id => whole.includes(bare(`<svg>${byId[id].art}</svg>`).slice(5, -6))); }, [a.shown, over || how === 'short' ? [] : [...new Set(a.items.map(i => i.id))].slice(-4)]);
+      assert.ok(art.every(Boolean), 'something that was bagged isn’t in the bag'); if (how === 'in') assert.ok(art.length);
+    }
+  }],
   // Every ending pays what the rules say, by itself and in a show, and fits the screen; then the lot of them add up.
   ...[TALL, SHORT].map(size => [async p => {
     await open(p); const paid = [];
