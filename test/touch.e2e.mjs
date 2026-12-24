@@ -74,6 +74,17 @@ const parts = {
     await hold(p, f, 1600); await p.waitForSelector('.ctl .plain'); const was = await dollars(p); assert.ok(was > .5, `${was} in 0.8 s`); await pause(p, 800);
     await hold(p, f, 90); await p.waitForSelector('.last'); assert.ok(await dollars(p) > was);
   },
+  async 'the same thumb in the same place pumps twice'(p, c) {
+    const f = await hand(p, c), at = () => p.locator('.hold').boundingBox();
+    for (const [width, height] of [[390, 844], [390, 664], [375, 553], [360, 640], [844, 390]]) {
+      await p.setViewportSize({ width, height }); await open(p, 'fill-er-up'); const box = await at(), x = box.x + 40, y = box.y + box.height / 2, wheels = await p.locator('.wheels').boundingBox();
+      await f.down(1, x, y); await pause(p, 500); await f.up(1); await p.waitForSelector('.ctl .plain'); const was = await dollars(p);
+      assert.deepEqual(await at(), box, 'the button moved'); assert.deepEqual(await p.locator('.wheels').boundingBox(), wheels, 'the wheels moved');
+      // Holding the other one isn't leaving it there. A tap is.
+      if (width === 375) { const [a, b] = await middle(p, '.ctl .plain'); await pause(p, 400); await f.down(1, a, b); await pause(p, 500); await f.up(1); await pause(p, 60); assert.match(await say(p), /^A tap leaves it there/); await f.tap(a, b); await p.waitForSelector('.last'); assert.equal(await dollars(p), was); continue; }
+      await pause(p, 100); await f.down(1, x, y); await pause(p, 700); await f.up(1); await p.waitForSelector('.last'); assert.ok(await dollars(p) > was, `it stopped at ${was}, at ${width} x ${height}`);
+    }
+  },
   async 'a double tap on a card doesn’t press the next one'(p, c) {
     // On a phone this size the button that goes on to the next part is where that part's Play comes up.
     await p.setViewportSize({ width: 360, height: 640 }); const f = await hand(p, c);

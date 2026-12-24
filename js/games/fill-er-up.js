@@ -28,9 +28,11 @@ export default {
       const had = v; let off = Infinity, t = 0, clicks = 0, slipped, answer;
       s.say(go ? `${aloud(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
       const start = () => { off = Infinity; slipped = false; pump.classList.add('running'); s.say(''); answer(true); }, stop = at => { off = at; };
-      if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.press(leave, () => answer(false)); s.hold('Hold to top it off', start, stop, { beside: leave, down: 'Stop' }); }
+      // The button that pumps is in the same place both times, so a thumb that's still there pumps again. Somebody who holds
+      // the other one down meant to pump too.
+      if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.press(leave, () => answer(false), () => s.say('A tap leaves it there. To pump, hold the one below.')); s.hold('Hold to top it off', start, stop, { above: leave, down: 'Stop' }); }
       // A tap on the first one isn't a squeeze: the pump goes back to nothing. A short second one is a real top-up.
-      else s.hold('Hold to pump', start, stop, { down: 'Stop', slip() { slipped = true; v = t = clicks = 0; show(); pump.classList.remove('running'); s.say('Hold it down to pump.'); } });
+      else s.hold('Hold to pump', start, stop, { above: h('<p>Two squeezes</p>'), down: 'Stop', slip() { slipped = true; v = t = clicks = 0; show(); pump.classList.remove('running'); s.say('Hold it down to pump.'); } });
       let pressed;
       do {
         pressed = await new Promise(done => { answer = done; });

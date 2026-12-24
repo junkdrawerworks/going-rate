@@ -21,7 +21,7 @@ let last = { x: -99, y: -99, key: false, go: false, on: null, again: false, numb
 const goes = ev => ev.key === 'Enter' || ev.key === ' ';
 globalThis.addEventListener?.('pointerdown', ev => { last = { ...last, x: ev.clientX, y: ev.clientY, key: false, go: false, on: ev.target, again: !last.key && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 24 }; }, true);
 globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev), number: /^\d$/.test(ev.key) ? clock() : -1e9, sent: ev.key === 'Enter' && clock() - last.number < 1500 }; }, true);
-const NEW = 350, SHORT = 200; // ms: how long a control is new for, and the shortest hold that was meant
+const NEW = 350, SHORT = 200, LONG = 350; // ms: how long a control is new for, the shortest hold that was meant, and the longest tap
 export const clock = () => performance.now() * FAST();
 // When a press was let go, on the clock the frames go by. A phone that's busy says so late. (After a sleep the two clocks
 // can part, and then it's now.)
@@ -97,10 +97,12 @@ export class Stage {
   focus(el) { if (last.key) el?.focus({ preventScroll: true }); }
   // The press going on now is the second half of a double tap, on a control that only came up with the first half.
   early() { return hurried(this.up, this.clock()); }
-  // Calls fn when button b is pressed. Letting go over it of something pressed elsewhere isn't pressing it.
-  press(b, fn) {
-    let meant = false;
-    this.listen(b, 'pointerdown', () => { meant = !this.early(); });
+  // Calls fn when button b is pressed. Letting go over it of something pressed elsewhere isn't pressing it. With `long`, nor
+  // is holding it down: that calls long instead.
+  press(b, fn, long) {
+    let meant = false, since = 0;
+    this.listen(b, 'pointerdown', () => { meant = !this.early(); since = this.clock(); });
+    if (long) this.listen(b, 'pointerup', () => { if (meant && this.clock() - since > LONG) { meant = false; long(); } });
     this.listen(b, 'click', ev => { if (!ev.detail || (meant && b.contains(last.on))) fn(ev); }); // detail is 0 from a key
   }
   // A row of buttons; the answer is the value of the one pressed.
@@ -121,10 +123,10 @@ export class Stage {
   }
   // One big button that's held down, by one finger or key at a time. onDown and onUp are called once each, onUp with the
   // moment it was let go, for loop: what counts is what the screen had got to then, not by the next frame. A press too
-  // short to be meant calls slip instead of onUp, if there is one. `beside` is another button, to its left.
+  // short to be meant calls slip instead of onUp, if there is one. `above` is what goes over it: another button, or a word.
   // For somebody who can't hold, a click with no finger or key behind it (a screen reader's, a switch's, a voice's) presses,
   // and the next one lets go. The button says `down` in between.
-  hold(label, onDown, onUp, { slip, beside, down } = {}) {
+  hold(label, onDown, onUp, { slip, above, down } = {}) {
     const b = h(`<button type="button" class="btn big hold">${label}</button>`);
     let by = null, since = null; // what's holding it: a pointer's id, a key or a click. And since when, once that counts.
     const press = (who, ev) => {
@@ -148,7 +150,7 @@ export class Stage {
     this.listen(window, 'keyup', ev => { if (goes(ev) && control(ev) === b) ev.preventDefault(); lift(ev, ev.key); }); // or some browsers click it then
     this.listen(window, 'blur', ev => lift(ev));
     this.listen(document, 'visibilitychange', ev => { if (document.hidden) lift(ev); });
-    if (beside) { const row = h('<div class="row n2"></div>'); row.append(beside, b); this.show(row); } else this.show(b);
+    if (above) { const box = h('<div class="over"></div>'); box.append(above, b); this.show(box); } else this.show(b);
     return b;
   }
   // A number pad. next() gives the next number entered. In between it's dimmed and stays where it is, until something else
