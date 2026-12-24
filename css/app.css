@@ -275,6 +275,11 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
   .shows { grid-template-columns: 2fr 1fr; } .games { grid-template-columns: repeat(4, 1fr); } .shelf { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .playing, .card { border-inline: 1px solid #0001; }
 }
+/* a tablet held upright: the same, a size down */
+@media (min-width: 700px) and (max-width: 819px) and (min-height: 521px) {
+  #app.floor, #app.garage { max-width: none; } .hero { --edge: 32px; min-height: 340px; padding-block: max(34px, env(safe-area-inset-top)) 28px; } .logo { font-size: 104px; }
+  .shows { grid-template-columns: 3fr 2fr; } .games { grid-template-columns: repeat(3, 1fr); } .shelf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 /* a screen with less height: the words, buttons and margins give up a little too */
 @media (max-height: 740px) {
   .stage { --key: 44px; --entry: 40px; } .prize.side { --small: 80px; } .say { min-height: 60px; padding-block: 8px; } .title .art, .result .art { width: 130px; padding: 20px; } .gone { font-size: 14px; } .ask { font-size: 34px; } .coop { --hen: 46px; --thing: 42px; } .g-boiling-point .prize figcaption span, .g-high-water .prize figcaption span { font-size: 13px; line-height: 1.3; }

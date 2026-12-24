@@ -58,6 +58,12 @@ async function cards(p, c, size) {
   const tall = +size.match(/x(\d+)/)[1]; if (!clear) wrong.push(`${size}: the front page's line is on the stripes`); if (tall < 400 && button > tall) wrong.push(`${size}: today's button is ${button - tall} under the screen`);
   // Nothing on a full-width page is under a notch at the side.
   if (size === '844x390 installed') for (const [at, sel] of [['', '.ticket, .games a, .haul, .logo'], ['garage', '.back, .shelf li, .intro']]) { await p.goto(`${base}#${at}`); assert.ok(await p.locator(sel).evaluateAll(a => a.every(x => { const b = x.getBoundingClientRect(); return b.left >= 47 && b.right <= innerWidth - 47; })), `${sel} is under the notch`); }
+  // A tablet's floor and garage go from side to side, with no hole at the end of the games.
+  if (size === '768x1024') for (const [at, sel, across] of [['', '.games a', 3], ['garage', '.shelf li', 5]]) {
+    await p.goto(`${base}#${at}`); await p.waitForSelector(sel);
+    const [wide, row, holes, shows] = await p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].map(x => x.getBoundingClientRect()), last = b.filter(x => x.top === b.at(-1).top), t = [...document.querySelectorAll('.ticket')].map(x => x.getBoundingClientRect()); return [document.querySelector('#app').offsetWidth, b.filter(x => x.top === b[0].top).length, b[0].width && Math.max(...b.map(x => x.right)) - last.at(-1).right, t.every(x => x.top === t[0].top)]; }, sel);
+    if (wide !== 768 || row !== across || !shows || (!at && holes > 1)) wrong.push(`${size}, #${at}: ${wide} wide, ${row} to a row, ${holes} left at the end, the shows ${shows ? '' : 'not '}side by side`);
+  }
   await kept({ games: Object.fromEntries(Object.keys(HOWS).map(id => [id, { plays: 9, wins: 4, best: 3 }])) });
   for (const id of Object.keys(HOWS)) { await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await low(id, '#play'); await p.evaluate(() => { document.querySelector('.bar .right').textContent = '$123,456'; }); await low(`${id}, well into a show`, '#play'); }
   for (const [i, seed] of ['a', 'b', 'c', 'd', 'd'].entries()) { await p.goto(`${base}#garage`); await kept({ other: show(seed, i) }); await p.goto(`${base}#show`); await p.waitForSelector('.strip'); await low(`part ${i + 1} of a show`, '#play'); }
