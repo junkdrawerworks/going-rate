@@ -74,6 +74,8 @@ async function cards(p, c, size) {
     return [document.querySelector('.ticket.today .btn').getBoundingClientRect().bottom, ![...all.getClientRects()].some(r => [...document.querySelectorAll('.stripes path')].some(x => near(x, r)))];
   });
   const tall = +size.match(/x(\d+)/)[1]; if (!clear) wrong.push(`${size}: the front page's line is on the stripes`); if (tall < 400 && !big && button > tall) wrong.push(`${size}: today's button is ${button - tall} under the screen`);
+  // Every game's name and picture is inside its card, with room to spare.
+  wrong.push(...(await p.evaluate(() => [...document.querySelectorAll('.games a')].flatMap(a => { const r = document.createRange(); r.selectNodeContents(a.querySelector('b')); return [r, a.querySelector('svg')].map(x => a.getBoundingClientRect().right - x.getBoundingClientRect().right).filter(spare => spare < 3).map(spare => `${a.querySelector('b').textContent} has ${spare.toFixed(1)} px to spare on the front page`); }))).map(x => `${size}: ${x}`));
   // Nothing on a full-width page is under a notch at the side.
   if (size === '844x390 installed') for (const [at, sel] of [['', '.ticket, .games a, .haul, .logo'], ['garage', '.back, .shelf li, .intro']]) { await p.goto(`${base}#${at}`); assert.ok(await p.locator(sel).evaluateAll(a => a.every(x => { const b = x.getBoundingClientRect(); return b.left >= 47 && b.right <= innerWidth - 47; })), `${sel} is under the notch`); }
   // A tablet's floor and garage go from side to side, with no hole at the end of the games.
