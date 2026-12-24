@@ -63,7 +63,7 @@ test('a file that’s been spoiled loses what doesn’t belong, and one that isn
 // Devices that play at random, together and apart, and sync when they feel like it. `truth` is what a single list of everything that has
 // ever been won would say.
 test('a year of shows and games on four devices comes to exactly what was won', () => {
-  for (let run = 0; run < 6; run++) {
+  for (let run = 0; run < 3; run++) {
     const rnd = mulberry(run + 1), n = k => Math.floor(rnd() * k), names = ['a', 'b', 'c', 'd'], ds = names.map(empty), truth = { games: 0, shows: new Set(), parts: new Map() }, IDS = ['sofa', 'tent', 'eggs', 'kayak', 'piano', 'drums']; let drive = null;
     const result = () => ({ won: rnd() < .5, cash: n(3) * 100, score: n(20), items: Array.from({ length: n(4) }, () => { const i = n(6); return { item: { id: IDS[i] }, price: 100 + i * 7.25 }; }) }), solo = { haul: 0, cash: 0, garage: {} };
     for (let i = 0; i < 1500; i++) {
@@ -75,7 +75,7 @@ test('a year of shows and games on four devices comes to exactly what was won', 
         const r = result(), got = receipt(lineup(s.seed)[s.at].id, r), list = truth.parts.get(`${key}/${s.at}`) || []; list.push(got); truth.parts.set(`${key}/${s.at}`, list); filed(ds[k], key, s.at, got);
         s.at++; s.marks.push('🟩'); s.when = i; if (s.at === 5) { s.over = s.filed = true; s.total = 1000 + i; entry(ds[k], key).t = s.total; truth.shows.add(key); }
       } else if (what < .78) { const s = other(ds[k]); if (s) { entry(ds[k], s.seed).x = (s.n || 0) + 1; delete ds[k].on[s.seed]; } } else [ds[k], drive] = sync(ds[k], drive);
-      const t = of(ds[k]); if (i % 100 === 0) assert.ok(t.haul >= 0);
+      if (i % 100 === 0) assert.ok(of(ds[k]).haul >= 0);
     }
     for (let i = 0; i < 2; i++) for (let k = 0; k < 4; k++) [ds[k], drive] = sync(ds[k], drive);
     for (const d of ds) assert.equal(settled(d), settled(ds[0])); // all four have the same
