@@ -99,9 +99,10 @@ async function cards(p, c, size) {
     const [line, sum, hidden, on] = await p.evaluate(sel => { const box = s => document.querySelector(s)?.getBoundingClientRect(), up = s => { const a = box(s), b = box(sel); return !a || (a.top >= 0 && a.bottom <= b.top); }, now = [up('#how'), up('.sum')]; scrollTo(0, 1e6); const a = box('.won'), b = box(sel); return [...now, !!a && a.bottom > b.top && a.top < b.bottom && a.left < b.right, b.bottom - innerHeight]; }, sel);
     if (!line || (!sum && !brief) || hidden || on > 0) wrong.push(`${size}, ${n} prizes on ${to}: ${[!line && 'the button’s over the line', !sum && 'the button’s over the total', hidden && 'the last prize is under the button', on > 0 && 'the button goes'].filter(Boolean)}`);
   }
-  for (const [n, slot] of [[0, 'other'], [3, 'other'], [11, 'today']]) {
-    await p.goto(`${base}#garage`); await kept({ shows: 2, bestShow: 99, [slot]: show('a', 5, { today: slot === 'today' ? await p.evaluate(async () => (await import('/js/store.js')).day()) : '', prizes: ['sofa', 'tent', 'piano', 'lamp', 'kayak', 'toaster', 'eggs', 'scooter', 'jigsaw', 'blender', 'backpack'].slice(0, n).map(id => ({ id, price: 800 })) }) });
-    await p.goto(`${base}#${slot === 'today' ? slot : 'show'}`); await p.waitForSelector('.curtain'); await low(`the closing card with ${n} prizes`, '.curtain .btn'); assert.equal(await p.locator('.won li').count(), n + 1);
+  for (const [n, slot, by] of [[0, 'other'], [3, 'other'], [11, 'today'], [3, 'other', 0], [11, 'other', 12345], [3, 'other', -1]]) {
+    await p.goto(`${base}#garage`); const sent = by == null ? {} : await p.evaluate(async by => ({ seed: 5, print: (await import('/js/send.js')).print(5), ...(by && { beat: by }) }), by);
+    await kept({ shows: 2, bestShow: 99, [slot]: show('a', 5, { ...sent, today: slot === 'today' ? await p.evaluate(async () => (await import('/js/store.js')).day()) : '', prizes: ['sofa', 'tent', 'piano', 'lamp', 'kayak', 'toaster', 'eggs', 'scooter', 'jigsaw', 'blender', 'backpack'].slice(0, n).map(id => ({ id, price: 800 })) }) });
+    await p.goto(`${base}#${slot === 'today' ? slot : 'show'}`); await p.waitForSelector('.curtain'); assert.equal(await p.locator('#send').count(), by == null ? 0 : 1); await low(`the closing card with ${n} prizes${by == null ? '' : ' of a show that can be sent'}`, '.curtain .btn'); assert.equal(await p.locator('.won li').count(), n + 1);
   }
 }
 try {

@@ -32,6 +32,8 @@ Each part gets a colored square: green for as good as it gets, yellow for winnin
 
 **The regulars** play today's show too. Marge knows her prices, Walt's about average, and Gus hasn't been to a shop in years. When you're done you see what each of them came home with, and how many you beat goes in what you share. They play all five parts by the same rules as you, with dice that go by the day, so everybody sees the same three totals and nothing is sent anywhere. Marge beats Walt about two days in three, and Gus has his moments.
 
+**Send this show**, at the end of another show, makes a link to it. Whoever opens it gets the same games, prizes, prices, gumball bounces, pump and rivals, with your total to beat, and can send it on with theirs. The link itself has everything in it: which show it was, your total in dollars, and a short print of what was in the show. If a new version changes a price or a rule, the print doesn't match any more, and an old link says that show has closed instead of opening a different one. Playing a show again from the same link is fine, but what you had from it the first time doesn't go in the garage twice. If you've another show under way when you open one, it asks which you want.
+
 Leave either show whenever you like, even in the middle of a game, and it's waiting where you left it: today's until midnight, the other for as long as you like. Whatever you'd settled stays settled, with the same prizes at the same prices. If your paddle was up or the pump was running, leaving lets go of it, and a gumball that was in the air falls again the same way.
 
 Once you've played a game three times, the show goes straight into it from the part before. The first part always has its rules up first, and so does one you're coming back to.
@@ -86,6 +88,7 @@ GitHub Pages serves it from `main`, at the address in `CNAME`.
 - `js/stage.js`: the set, the announcer's line and the controls that every game uses
 - `js/show.js`: the running order and the score of a whole show
 - `js/regulars.js`: Marge, Walt and Gus, and how they play each game
+- `js/send.js`: the link to a show you've played, and what it takes to open one
 - `js/app.js`: the floor, title cards, results and the garage
 - `js/store.js`, `js/sound.js`, `js/rng.js`: what's saved, the sounds, and dice that can be rolled again
 - `fonts/`: Shrikhand and Figtree, both SIL Open Font License, served from here so nothing loads from elsewhere

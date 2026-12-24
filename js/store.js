@@ -1,7 +1,7 @@
 // What this browser remembers: the garage (every prize ever won), the running total, each game's record, today's
-// show and the other one.
+// show and the other one, and which shows came by a link or went out by one (see had in show.js).
 const KEY = 'going-rate.v1';
-const empty = () => ({ haul: 0, cash: 0, garage: {}, games: {}, shows: 0, bestShow: 0, today: null, other: null, streak: 0, lastDay: '' });
+const empty = () => ({ haul: 0, cash: 0, garage: {}, games: {}, shows: 0, bestShow: 0, today: null, other: null, sent: [], streak: 0, lastDay: '' });
 // Another tab may have saved since this one last looked, so it's read again every time. `seen` is what `data` was read
 // from. When a save doesn't take (storage is full or off), what's in memory is ahead of it, and that's what counts.
 let data = empty(), seen = null, ahead = false;

@@ -4,7 +4,8 @@ import { ITEMS, about, byId, picture } from './items.js';
 import { Stage, byKey, clock, control, hurried, h, money, sr, tag, timed } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, slotOf, part, prices, compared, seat, shareText } from './show.js';
+import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, slotOf, part, prices, compared, seat, shareText, take, had, counted } from './show.js';
+import { opened as sentShow, print, ready, same, sendText } from './send.js';
 import { REGULARS, totals } from './regulars.js';
 
 const app = document.getElementById('app');
@@ -52,17 +53,18 @@ const redraw = () => {
 
 // ---- the floor
 const gone = s => (game(s.left) ? `${game(s.left).name} went wrong, so that part’s gone.` : '');
-const sofar = t => (t.left ? `${gone(t)} Part ${t.at + 1} of 5 is next,` : t.moves && !t.playing ? `You’re in the middle of ${part(t).game.name}, part ${t.at + 1} of 5,` : `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''},`) + ` with ${whole(t.total)} so far.`;
+const sofar = t => (t.left ? `${gone(t)} Part ${t.at + 1} of 5 is next,` : t.moves && !t.playing ? `You’re in the middle of ${part(t).game.name}, part ${t.at + 1} of 5,` : `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''},`) + ` with ${whole(t.total)} so far${t.beat != null ? ` and ${whole(t.beat)} to beat` : ''}.`;
+const untouched = t => !t.at && !t.playing && !t.moves;
 function todayLine() {
   const t = current('today'), d = store.day();
-  if (!t.at && !t.playing && !t.moves) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
+  if (untouched(t)) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
   if (t.over) return [title(t), `${gone(t) || marks(t)} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
   return [title(t), sofar(t), 'Back to it'];
 }
 // Another show, if there's one under way, or one that's over with its closing card still to come.
 function otherLine() {
   const t = store.get().other;
-  return t && (t.over ? `${gone(t) || marks(t)} You took home ${whole(t.total)}. See how it went.` : sofar(t));
+  return t && (t.over ? `${gone(t) || marks(t)} You took home ${whole(t.total)}. See how it went.` : t.beat != null && untouched(t) ? `Somebody sent you this one, with ${whole(t.beat)} to beat.` : sofar(t));
 }
 // The switch for somebody whose hands aren't as quick as they were, and what it does, once it's on.
 const unhurried = () => `Take your time: ${store.easy() ? 'on' : 'off'}`;
@@ -208,9 +210,33 @@ const onward = (slot, s, just) => draw(current(slot, s), just);
 const draw = safely((s, just) => {
   const slot = slotOf(s);
   if (s.over) { curtain(s, just); return; }
+  // The prices may have changed since it was sent, if it's been waiting.
+  if (s.beat != null && untouched(s) && !same(s)) { clear(); shut(CLOSED); return; }
   nextPart(s);
   again = () => { const t = current(slot, s); if (moved(s, t)) draw(t); };
 });
+// ---- a show somebody sent (send.js)
+const CLOSED = 'That show has closed. The prices here have changed since it was sent, so you can’t play the same one.';
+const shut = note => { history.replaceState(history.state, '', '#'); document.title = 'Going Rate'; floor(note); scrollTo(0, 0); };
+// There's only the one place for another show, so one that's under way is asked about before the one that was sent takes it.
+function arrive(to) {
+  const sent = sentShow(to); if (!sent) { shut('That link has a piece missing, so there’s no telling which show it was. Ask for it again.'); return; }
+  if (sent.print !== print(sent.seed)) {
+    // Unless it's the page that's old: one that's been open a while gets the new version first, and then looks again.
+    if (since(opened) > 6e4 && store.keeps() && navigator.onLine) location.reload(); else shut(CLOSED);
+    return;
+  }
+  const t = store.get().other, start = () => { take(sent); step('replaceState', history.state?.up, '#show'); };
+  document.title = 'Another show · Going Rate';
+  if (!t || t.bowed || t.seed === sent.seed) { start(); return; }
+  screen(`${bar('Another show')}<main class="result asking"><h2 aria-describedby="how">You’ve one on already</h2><p id="how">Somebody sent you a show, with ${whole(sent.beat)} to beat. You can have one of these on at a time.</p>
+    <p><b>Yours:</b> ${otherLine()}</p><p class="note">Play the new one and yours is gone, apart from what you’ve won. Or go on with yours, and open the link again when you’re done.</p>
+    <div class="row"><button type="button" class="btn main" id="theirs">Play the one I was sent</button><button type="button" class="btn plain" id="mine">Go on with mine</button></div></main>`, 'card');
+  document.getElementById('theirs').onclick = () => { sound.tap(); start(); };
+  document.getElementById('mine').onclick = () => { sound.tap(); step('replaceState', history.state?.up, '#show'); };
+  again = () => arrive(to);
+}
+
 const KNOWN = 3;
 // The card for the part that's next, or that they're in the middle of, here or in another tab.
 function nextPart(s) {
@@ -218,6 +244,8 @@ function nextPart(s) {
   if (s.playing) notes.push('You’re in the middle of this one in another tab. Go on from here and it carries on from the same place.');
   else if (s.moves) notes.push('You’re in the middle of this one, and it’s as you left it.');
   else if (!s.at) notes.push(s.today ? 'One go a day. Leave whenever you like, even in the middle of a game, and it’s kept until midnight.' : 'Leave whenever you like, even in the middle of a game, and it’s kept.');
+  if (s.beat != null && untouched(s)) notes.unshift(`Somebody sent you this show. They came home with ${whole(s.beat)}, and it’s the same games, prizes and prices for you.${had(store.get(), s.seed) ? ' You’ve played it before, so what you had from it then doesn’t go in the garage twice.' : ''}`);
+  if (!s.today && untouched(s)) ready(s.seed); // for playPart
   if (g.showRule) notes.push(g.showRule); if (g.leaving) notes.push(g.leaving);
   titleCard(g, {
     over: whole(s.total), action: s.playing ? 'Go on from here' : s.moves ? 'Go on' : s.at ? 'Play' : 'Start the show', head: strip(s) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''),
@@ -228,11 +256,12 @@ async function playPart(s) {
   const { game: g } = part(s), slot = slotOf(s), now = current(slot, s);
   // Another tab has taken the show further. (If it's only that a new day's show is up, that's the one that starts.)
   if (s.at || s.moves || now.at || now.playing) { if (moved(s, now)) { draw(now); return; } } else s = now;
+  if (!s.today && untouched(s)) s.print ??= print(s.seed);
   const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), show: s, free };
   let after = null;
   const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, moves: go.moves, draft: go.draft, keep: (moves, draft) => jot(go, moves, draft), settle: r => { going = null; after = settle(go, r); go.free(); } });
   if (!after) { onward(slot, s); return; }
-  if (after.over && after.today) neighbors(after); // they've time to play it while this one's read
+  if (after.over) { if (after.today) neighbors(after); else if (after.print) ready(after.seed); } // they've time to play it while this one's read
   screen(bar(title(s), whole(after.total)) + went(g, r, `<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button>`, { first: r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [], over: strip(after) }), 'card');
   // A game they've played three times starts without its card. One they're coming back to always has it (nextPart).
   document.getElementById('next').onclick = () => {
@@ -257,27 +286,38 @@ function board(s) {
   const all = [{ name: 'You', total: s.total, you: true }, ...REGULARS.map(({ name }, i) => ({ name, total: s.regulars[i] }))].sort((a, b) => Math.round(b.total) - Math.round(a.total));
   return `<h3>${compared(s).told}</h3><p class="note">They play today’s show too. Marge knows her prices, Walt’s about average, and Gus hasn’t been to a shop in years.</p><ol class="board">${all.map(x => `<li${x.you ? ' class="you"' : ''}><b>${x.name}</b><span>${whole(x.total)}</span></li>`).join('')}</ol>`;
 }
+const SHORT = 'Not this time';
+// How a show that was sent came out beside the total it was sent with, in the dollars that are shown.
+function beside(s, top) {
+  const by = Math.round(s.total) - s.beat;
+  if (!same(s)) return ['That’s the show', `The prices changed after it was sent, so it can’t be put beside their ${whole(s.beat)}.`];
+  return [by > 0 ? 'You beat it' : by ? SHORT : 'Dead even', `They had ${whole(s.beat)}. ${by > 0 ? `You beat it by ${whole(by)}.` : by ? `You came up ${whole(-by)} short.` : 'So did you, to the dollar.'}${top ? ' It’s your best show yet.' : ''}`];
+}
+// Hands somebody the words: the phone's own way of sending things, or a copy to paste.
+async function hand(text) {
+  const told = document.querySelector('.told');
+  try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (err) { if (err.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); told.textContent = 'Copied. Paste it to somebody.'; }
+  catch { told.innerHTML = '<textarea readonly rows="5" aria-label="Your show, to copy"></textarea>'; told.firstChild.value = text; told.firstChild.select(); told.scrollIntoView({ block: 'nearest' }); }
+}
 function curtain(s, just) {
   const d = store.get(), prizes = s.prizes.filter(x => byId[x.id]); // one may have gone from the shelves since
   // What isn't prizes was cash. The parts' own cards have said so one by one.
-  const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2, top = !first && s.total && s.total >= d.bestShow;
+  const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2, top = !first && !s.again && s.total && s.total >= d.bestShow, sends = !s.today && !s.again && same(s);
   const list = rows(prizes, cash, true), best = `Your best is ${whole(d.bestShow)}.`;
-  const [head, line] = !s.total ? ['So that was the show', first ? 'Your first show. It only goes up from here.' : `You came with nothing and you kept all of it.${d.bestShow ? ` ${best}` : ''}`]
+  const [head, line] = s.beat != null ? beside(s, top) : !s.total ? ['So that was the show', first ? 'Your first show. It only goes up from here.' : `You came with nothing and you kept all of it.${d.bestShow ? ` ${best}` : ''}`]
     : top ? ['What a show', 'Your best show yet.'] : ['That’s the show', first ? 'Your first show. That’s the one to beat.' : best];
-  screen(`${bar(title(s))}<main class="result curtain ${s.total ? 'good' : ''}"><h2 aria-describedby="sum how">${head}</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}${mark(s.marks[i])}${partly(s, x, i)}</li>`).join('')}</ol>${legend}${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${line}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
-    <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>${s.today ? `<section class="regulars">${s.regulars ? board(s) : ''}</section>` : ''}
+  const good = s.total && head !== SHORT;
+  screen(`${bar(title(s))}<main class="result curtain ${good ? 'good' : ''}"><h2 aria-describedby="sum how">${head}</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}${mark(s.marks[i])}${partly(s, x, i)}</li>`).join('')}</ol>${legend}${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${line}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
+    <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : `${sends ? '<button type="button" class="btn main" id="send">Send this show</button>' : ''}<button type="button" class="btn ${sends ? 'plain' : 'main'}" id="more">Another show</button>`}<a class="btn plain" href="#">The floor</a></div>${sends || s.again ? `<p class="note">${sends ? 'Whoever opens the link plays the same show, with your total to beat.' : 'You’d played this one before, so what you had from it then hasn’t gone in the garage twice.'}</p>` : ''}<p class="told" role="status"></p>${s.today ? `<section class="regulars">${s.regulars ? board(s) : ''}</section>` : ''}
     ${list && `<h3>What you took home</h3>${filling(new Set(prizes.filter(x => x.first).map(x => x.id)).size)}<ul class="won small">${list}</ul>`}</main>`, 'card');
-  if (just && s.total) sound.win(top);
+  if (just && good) sound.win(top);
   bow(s); const seated = app.querySelector('.regulars:empty'); if (seated) neighbors(s).then(all => { if (all) seated.innerHTML = board(s); });
   const more = document.getElementById('more'), share = document.getElementById('share');
   if (more) more.onclick = () => { clear(); onward('other'); };
-  if (share) share.onclick = async () => {
-    if (!s.regulars) await neighbors(s);
-    const text = shareText(s), told = document.querySelector('.told');
-    try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (err) { if (err.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text); told.textContent = 'Copied. Paste it to somebody.'; }
-    catch { told.innerHTML = '<textarea readonly rows="4" aria-label="Your show, to copy"></textarea>'; told.firstChild.value = text; told.firstChild.select(); told.scrollIntoView({ block: 'nearest' }); }
-  };
+  if (share) share.onclick = async () => { if (!s.regulars) await neighbors(s); hand(shareText(s)); };
+  // Once it's out there it may come back, and it's been played.
+  if (sends) document.getElementById('send').onclick = () => { store.update(d => counted(d, s.seed, 5)); hand(sendText(s)); };
 }
 
 // ---- a new version
@@ -309,12 +349,13 @@ const route = safely(() => {
   // The floor is where you left it, but after a show has closed it starts from the top, where the shows are.
   if (app.matches('.floor')) place = scrollY; else if (app.querySelector('.curtain')) place = 0;
   const to = here();
+  if (/^show-/i.test(to)) { arrive(to); return; }
   if (to === 'garage') garage();
   else if (to === 'today') onward('today');
   else if (to === 'show') onward('other');
   else if (game(to)) solo(game(to));
   else { floor(); scrollTo(0, place); }
-  document.title = NAMES.has(to) ? `${NAMES.get(to)} · Going Rate` : 'Going Rate';
+  const at = here(); document.title = NAMES.has(at) ? `${NAMES.get(at)} · Going Rate` : 'Going Rate'; // it may have ended up on the floor
 });
 addEventListener('hashchange', route);
 // Back after a while: past midnight a new show is up, on the floor and on the first card of today's.

@@ -159,7 +159,7 @@ export const PLAYS = {
 };
 
 // The three of them playing the show with this seed, a part at a time, and at the end what each came home with and how every part went.
-function* playing(seed) {
+export function* playing(seed) {
   const price = prices(seed), show = lineup(seed), all = [];
   for (const { name, ...skill } of REGULARS) {
     const who = player(skill, mulberry(hashSeed(`${seed}/${name}`))), parts = []; let total = 0, truck;
@@ -173,9 +173,11 @@ function* playing(seed) {
 }
 // All of that at once, for the tests. The page has only the totals, and has them worked out in between whatever else it's doing: a
 // slow phone takes a tenth of a second over it the first time, and that would show.
-export function regulars(seed) { const go = playing(seed); let at; do at = go.next(); while (!at.done); return at.value; }
-export async function totals(seed) {
-  const go = playing(seed); let at;
+export const regulars = seed => atOnce(playing(seed));
+export const totals = async seed => (await gently(playing(seed))).map(x => x.total);
+export function atOnce(go) { let at; do at = go.next(); while (!at.done); return at.value; }
+export async function gently(go) {
+  let at;
   while (!(at = go.next()).done) await new Promise(done => { if (globalThis.requestIdleCallback) requestIdleCallback(done, { timeout: 100 }); else setTimeout(done, 20); });
-  return at.value.map(x => x.total);
+  return at.value;
 }

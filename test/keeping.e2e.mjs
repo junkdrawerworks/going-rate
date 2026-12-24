@@ -350,6 +350,69 @@ parts['the garage keeps its way out in sight, and nothing tabbed to is behind it
     await p.evaluate(() => scrollTo(0, 0)); await p.focus('.back'); await seen('Tab'); await p.focus('.shelf li:last-child button'); await seen('Shift+Tab');
   }
 };
+// ---- a show somebody sent
+const link = async p => { await p.evaluate(() => { globalThis.pasted = ''; Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { globalThis.pasted = t; } }, configurable: true }); }); await press(p, '#send'); await p.waitForFunction(() => globalThis.pasted); const t = await p.evaluate(() => globalThis.pasted); assert.match(t, /^Going Rate\n\S+ \$[\d,]+ won\nSame games, .+\nhttps:\/\/going-rate\.junkdrawer\.works\/#show-[0-9a-z-]+$/); return t.split('/').pop(); };
+const wins = s => { const { haul, cash, garage, games, shows, bestShow } = s; return { haul, cash, garage, games, shows, bestShow }; };
+// From the end of the first part to the end of the show, by way of the last one.
+const last = async p => { await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('going-rate.v1')); Object.assign(d.other, { at: 4, marks: [...d.other.marks, '🟥', '🟥', '🟥'] }); localStorage.setItem('going-rate.v1', JSON.stringify(d)); }); await press(p, '#next'); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); await now(p, '.curtain'); };
+// A link to show 5, with so much to beat, as this version would send it.
+const linkTo = (p, beat, seed = 5) => p.evaluate(async ([beat, seed]) => (await import('/js/send.js')).print(seed).replace(/^/, `#show-${seed.toString(36)}-${beat}-`), [beat, seed]);
+parts['a show that’s sent is the same show on the other phone, and only goes in the garage once'] = async p => {
+  await p.goto(`${base}#show`); await press(p, '#play'); await playOn(p, '#next'); await last(p); const mine = (await saved(p)).other, to = await link(p), was = wins(await saved(p));
+  // The sender's own link, opened again: what's in it has counted.
+  await p.click('.back'); await now(p, '.hero'); await p.evaluate(to => { location.hash = to; }, to); await offers(p, 'Start the show'); assert.match(await text(p, '.how'), /played it before/);
+  await press(p, '#play'); await playOn(p, '#next'); const own = await saved(p); assert.deepEqual(wins(own), was); assert.equal(own.other.again, true);
+  await phone(async q => {
+    await q.goto(base + to); await offers(q, 'Start the show'); assert.ok(q.url().endsWith('/#show')); assert.equal(await q.title(), 'Another show · Going Rate');
+    const dollars = `$${Math.round(mine.total).toLocaleString('en-US')}`; assert.match(await text(q, '.how'), new RegExp(`They came home with \\${dollars}, `)); assert.doesNotMatch(await text(q, '.how'), /played it before/);
+    // Waiting on the floor, and after a reload.
+    await q.click('.back'); assert.equal(await text(q, '.ticket.other p'), `Somebody sent you this one, with ${dollars} to beat.`); await q.reload(); await now(q, '.hero'); await q.click('.ticket.other a'); await offers(q, 'Start the show');
+    await press(q, '#play'); await playOn(q, '#next'); const { other } = await saved(q); assert.deepEqual([other.seed, other.print, other.beat], [mine.seed, mine.print, Math.round(mine.total)]);
+    await press(q, '#next'); await q.click('.back'); assert.match(await text(q, '.ticket.other p'), new RegExp(` so far and \\${dollars} to beat\\.$`)); await q.click('.ticket.other a'); await now(q, '#play');
+    // The same prices, for whatever they both won.
+    for (let i = 1; i < 5; i++) { if (await q.locator('#play').count()) await press(q, '#play'); await playOn(q, '#next'); await press(q, '#next'); } await now(q, '.curtain');
+    const s = await saved(q), costs = Object.fromEntries(mine.prizes.map(x => [x.id, x.price])); for (const x of s.other.prizes) if (costs[x.id]) assert.equal(x.price, costs[x.id]);
+    const by = Math.round(s.other.total) - s.other.beat, is = v => `$${Math.abs(v).toLocaleString('en-US')}`; assert.equal(await text(q, '.curtain h2'), by > 0 ? 'You beat it' : by ? 'Not this time' : 'Dead even');
+    assert.ok((await text(q, '#how')).startsWith(`They had ${dollars}. ${by > 0 ? `You beat it by ${is(by)}.` : by ? `You came up ${is(by)} short.` : 'So did you'}`), await text(q, '#how')); assert.equal(s.shows, 1); assert.deepEqual(s.sent, [[mine.seed, 5]]);
+    // They can send it on, with their own total, and opening the first link again changes nothing they've won.
+    const next = await link(q); assert.equal(next.split('-')[1], to.split('-')[1]); assert.equal(+next.split('-')[2], Math.round(s.other.total));
+    await q.click('.back'); await now(q, '.hero'); await q.evaluate(to => { location.hash = to; }, to); assert.equal(await q.waitForSelector('#play').then(() => q.locator('.strip .done').count()), 0); await press(q, '#play'); await playOn(q, '#next'); await last(q);
+    const t = await saved(q); assert.deepEqual(wins(t), wins(s)); assert.equal(await q.locator('#send').count(), 0); assert.match(await text(q, '.curtain .note'), /garage twice/); assert.ok(await q.locator('#more.main').count());
+  });
+};
+parts['a show that’s sent and left part-way gives the rest when it’s opened again, and nothing twice'] = async p => {
+  await p.goto(base); const to = await linkTo(p, 900); await p.goto('about:blank'); await p.goto(base + to); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); await press(p, '#play'); await playOn(p, '#next'); const two = await saved(p); assert.deepEqual(two.sent, [[5, 2]]);
+  await p.click('.back'); await p.click('#new'); await now(p, '#play'); await p.click('.back'); await p.evaluate(to => { location.hash = to; }, to); await offers(p, 'Start the show'); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); await press(p, '#play'); await playOn(p, '#next'); assert.deepEqual(wins(await saved(p)), wins(two));
+  await press(p, '#next'); await press(p, '#play'); await playOn(p, '#next'); const three = await saved(p); assert.deepEqual(three.sent, [[5, 3]]); assert.equal(Object.values(three.games).reduce((n, g) => n + g.plays, 0), 3);
+};
+parts['a link that isn’t all there, or is to a show from before the prices changed, says so on the floor'] = async p => {
+  await p.goto(base); const to = await linkTo(p, 900), seen = async () => { await now(p, '.hero'); const t = await text(p, '[role=alert]'); assert.equal(new URL(p.url()).hash, ''); assert.equal(await p.title(), 'Going Rate'); assert.equal((await saved(p))?.other ?? null, null); return t; };
+  for (const bad of [to.slice(0, -1), '#show-', '#show-5', `${to}xx`]) { await p.goto('about:blank'); await p.goto(base + bad); assert.match(await seen(), /^That link has a piece missing/); }
+  await p.goto('about:blank'); await p.goto(base + to.replace(/.$/, c => (c === 'a' ? 'b' : 'a'))); assert.match(await seen(), /^That show has closed\. The prices here have changed/);
+  // And from a page that's already open.
+  await p.evaluate(to => { location.hash = to; }, to.slice(0, -2)); await p.waitForFunction(() => /piece missing/.test(document.querySelector('[role=alert]')?.textContent));
+  // A page that's been open a while may be the one that's old, so it's loaded again before anything's said.
+  await p.clock.install(); await p.goto('about:blank'); await p.goto(`${base}#garage`); await now(p, '.shelf'); const old = '#show-5-900-before0'; await p.evaluate(() => { globalThis.old = true; }); await p.clock.fastForward(12e4);
+  await p.evaluate(to => { location.hash = to; }, old); await p.waitForFunction(() => !globalThis.old && /has closed/.test(document.querySelector('[role=alert]')?.textContent)); await p.evaluate(() => { globalThis.old = true; }); await p.evaluate(to => { location.hash = to; }, old); await p.waitForTimeout(300); assert.equal(await p.evaluate(() => globalThis.old), true); await seen();
+  // One that was waiting when they changed closes too. One that was under way goes on, but there's nothing to put it beside.
+  const put = other => p.evaluate(async other => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), beat: 900, print: 'before0', ...other } })); }, other);
+  await put({}); await p.goto('about:blank'); await p.goto(`${base}#show`); assert.match(await seen(), /^That show has closed/);
+  await put({ at: 5, total: 1000, marks: Array(5).fill('🟩'), over: true, filed: true }); await p.goto('about:blank'); await p.goto(`${base}#show`); await now(p, '.curtain'); assert.equal(await text(p, '#how'), 'The prices changed after it was sent, so it can’t be put beside their $900.'); assert.equal(await p.locator('#send').count(), 0);
+};
+parts['a link doesn’t take the place of a show that’s under way without asking'] = async p => {
+  const state = other => p.evaluate(async other => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ haul: 1200, other: { ...newShow(7), ...other } })); }, other), open = async to => { await p.goto('about:blank'); await p.goto(base + to); };
+  await p.goto(base); const to = await linkTo(p, 14310);
+  for (const [other, says] of [[{ at: 2, total: 1200, marks: ['🟩', '🟥'] }, /Yours: You’re on part 3 of 5, with \$1,200 so far\./], [{ moves: [300] }, /Yours: You’re in the middle of Paddle Up/], [{ at: 5, total: 1200, marks: Array(5).fill('🟩'), over: true, filed: true }, /Yours:.* You took home \$1,200\./]]) {
+    await state(other); const { other: was } = await saved(p); await open(to); await now(p, '#mine'); assert.match(await text(p, 'main'), says); assert.match(await text(p, '#how'), /\$14,310 to beat/); assert.deepEqual((await saved(p)).other, was);
+    // Asked again after a reload, and going on with theirs leaves it as it was.
+    await p.reload(); await now(p, '#mine'); await press(p, '#mine'); await now(p, other.over ? '.curtain' : '#play'); assert.ok(p.url().endsWith('#show')); assert.equal((await saved(p)).other.seed, 7);
+  }
+  // The way back leaves it too, and the link still works after that.
+  await state({ at: 2, total: 1200, marks: ['🟩', '🟥'] }); await open(to); await now(p, '#mine'); await p.click('.back'); await now(p, '.hero'); assert.equal((await saved(p)).other.seed, 7);
+  await open(to); await press(p, '#theirs'); await offers(p, 'Start the show'); const s = await saved(p); assert.deepEqual([s.other.seed, s.other.beat, s.haul], [5, 14310, 1200]);
+  // Opening the one that's on already goes on with it, with the latest total to beat.
+  await press(p, '#play'); await playOn(p, '#next'); await open(await linkTo(p, 99)); await offers(p, 'Play'); const t = (await saved(p)).other; assert.deepEqual([t.at, t.beat], [1, 99]);
+};
 const only = process.argv[2];
 try {
   const turns = Object.entries(parts).filter(([name]) => !only || name.includes(only));

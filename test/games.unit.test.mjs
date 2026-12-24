@@ -18,6 +18,7 @@ import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js'
 import { lineup, newShow, advance, prices, compared, shareText } from '../js/show.js';
 import { Stage, aloud, money } from '../js/stage.js';
 import { dayAfter } from '../js/store.js';
+import { link, opened, print, same, sendText } from '../js/send.js';
 import { regulars, totals, REGULARS } from '../js/regulars.js';
 import { players, tricks, heated, priced } from './players.mjs';
 
@@ -274,4 +275,23 @@ test('a show and its regulars come out the same in every browser: none of it goe
 test('the sums that are the same everywhere are the right ones', () => {
   const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 4e-15 * Math.max(1, Math.abs(b)), `${what}: ${a}, not ${b}`);
   for (let x = -20; x <= 20; x += .037) near(exp(x), Math.exp(x), `exp ${x}`); for (let x = 1e-10; x < 1e6; x *= 1.07) near(ln(x), Math.log(x), `ln ${x}`); for (let t = 0; t < 1; t += .0013) near(cosine(t), Math.cos(2 * Math.PI * t), `cosine ${t}`);
+});
+
+// ---- a show that's sent
+test('a link says which show it was and what there is to beat, and one with a piece missing says nothing', () => {
+  // Links people have been sent look like this. They have to go on opening.
+  assert.deepEqual(opened('show-1xk9f2a-14310-0q3v81z'), { seed: parseInt('1xk9f2a', 36), beat: 14310, print: '0q3v81z' });
+  for (const seed of [0, 7, 4294967295, 2863311530]) { const s = { ...newShow(seed), total: 14309.6, print: print(seed) }, to = link(s); assert.match(to, /^https:\/\/going-rate\.junkdrawer\.works\/#show-[0-9a-z-]+$/); for (const end of ['', '.', ')', '…']) assert.deepEqual(opened(to.split('#')[1] + end), { seed, beat: 14310, print: s.print }); assert.ok(same(s)); }
+  for (const bad of ['show-', 'show-1xk9f2a', 'show-1xk9f2a-14310', 'show-1xk9f2a-14310-0q3v8', 'show-1xk9f2a--0q3v81z', 'show-zzzzzzz-5-0q3v81z', 'show-1xk9f2a-14310-0q3v81z-more', 'show-1xk9f2a-1e9-0q3v81z', 'show-%3Cb%3E-1-0q3v81z']) assert.equal(opened(bad), null, bad);
+  assert.equal(sendText({ ...newShow(7), marks: ['🟩', '🟨', '🟥', '🟩', '🟩'], total: 14309.6, print: '0q3v81z' }), 'Going Rate\n🟩🟨🟥🟩🟩 $14,310 won\nSame games, same prizes, same prices. Your turn:\nhttps://going-rate.junkdrawer.works/#show-7-14310-0q3v81z');
+});
+test('a new version that changes a price in a show closes it, and one that only changes a drawing or a name doesn’t', async () => {
+  const again = async () => (await import(`../js/send.js?${Math.random()}`)).print, seeds = [11, 12, 13], was = seeds.map(print), now = async () => { const p = await again(); return seeds.map(p); };
+  assert.deepEqual(await now(), was); assert.equal(new Set(Array.from({ length: 200 }, (_, i) => print(i))).size, 200);
+  const grand = game('paddle-up').deal(mulberry(lineup(11)[0].seed), prices(11)).things[0].item, { base, name, art } = grand;
+  try {
+    grand.name = 'Something else'; grand.art = ''; assert.deepEqual(await now(), was);
+    grand.base = Math.round(base * 1.2); assert.notEqual((await now())[0], was[0]);
+  } finally { Object.assign(grand, { base, name, art }); }
+  assert.deepEqual(await now(), was);
 });
