@@ -22,20 +22,23 @@ export function advance(show, r, worth) {
   return show;
 }
 export const shareText = show => {
-  const d = new Date(`${show.today}T12:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-  return `Going Rate, ${d}\n${show.marks.join('')} $${Math.round(show.total).toLocaleString('en-US')} in prizes\nhttps://going-rate.junkdrawer.works/`;
+  return `Going Rate, ${store.dayName(show.today)}\n${show.marks.join('')} $${Math.round(show.total).toLocaleString('en-US')} in prizes\nhttps://going-rate.junkdrawer.works/`;
 };
 export const part = (show, i = show.at) => ({ ...lineup(show.seed)[i], game: game(lineup(show.seed)[i].id) });
 
 // Two shows are kept: today's, and another one. The kept one is the one that counts, because another tab may have taken
 // it further than the copy this tab last drew: every change below is made to it, and a part is filed only once.
 export const slotOf = s => (s.today ? 'today' : 'other');
-// The show to go on with, given the last one drawn, if any.
+// Whether day `a` is one the clock hasn't come to yet because it's been put back, by a flight west or by hand. More than
+// a week off, and the clock was wrong before.
+const ahead = (a, day) => a > day && store.daysTo(day, a) <= 7;
+// The show to go on with, given the last one drawn, if any. With the clock put back, that's still the last day's: a day
+// that's been played isn't offered twice.
 export function current(slot, s) {
   const t = store.get()[slot];
   if (slot === 'other') return t || s || newShow((Math.random() * 2 ** 32) >>> 0);
   const day = store.day();
-  return t && (t.today === day || t.seed === s?.seed) ? t : s?.today === day ? s : newShow(`day ${day}`, day);
+  return t && (t.today === day || ahead(t.today, day) || t.seed === s?.seed) ? t : s?.today === day ? s : newShow(`day ${day}`, day);
 }
 export const moved = (s, t) => s.seed !== t.seed || s.at !== t.at || s.playing !== t.playing || s.over !== t.over;
 // The next part begins. `id` names this go at it.
@@ -59,5 +62,6 @@ export function settle({ slot, seed, game: id, id: go }, r) {
 function file(d, s) {
   if (!s.over || s.filed) return;
   s.filed = true; d.shows++; d.bestShow = Math.max(d.bestShow, s.total);
-  if (s.today) { d.streak = d.lastDay === store.day(1) ? d.streak + 1 : 1; d.lastDay = s.today; }
+  // The streak goes by the shows' own days, not by when they were finished.
+  if (s.today && s.today !== d.lastDay && !ahead(d.lastDay, s.today)) { d.streak = d.lastDay === store.dayBefore(s.today) ? d.streak + 1 : 1; d.lastDay = s.today; }
 }

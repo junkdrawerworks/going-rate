@@ -36,5 +36,12 @@ export function count(d, id, r) {
 }
 // A finished game, played by itself.
 export const record = (id, r) => update(d => count(d, id, r));
-// The local day, as 2026-12-24. The day before it too, for the streak.
-export const day = (back = 0) => { const t = new Date(); t.setDate(t.getDate() - back); return [t.getFullYear(), t.getMonth() + 1, t.getDate()].map(v => String(v).padStart(2, '0')).join('-'); };
+// Days are written 2026-12-24, by the clock on the wall. Counting from one to another goes by noon, so the days the
+// clocks change are days like any other.
+const noon = day => new Date(`${day}T12:00`);
+const written = t => [t.getFullYear(), t.getMonth() + 1, t.getDate()].map(v => String(v).padStart(2, '0')).join('-');
+export const day = () => written(new Date());
+export const dayAfter = (day, n = 1) => { const t = noon(day); t.setDate(t.getDate() + n); return written(t); };
+export const dayBefore = day => dayAfter(day, -1);
+export const daysTo = (from, to) => Math.round((noon(to) - noon(from)) / 864e5);
+export const dayName = day => noon(day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });

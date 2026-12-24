@@ -24,14 +24,14 @@ const redraw = () => { const y = scrollY; again?.(); scrollTo(0, y); };
 
 // ---- the floor
 function todayLine() {
-  const t = store.get().today, d = store.day();
-  if (t?.today !== d) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
-  if (t.over) return ['Today’s show', `${t.marks.join('')} You took home ${whole(t.total)}. A new one at midnight.`, 'See how it went'];
+  const t = current('today'), d = store.day();
+  if (!t.at && !t.playing) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
+  if (t.over) return ['Today’s show', `${t.marks.join('')} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
   return ['Today’s show', `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''}, with ${whole(t.total)} so far.`, 'Back to it'];
 }
 function floor() {
   const d = store.get(), own = ITEMS.filter(i => d.garage[i.id]).length, [a, b, c] = todayLine();
-  const streak = d.streak > 1 && (d.lastDay === store.day() || d.lastDay === store.day(1)) ? `<em>${d.streak} days in a row</em>` : '';
+  const streak = d.streak > 1 && d.lastDay >= store.dayBefore(store.day()) ? `<em>${d.streak} days in a row</em>` : '';
   screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M${-20} ${40 + i * 20} H${250 - i * 20} Q${330 - i * 20} ${40 + i * 20} ${330 - i * 20} ${120 + i * 1} V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
       <h1 class="logo"><span>Going</span><span>Rate</span></h1><p>Eleven games about what things cost, and a whole show made of them.</p></header>
     <main><section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
