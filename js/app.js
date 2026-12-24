@@ -38,13 +38,13 @@ const sofar = t => (t.left ? `${gone(t)} Part ${t.at + 1} of 5 is next,` : `You�
 function todayLine() {
   const t = current('today'), d = store.day();
   if (!t.at && !t.playing) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
-  if (t.over) return [title(t), `${gone(t) || t.marks.join('')} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
+  if (t.over) return [title(t), `${gone(t) || marks(t)} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
   return [title(t), sofar(t), 'Back to it'];
 }
 // Another show, if there's one under way, or one that's over with its closing card still to come.
 function otherLine() {
   const t = store.get().other;
-  return t && (t.over ? `${gone(t) || t.marks.join('')} You took home ${whole(t.total)}. See how it went.` : sofar(t));
+  return t && (t.over ? `${gone(t) || marks(t)} You took home ${whole(t.total)}. See how it went.` : sofar(t));
 }
 // `note` is a line for the top, when something has gone wrong.
 function floor(note = '') {
@@ -143,7 +143,13 @@ const title = s => (!s.today ? 'The show' : s.today === store.day() ? 'Today’s
 // How a part went, for somebody listening.
 const WENT = { '🟩': 'went well', '🟨': 'went all right', '🟥': 'went badly', '⬛': 'walked out' };
 const partly = (s, x, i) => sr(`Part ${i + 1}, ${game(x.id).name}${i < s.at ? `: ${WENT[s.marks[i]]}` : i === s.at ? ': next' : ''}`);
-const strip = s => `<ol class="strip" aria-label="Part ${Math.min(5, s.at + 1)} of 5">${lineup(s.seed).map((x, i) => `<li class="${i < s.at ? 'done' : i === s.at ? 'now' : ''}">${i < s.at ? `<span aria-hidden="true">${s.marks[i]}</span>` : icon(game(x.id))}${partly(s, x, i)}</li>`).join('')}</ol>`;
+// The mark itself: a tick, a dash, a cross or an empty ring, so it doesn't take telling green from red. What's shared as
+// text has the squares.
+const MARKS = { '🟩': ['#4d7a1f', '#fff', 'M5.5 10.5l3 3 6-7'], '🟨': ['#f0ac2e', '#2b1710', 'M5.5 10h9'], '🟥': ['#c23b2a', '#fff', 'M6.5 6.5l7 7M13.5 6.5l-7 7'], '⬛': ['none', '#2b1710', ''] };
+const mark = m => { const [fill, ink, d] = MARKS[m] || MARKS['⬛']; return `<svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="${fill}" stroke="#2b1710" stroke-width="${d ? 1 : 2.5}"/><path d="${d}" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+// All of a show's, for a line on the floor.
+const marks = s => `<span role="img" aria-label="${s.marks.map((m, i) => `Part ${i + 1} ${WENT[m]}`).join(', ')}.">${s.marks.map(mark).join('')}</span>`;
+const strip = s => `<ol class="strip" aria-label="Part ${Math.min(5, s.at + 1)} of 5">${lineup(s.seed).map((x, i) => `<li class="${i < s.at ? 'done' : i === s.at ? 'now' : ''}">${i < s.at ? mark(s.marks[i]) : icon(game(x.id))}${partly(s, x, i)}</li>`).join('')}</ol>`;
 // While a part is being played its tab holds a lock, which the browser drops when the tab goes, however it goes. So
 // another tab can tell a part that's still being played from one that's been walked out of.
 const lock = go => `going-rate ${go}`;
@@ -206,7 +212,7 @@ function curtain(s, just) {
   // What isn't prizes was cash. The parts' own cards have said so one by one.
   const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2;
   const list = rows(prizes, cash, true), best = `Your best is ${whole(d.bestShow)}.`;
-  screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span aria-hidden="true">${s.marks[i]}</span>${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : !s.total ? `Nothing for the garage this time.${d.bestShow ? ` ${best}` : ''}` : s.total >= d.bestShow ? 'Your best show yet.' : best}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
+  screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}${mark(s.marks[i])}${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : !s.total ? `Nothing for the garage this time.${d.bestShow ? ` ${best}` : ''}` : s.total >= d.bestShow ? 'Your best show yet.' : best}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
     ${list && `<h3>What you took home</h3>${filling(new Set(prizes.filter(x => x.first).map(x => x.id)).size)}<ul class="won small">${list}</ul>`}</main>`, 'card');
   if (just && s.total) sound.win(true);

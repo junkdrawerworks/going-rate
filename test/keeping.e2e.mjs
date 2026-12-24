@@ -85,7 +85,7 @@ const parts = {
     assert.match(await text(p, '.ticket.today'), /You walked out of Moving Day, so that part’s gone\. You took home \$[\d,]+\. A new one at midnight\.See how it went$/);
     const s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.deepEqual([s.today.marks[0], s.today.marks[4]], ['⬛', '⬛']);
     await p.click('.ticket.today'); assert.match(await text(p, '.curtain .gone'), /Moving Day/);
-    await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /^⬛.*⬛ You took home/);
+    await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /^ You took home/); assert.equal(await p.locator('.ticket.today .mark').count(), 5); assert.match(await p.locator('.ticket.today [role=img]').getAttribute('aria-label'), /^Part 1 walked out, .*, Part 5 walked out\.$/);
     await p.goto(`${base}#show`); assert.equal(await text(p, '.title .note'), 'Walk out in the middle of a game and you lose that part.');
   },
   async 'a last part cut off is filed the next time it’s opened, whatever the day'(p, c) {

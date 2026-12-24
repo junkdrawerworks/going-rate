@@ -41,7 +41,7 @@ const parts = {
     const flat = await p.evaluate(async () => { const { reveal } = await import('/js/stage.js'); reveal(document.querySelector('.bench'), 1234, true); const a = document.querySelector('.disc .tag').getAnimations()[0]; a.pause(); a.currentTime = 399.9; return true; });
     assert.ok(flat); const turning = await at(); await p.evaluate(() => document.querySelector('.disc .tag').getAnimations()[0].finish()); const still = await at();
     turning.forEach((v, i) => assert.ok(Math.abs(v - still[i]) < 1, `it jumps from ${turning} to ${still}`));
-    await open(p, 'pecking-order'); const names = () => p.locator('.perches b').evaluateAll(a => Object.fromEntries(a.filter(b => b.parentElement.matches('button')).map(b => { const r = b.getBoundingClientRect(); return [b.textContent, [r.width, r.height]]; }))), was = await names();
+    await open(p, 'pecking-order'); const names = () => p.locator('.perches b').evaluateAll(a => Object.fromEntries(a.filter(b => b.parentElement.matches('button')).map(b => [b.textContent, [b.offsetWidth, b.offsetHeight]]))), was = await names();
     await p.tap('.ctl button'); await p.waitForSelector('.ctl button'); await pause(p, 700);
     if (!await p.locator('.last').count()) { await p.locator('.perches button').nth(0).tap(); await p.locator('.perches button').nth(1).tap(); await p.tap('.ctl button'); }
     await p.waitForSelector('.last', { timeout: 15000 }); assert.deepEqual(await names(), was);
@@ -297,6 +297,29 @@ const parts = {
     await p.goto(`${base}#garage`); await names('the garage');
     await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, marks: ['🟩', '🟨', '⬛'] } })); }); await p.goto(`${base}#show`); await names('a show');
     const strip = await p.locator('.strip .sr').allTextContents(); assert.match(strip.join(' | '), /^Part 1, Paddle Up: went well \| Part 2, .+: went all right \| Part 3, .+: walked out \| Part 4, Fill ’Er Up: next \| Part 5, Moving Day$/);
+  },
+  async 'right and wrong are a shape as well as a color'(p) {
+    await p.goto(`${base}#garage`); await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 4, marks: ['🟩', '🟨', '🟥', '⬛'] } })); }); await p.goto(`${base}#show`); await p.waitForSelector('.strip');
+    assert.equal(new Set(await p.locator('.strip .mark path').evaluateAll(a => a.map(x => x.getAttribute('d')))).size, 4);
+    await open(p, 'wrong-number');
+    const [a, b, c, d] = await p.evaluate(() => { const [x, y] = document.querySelectorAll('.calls span'), tag = document.querySelector('.tag'), shape = (e, at) => getComputedStyle(e, at).backgroundImage; x.classList.add('good'); y.classList.add('bad'); tag.className = 'tag good'; const good = shape(tag, '::before'); tag.className = 'tag bad'; return [shape(x, '::after'), shape(y, '::after'), good, shape(tag, '::before')]; });
+    assert.match(a, /svg/); assert.match(b, /svg/); assert.notEqual(a, b); assert.equal(c, a); assert.equal(d, b);
+  },
+  async 'small print has the contrast to be read'(p) {
+    // 4.5 to 1, against what's behind it: the nearest solid color, or the floor of the set at its darkest.
+    const least = async (where, sel) => {
+      const all = await p.locator(sel).evaluateAll(a => { const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+        const rgb = v => { g.clearRect(0, 0, 1, 1); g.fillStyle = v; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; }, light = c => c.slice(0, 3).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((n, v, i) => n + v * [.2126, .7152, .0722][i], 0);
+        return a.map(e => { let b = e; while (b && rgb(getComputedStyle(b).backgroundColor)[3] < 255 && !b.matches('.stage')) b = b.parentElement; let back = b && getComputedStyle(b).backgroundColor; if (b?.matches('.stage')) { const x = document.body.appendChild(document.createElement('i')); x.style.background = `color-mix(in srgb, ${getComputedStyle(b).getPropertyValue('--hue')} 30%, #f3dcb0)`; back = getComputedStyle(x).backgroundColor; x.remove(); }
+          const [x, y] = [rgb(getComputedStyle(e).color), rgb(back)].map(light); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }); });
+      assert.ok(all.length && Math.min(...all) >= 4.5, `${where}, ${sel}: ${all.map(v => v.toFixed(2))}`);
+    };
+    await p.goto(base); await p.waitForSelector('.hero'); for (const sel of ['.ticket.today h2', '.ticket.today p', '.games i, .games .line', '.haul b']) if (await p.locator(sel).count()) await least('the floor', sel);
+    await p.goto(`${base}#garage`); await least('the garage', '.shelf .none b');
+    for (const id of ['paddle-up', 'boiling-point', 'measure-up', 'gumdrop', 'high-water', 'going-up', 'wrong-number']) { await open(p, id); await least(id, '.tag.blank'); await least(id, '.prize figcaption span'); }
+    await open(p, 'pecking-order'); await least('the coop', '.coop .end'); await least('the coop', '.perches b');
+    await open(p, 'boiling-point'); for (const d of ['100', '990']) { await p.keyboard.type(d); await p.keyboard.press('Enter'); await said(p, /than/); } await least('the kettle', '.tries b');
+    await open(p, 'paddle-up'); await p.evaluate(() => { const [a, b] = document.querySelectorAll('.paddles li'); a.className = 'took'; b.className = 'over'; for (const x of [a, b]) x.querySelector('i').textContent = '$9'; }); await least('the auction', '.paddles .took i, .paddles .over i');
   },
   async 'a number sent just too late doesn’t press the button that ends the game'(p) {
     await open(p, 'high-water'); await p.keyboard.type('99'); await p.keyboard.press('Enter'); await p.waitForSelector('.last', { timeout: 8000 }); await pause(p, 400);
