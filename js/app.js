@@ -12,7 +12,7 @@ const whole = v => money(Math.round(v));
 const owned = () => ITEMS.filter(i => store.get().garage[i.id]).length; // how many places in the garage are filled
 const fresh = () => (Math.random() * 2 ** 32) >>> 0;
 // The game being played, the part of a show it is, and what draws this screen again, if another tab can change what's on it.
-let stage = null, going = null, again = null, came = 0; // and when it came up
+let stage = null, going = null, again = null, came = 0, redrawing = false; // and when it came up, and whether it's only being drawn again
 
 // The pages there are. Any other address is the floor.
 const NAMES = new Map([...GAMES.map(g => [g.id, g.name]), ['garage', 'The garage'], ['today', 'Today’s show'], ['show', 'Another show']]);
@@ -33,7 +33,7 @@ function go(to) {
 const bar = (title, right = '') => `<header class="bar"><a class="back" href="#" aria-label="Back to the floor">‹</a><h1${title.length > 16 ? ' class="long"' : ''}>${title}</h1><span class="right">${right}</span></header>`;
 function screen(html, cls) {
   stage?.close(); stage = null; again = null;
-  app.className = cls; app.replaceChildren(...h(`<div>${html}</div>`).childNodes);
+  app.className = redrawing ? cls : `${cls} enter`; app.replaceChildren(...h(`<div>${html}</div>`).childNodes);
   scrollTo(0, 0); came = clock();
   // By keyboard or with a screen reader you start from the screen's own heading, and hear it. (On its side, a phone's
   // closing card doesn't show one.)
@@ -44,7 +44,8 @@ function focus(el) { if (!el) return; if (/^H/.test(el.tagName)) el.tabIndex = -
 const redraw = () => {
   const y = scrollY, on = document.activeElement, sel = on.id ? `#${on.id}` : on.matches('a') ? `a[href="${on.getAttribute('href')}"]` : on.matches('h1, h2') ? on.localName : '';
   if (!again) return;
-  again(); if (sel) focus(app.querySelector(sel)); scrollTo(0, y);
+  redrawing = true; try { again(); } finally { redrawing = false; }
+  if (sel) focus(app.querySelector(sel)); scrollTo(0, y);
 };
 
 // ---- the floor

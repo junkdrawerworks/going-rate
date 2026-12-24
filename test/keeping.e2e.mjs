@@ -203,6 +203,26 @@ parts['the closing card goes by how the show went, and so does its tune'] = asyn
   assert.deepEqual(await ends(700, 3, 900), ['That’s the show', 'Your best is $900.', 1, 8]);
   assert.deepEqual(await ends(950, 3, 900), ['What a show', 'Your best show yet.', 1, 16]);
 };
+parts['a card comes in once, with its buttons there from the start'] = async p => {
+  // What moves on the card that `press` brings up and when the last of it is done, from its first frame, and whether the button is pressed where it is then.
+  const comes = (press, sel) => p.evaluate(async ([press, sel]) => {
+    const q = s => document.querySelector(s), box = () => { const { left, top, width, height } = q(sel).getBoundingClientRect(); return [left, top, width, height].map(Math.round).join(); }, turn = () => new Promise(done => setTimeout(done));
+    if (press === 'wake') document.dispatchEvent(new Event('visibilitychange')); else if (press.startsWith('#') && q(press)) q(press).click(); else location.hash = press;
+    while (!q(sel)) await turn();
+    const [x, y, w, h] = box().split(',').map(Number), on = q(sel).contains(document.elementFromPoint(x + w / 2, y + h / 2)), at = box(), all = document.getAnimations().map(a => [a.effect.target.closest('li, h2, .sum, .art, .on, .btn').className.split(' ')[0] || a.effect.target.localName, a.effect.getComputedTiming().endTime]);
+    await new Promise(done => setTimeout(done, 700)); return { on, still: at === box(), what: [...new Set(all.map(a => a[0]))].sort().join(), rows: all.filter(a => a[0] === 'li').length, last: Math.max(0, ...all.map(a => a[1])), left: document.getAnimations().length };
+  }, [press, sel]);
+  const lots = () => p.evaluate(async () => { const { game } = await import('/js/games/index.js'), { byId } = await import('/js/items.js'); game('moving-day').play = async s => { const r = { head: 'The whole lawn', won: true, items: ['sofa', 'tent', 'piano', 'drums', 'kayak', 'car', 'scooter'].map(id => ({ item: byId[id], price: byId[id].base })), cash: 500, mark: '🟩', line: 'All of it.' }; s.settle(r); return r; }; });
+  await p.goto(base); await now(p, '.hero'); await lots();
+  assert.deepEqual(await comes('#moving-day', '#play'), { on: true, still: true, what: 'art', rows: 0, last: 200, left: 0 });
+  const { rows, ...won } = await comes('#play', '#again'); assert.ok(rows > 6); assert.deepEqual(won, { on: true, still: true, what: 'cash,h2,li,sum', last: 500, left: 0 });
+  // The next part's card comes up because another tab played this one: it's there, and nothing plays again.
+  await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ other: { seed: 7, today: '', at: 1, total: 0, marks: ['🟥'], prizes: [], grade: 1, playing: '', left: '', over: false } }))); await comes('#show', '#play');
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('going-rate.v1')); Object.assign(d.other, { at: 2, marks: ['🟥', '🟥'] }); localStorage.setItem('going-rate.v1', JSON.stringify(d)); document.querySelector('.strip').remove(); });
+  assert.deepEqual(await comes('wake', '.strip'), { on: true, still: true, what: '', rows: 0, last: 0, left: 0 }); assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 3 of 5');
+  // With less motion it's all there at once.
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto('about:blank'); await p.goto(base); await now(p, '.hero'); await lots(); await comes('#moving-day', '#play'); assert.equal((await comes('#play', '#again')).last, 10);
+};
 parts['the floor is where you left it, and one Back from there leaves'] = async p => {
   const at = () => p.evaluate(() => scrollY), hero = () => now(p, '.hero'), home = async y => { await hero(); assert.equal(await at(), y); }, leaves = async () => { await p.goBack(); assert.equal(p.url(), 'about:blank'); };
   const down = async sel => { await p.locator(sel).evaluate(a => a.scrollIntoView({ block: 'center' })); const y = await at(); assert.ok(y > 100, `the floor only scrolls ${y}`); await p.click(sel); await p.waitForFunction(() => !document.querySelector('.hero')); assert.equal(await at(), 0); return y; };
