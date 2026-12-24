@@ -34,6 +34,8 @@ Each part gets a colored square: green for as good as it gets, yellow for winnin
 
 **Send this show**, at the end of another show, makes a link to it. Whoever opens it gets the same games, prizes, prices, gumball bounces, pump and rivals, with your total to beat, and can send it on with theirs. The link itself has everything in it: which show it was, your total in dollars, and a short print of what was in the show. If a new version changes a price or a rule, the print doesn't match any more, and an old link says that show has closed instead of opening a different one. Playing a show again from the same link is fine, but what you had from it the first time doesn't go in the garage twice. If you've another show under way when you open one, it asks which you want.
 
+**Pass the phone.** Another show asks who's playing: just you, 2, 3 or 4. With two or more it's three rounds. Everybody in a round plays the same game, each with prizes of their own, so nobody's told what theirs costs by going second. There's a card for handing the phone over between goes, and the scores after each round. A green square is 2 points and a yellow one is 1, so one lucky camper doesn't settle it, and a tie is shared. Nothing goes in the garage or the records. The games are drawn from the eight in the middle of the floor, except that there are only groceries enough for two at Gumdrop and three at Paper or Plastic.
+
 Leave either show whenever you like, even in the middle of a game, and it's waiting where you left it: today's until midnight, the other for as long as you like. Whatever you'd settled stays settled, with the same prizes at the same prices. If your paddle was up or the pump was running, leaving lets go of it, and a gumball that was in the air falls again the same way.
 
 Once you've played a game three times, the show goes straight into it from the part before. The first part always has its rules up first, and so does one you're coming back to.
@@ -86,7 +88,7 @@ GitHub Pages serves it from `main`, at the address in `CNAME`.
 - `js/items.js`: the prizes, their prices and their drawings
 - `js/games/`: one file for each game, and `index.js`, which puts them on the floor
 - `js/stage.js`: the set, the announcer's line and the controls that every game uses
-- `js/show.js`: the running order and the score of a whole show
+- `js/show.js`: the running order and the score of a whole show, and of one that's passed round
 - `js/regulars.js`: Marge, Walt and Gus, and how they play each game
 - `js/send.js`: the link to a show you've played, and what it takes to open one
 - `js/app.js`: the floor, title cards, results and the garage

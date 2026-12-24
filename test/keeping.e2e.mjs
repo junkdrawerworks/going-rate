@@ -423,6 +423,54 @@ parts['a link doesn’t take the place of a show that’s under way without aski
   // Opening the one that's on already goes on with it, with the latest total to beat.
   await press(p, '#play'); await playOn(p, '#next'); await open(await linkTo(p, 99)); await offers(p, 'Play'); const t = (await saved(p)).other; assert.deepEqual([t.at, t.beat], [1, 99]);
 };
+// ---- passing the phone
+parts['a show for three: a card for each of them, the scores after each round, and nothing kept but the show'] = async p => {
+  await p.goto(`${base}#show`); await offers(p, 'Start the show'); assert.deepEqual(await p.locator('.players button').allTextContents(), ['Just me', '2', '3', '4']);
+  const on = () => p.locator('.players [aria-pressed=true]').textContent(), h2 = () => text(p, 'main h2'), up = async to => { await p.waitForFunction(to => document.querySelector('main h2')?.textContent === to, to, { timeout: 5000 }); };
+  // It can be changed until it's begun, and nothing's saved by that. By keyboard the focus stays put.
+  assert.equal(await on(), 'Just me'); await p.locator('#n4').focus(); await p.keyboard.press('Enter'); await up('Player 1 goes first'); assert.equal(await on(), '4'); assert.equal(await p.evaluate(() => document.activeElement.id), 'n4'); assert.equal(await p.locator('.strip li').count(), 4);
+  await press(p, '#n1'); await up('Paddle Up'); await press(p, '#n3'); await up('Player 1 goes first'); assert.equal((await saved(p))?.other ?? null, null);
+  const names = ['Player 1', 'Player 2', 'Player 3'], games = [];
+  for (let i = 0; i < 9; i++) {
+    const who = names[i % 3], round = Math.floor(i / 3) + 1; if (i) await up(`Pass it to ${who}`); assert.equal(await p.locator('.players').count(), i ? 0 : 1);
+    assert.equal(await p.locator('.strip').getAttribute('aria-label'), `Round ${round} of 3`); assert.equal(await p.locator('.strip .done').count(), i % 3); games.push((await text(p, '.best')).replace(/^.+: /, ''));
+    await offers(p, `I’m ${who}`); await press(p, '#play'); await now(p, '.stage'); assert.equal(await text(p, '.bar .right'), who);
+    // Left in the middle of a go, it's kept, and it's the same person's go.
+    if (i === 1) {
+      const seed = (await saved(p)).other.seed; await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /^ ?Round 1 of 3\. Player 2 is in the middle of /);
+      await p.click('.ticket.other a'); await up('Back to Player 2'); await p.reload(); await up('Back to Player 2'); await offers(p, 'Go on'); assert.equal((await saved(p)).other.seed, seed); await press(p, '#play'); await now(p, '.stage');
+    }
+    await playOn(p, '#next'); const { marks } = (await saved(p)).other; assert.equal(marks.length, i + 1); assert.equal(await text(p, '.sum'), { '🟩': '2 points', '🟨': '1 point', '🟥': 'No points' }[marks[i]]);
+    assert.equal(await text(p, '#next'), i === 8 ? 'Who won?' : i % 3 < 2 ? 'Pass it on' : 'The scores'); await press(p, '#next');
+    if (i % 3 < 2) continue;
+    // Whoever's got the most is at the top, and the marks add up.
+    await now(p, '.scores'); if (i < 8) assert.equal(await h2(), `After round ${round}`);
+    const rows = await p.locator('.scores li').evaluateAll(a => a.map(x => [x.querySelector('b').textContent, parseInt(x.lastElementChild.textContent)])), mine = names.map((n, who) => [n, marks.filter((_, k) => k % 3 === who).reduce((a, m) => a + ({ '🟩': 2, '🟨': 1 }[m] || 0), 0)]);
+    assert.deepEqual(Object.fromEntries(rows), Object.fromEntries(mine)); assert.deepEqual(rows.map(x => x[1]), mine.map(x => x[1]).sort((a, b) => b - a));
+    if (i === 2) { await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /Round 2 of 3\. Player 1 is next\./); await p.click('.ticket.other a'); await up('After round 1'); await p.reload(); await up('After round 1'); }
+    if (i < 8) await press(p, '#next');
+  }
+  assert.equal(new Set(games).size, 3); assert.equal(new Set(games.slice(0, 3)).size, 1);
+  const s = await saved(p); assert.deepEqual([s.haul, s.cash, s.garage, s.games, s.shows, s.bestShow, s.streak], [0, 0, {}, {}, 0, 0, 0]);
+  // Again, for as many, and then it's gone from the floor.
+  await press(p, '#more'); await up('Player 1 goes first'); assert.equal(await on(), '3'); await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /^A new one every time, for one to four of you\.$/);
+};
+parts['who won: one of them, some of them or nobody'] = async p => {
+  await p.goto(base);
+  for (const [players, marks, says, how] of [[2, '🟩🟥🟩🟨🟩🟥', 'Player 1 wins', '6 points out of 6.'], [2, '🟩🟩🟥🟥🟥🟥', 'Dead even', '2 points out of 6 each.'], [2, '🟥🟥🟥🟥🟥🟥', 'Nobody got a point', 'The prices win this one.'], [3, '🟥🟩🟨🟨🟥🟨🟥🟥🟥', 'Players 2 and 3 share it', '2 points out of 6 each.']]) {
+    await p.goto(`${base}#garage`); await p.evaluate(async ([marks, players]) => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5, '', players), at: marks.length, marks, over: true, filed: true } })); }, [[...marks], players]);
+    await p.goto(base); await p.waitForFunction(says => document.querySelector('.ticket.other p')?.textContent.includes(`${says}. See how it went.`), says); await p.click('.ticket.other a'); await now(p, '.podium'); assert.equal(await text(p, 'main h2'), says); assert.equal(await text(p, '#how'), how);
+  }
+};
+parts['a show that’s being passed round, begun in another tab or waiting when a link comes'] = async (p, c) => {
+  await p.goto(`${base}#show`); await press(p, '#n2'); const q = await c.newPage(); await q.goto(`${base}#show`); await press(q, '#n2'); await press(q, '#play'); await now(q, '.stage');
+  // This tab goes on with that one rather than starting its own.
+  await offers(p, 'Go on from here'); assert.equal(await text(p, 'main h2'), 'Back to Player 1'); await press(p, '#play'); await now(p, '.stage'); await q.waitForFunction(() => !document.querySelector('.stage')); await q.close();
+  const { seed } = (await saved(p)).other, to = await linkTo(p, 900); await p.goto('about:blank'); await p.goto(base + to); await now(p, '#mine'); assert.match(await text(p, 'main'), /Yours:\s*Round 1 of 3\. Player 1 is in the middle of .+yours is gone\. Or/s);
+  await press(p, '#mine'); await offers(p, 'Go on'); assert.equal((await saved(p)).other.seed, seed);
+  // The one that was sent is for one: there's nobody to pass it to.
+  await p.goto('about:blank'); await p.goto(base + to); await press(p, '#theirs'); await offers(p, 'Start the show'); assert.equal(await p.locator('.players').count(), 0);
+};
 const only = process.argv[2];
 try {
   const turns = Object.entries(parts).filter(([name]) => !only || name.includes(only));

@@ -119,6 +119,9 @@ export const ITEMS = [
 
 export const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 export const pool = (...tiers) => ITEMS.filter(i => tiers.includes(i.tier));
+// Whether a thing's still to be had. When the phone's passed round, everybody in a round has prizes of their own, and the prices they're
+// dealt with say what's `gone` to the others (goes in show.js).
+export const spare = price => i => !price?.gone?.includes(i.id);
 export const picture = (item, cls = 'pic') => `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true">${item.art}</svg>`;
 
 // What it costs tonight: within a tenth of the usual, ending the way price tags end. rnd is the show's own dice.
@@ -131,14 +134,15 @@ export function priceOf(item, rnd) {
 // either way, so what's drawn next doesn't depend on it.
 export const tagged = (item, rnd, price) => { const v = priceOf(item, rnd); return { item, price: price ? price(item) : Math.round(v * 100) / 100 }; };
 
-// n items from the tiers, none twice and none in `not`; with gap, every price at least gap times the next one down.
+// n items from the tiers, none twice and none in `not`; with gap, every price at least gap times the next one down. If it can't be done
+// it's as near as can be, unless there are other dice to try (goes in show.js).
 export function draw(rnd, n, tiers, { not = [], gap = 0, price } = {}) {
   for (let tries = 0; ; tries++) {
-    const bag = pool(...tiers).filter(i => !not.includes(i.id));
+    const bag = pool(...tiers).filter(i => !not.includes(i.id)).filter(spare(price));
     const got = [];
     while (got.length < n && bag.length) {
       const it = tagged(bag.splice(Math.floor(rnd() * bag.length), 1)[0], rnd, price);
-      if (!gap || tries > 50 || got.every(g => Math.max(g.price, it.price) / Math.min(g.price, it.price) >= gap)) got.push(it);
+      if (!gap || (tries > 50 && !price?.gone) || got.every(g => Math.max(g.price, it.price) / Math.min(g.price, it.price) >= gap)) got.push(it);
     }
     if (got.length === n) return got;
     if (tries > 60) throw new Error(`not enough items for ${n} of ${tiers}`);

@@ -15,7 +15,7 @@ import { extension, hits, caller, angle, turn, clicks, CALLS, FIRST } from '../j
 import { ride, TOP, WRONG, FARE } from '../js/games/going-up.js';
 import { flow, pumped, drip, grade, FULL, NEAR, PAYS } from '../js/games/fill-er-up.js';
 import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js';
-import { lineup, newShow, advance, prices, compared, shareText } from '../js/show.js';
+import { lineup, newShow, advance, prices, compared, shareText, goes, part, points, standings } from '../js/show.js';
 import { Stage, aloud, money } from '../js/stage.js';
 import { dayAfter } from '../js/store.js';
 import { link, opened, print, same, sendText } from '../js/send.js';
@@ -249,6 +249,32 @@ test('a show has one price for each prize, from the first part to the last', () 
   assert.equal(seen.size, GAMES.length); assert.ok(again > 300, `${again} prizes came up twice`);
   // And a price moves from one show to the next.
   assert.notEqual(prices('a')(byId.sofa), prices('b')(byId.sofa));
+});
+
+test('passing the phone: the same game all round, prizes of your own, and one price for each', () => {
+  const seen = { 2: new Set(), 3: new Set(), 4: new Set() }; let again = 0, things = 0;
+  for (const n of [2, 3, 4]) for (let i = 0; i < 400; i++) {
+    const all = goes(i, n), told = {}, before = new Set(); assert.equal(all.length, 3 * n); assert.equal(new Set(all.map(x => x.id)).size, 3);
+    for (let round = 0; round < 3; round++) {
+      const mine = all.slice(round * n, round * n + n), got = mine.flatMap(x => dealt(x, x.price)); seen[n].add(mine[0].id);
+      assert.deepEqual(mine.map(x => [x.id, x.round, x.who]), mine.map((x, who) => [mine[0].id, round, who]));
+      assert.equal(new Set(got.map(it => it.item.id)).size, got.length, `show ${i} for ${n}: two of them were dealt the same thing at ${mine[0].id}`);
+      for (const it of got) { assert.equal(told[it.item.id] ??= it.price, it.price, `show ${i}: ${it.item.id} has two prices`); things++; if (before.has(it.item.id)) again++; }
+      for (const it of got) before.add(it.item.id);
+      // Nobody's hens are nearer in price than they'd be by themselves.
+      if (mine[0].id === 'pecking-order') for (const x of mine) { const v = dealt(x, x.price).map(it => it.price).sort((a, b) => a - b); assert.ok(v.every((p, k) => !k || p / v[k - 1] >= 1.1), `show ${i} for ${n}: ${v}`); }
+    }
+  }
+  // There are groceries enough for two at Gumdrop and three at the checkout. Everything else is for up to four.
+  assert.deepEqual(['gumdrop', 'paper-or-plastic'].map(id => [2, 3, 4].filter(n => seen[n].has(id))), [[2], [2, 3]]); assert.deepEqual([2, 3, 4].map(n => seen[n].size), [8, 7, 6]);
+  assert.ok(again < things * .15, `${again} of ${things} had been up in another round`);
+  assert.deepEqual(goes(7, 3).map(x => x.seed), (goes(8, 3), goes(7, 3)).map(x => x.seed));
+});
+test('passing the phone: two points for green, one for yellow, and best first', () => {
+  const s = newShow(5, '', 3); assert.deepEqual([s.players, newShow(5).players], [3, undefined]);
+  for (const mark of ['🟥', '🟨', '🟩', '🟨', '🟩', '⬛', '🟥', '🟩', '🟨']) { assert.equal(s.over, false); assert.equal(part(s).who, s.at % 3); advance(s, { mark, items: [] }, 0); }
+  assert.ok(s.over); assert.deepEqual(standings(s), [{ who: 1, marks: ['🟨', '🟩', '🟩'], points: 5 }, { who: 2, marks: ['🟩', '⬛', '🟨'], points: 3 }, { who: 0, marks: ['🟥', '🟨', '🟥'], points: 1 }]);
+  assert.deepEqual(['🟩', '🟨', '🟥', '⬛'].map(points), [2, 1, 0, 0]);
 });
 
 // ---- the regulars

@@ -4,7 +4,7 @@ import { ITEMS, about, byId, picture } from './items.js';
 import { Stage, byKey, clock, control, hurried, h, money, sr, tag, timed } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, slotOf, part, prices, compared, seat, shareText, take, had, counted } from './show.js';
+import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, newShow, slotOf, part, prices, compared, seat, shareText, take, had, counted, points, standings, MOST, ROUNDS } from './show.js';
 import { opened as sentShow, print, ready, same, sendText } from './send.js';
 import { REGULARS, totals } from './regulars.js';
 
@@ -43,11 +43,11 @@ function screen(html, cls) {
   if (byKey()) focus([...app.querySelectorAll(cls === 'card' ? 'main h2, h1' : 'h1')].findLast(x => x.offsetParent));
 }
 function focus(el) { if (!el) return; if (/^H/.test(el.tagName)) el.tabIndex = -1; el.focus({ preventScroll: true }); }
-// Draws the screen again, with the focus on the same thing as before.
-const redraw = () => {
+// Draws the screen again, or another like it, with the focus on the same thing as before.
+const redraw = (draws = again) => {
   const y = scrollY, on = document.activeElement, sel = on.id ? `#${on.id}` : on.matches('a') ? `a[href="${on.getAttribute('href')}"]` : on.matches('h1, h2') ? on.localName : '';
-  if (!again) return;
-  redrawing = true; try { again(); } finally { redrawing = false; }
+  if (!draws) return;
+  redrawing = true; try { draws(); } finally { redrawing = false; }
   if (sel) focus(app.querySelector(sel)); scrollTo(0, y);
 };
 
@@ -63,7 +63,7 @@ function todayLine() {
 }
 // Another show, if there's one under way, or one that's over with its closing card still to come.
 function otherLine() {
-  const t = store.get().other;
+  const t = store.get().other; if (t?.players) return roundLine(t);
   return t && (t.over ? `${gone(t) || marks(t)} You took home ${whole(t.total)}. See how it went.` : t.beat != null && untouched(t) ? `Somebody sent you this one, with ${whole(t.beat)} to beat.` : sofar(t));
 }
 // The switch for somebody whose hands aren't as quick as they were, and what it does, once it's on.
@@ -77,7 +77,7 @@ function floor(note = '') {
   screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M-900 ${40 + i * 20} H230 A${100 - i * 20} ${100 - i * 20} 0 0 1 ${330 - i * 20} 140 V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
       <h1 class="logo"><span>Going</span><span>Rate</span></h1><p>Eleven games about what things cost, and a whole show made of them.</p></header>
     <main>${note && `<p class="warn" role="alert">${note}</p>`}<section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
-      <div class="ticket other"><a href="#show"><h2>Another show</h2><p>${other || 'A new one every time. Play as many as you like.'}</p></a>${other ? '<button type="button" class="btn plain" id="new">Start a new one</button>' : ''}</div></section>
+      <div class="ticket other"><a href="#show"><h2>Another show</h2><p>${other || 'A new one every time, for one to four of you.'}</p></a>${other ? '<button type="button" class="btn plain" id="new">Start a new one</button>' : ''}</div></section>
     <a class="haul" href="#garage"><span><b>${whole(d.haul)}</b> won so far</span><span>The garage: ${own} of ${ITEMS.length} ›</span></a>
     ${store.keeps() ? '' : '<p class="warn">This browser isn’t saving anything, so your winnings go when you close the page.</p>'}<div class="aisle"><h2>Or play one by itself</h2><div class="switches"><button type="button" class="btn plain" id="sound">Sound: ${sound.enabled() ? 'on' : 'off'}</button><button type="button" class="btn plain" id="easy">${unhurried()}</button></div><p class="easy" role="status">${eased()}</p></div>
     <nav class="games" aria-label="The games">${GAMES.map(g => `<a href="#${g.id}" class="g-${g.id}" style="--hue:var(--${g.hue})"><span class="art">${icon(g)}</span><b>${g.name}</b><span class="line">${g.line}</span>${d.games[g.id] ? `<i>${g.record(d.games[g.id])}</i>` : ''}</a>`).join('')}</nav></main>
@@ -122,9 +122,9 @@ function garage(on = '') {
 
 // ---- a game: its card, then the game, then how it went
 const rules = g => `<ol class="rules">${g.rules.map(r => `<li>${r}</li>`).join('')}</ol>`;
-function titleCard(g, { over = '', action = 'Play', then, head = '', foot = '' }) {
+function titleCard(g, { over = '', action = 'Play', then, head = '', foot = '', name = g.name, under = '' }) {
   const seen = store.get().games[g.id];
-  screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})"><div class="who">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}</div><div class="how">${rules(g)}${g.timed && store.easy() ? '<p class="note">You’re taking your time, so this one runs at half speed.</p>' : ''}${foot}<button type="button" class="btn big main" id="play">${action}</button></div></main>`, 'card');
+  screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})"><div class="who">${head}<div class="art">${icon(g)}</div><h2>${name}</h2>${under || (seen && !head) ? `<p class="best">${under || g.record(seen)}</p>` : ''}</div><div class="how">${rules(g)}${g.timed && store.easy() ? '<p class="note">You’re taking your time, so this one runs at half speed.</p>' : ''}${foot}<button type="button" class="btn big main" id="play">${action}</button></div></main>`, 'card');
   document.getElementById('play').onclick = async ev => { const b = ev.currentTarget; sound.tap(); if (renewing) { b.onclick = null; stay(); await new Promise(done => setTimeout(done, 50)); if (!b.isConnected) return; } then(); };
 }
 // Plays a game. settle(r) is told what came of it as soon as that's known, before the last button (Stage.finish), and
@@ -152,10 +152,11 @@ function filling(n) {
 // What it says over the card: the game's own words for it, if it has any.
 const verdict = r => r.head || (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : 'No sale');
 // The card for how a game went: what happened, what it came to and the way on, which stays in sight, and then what was won.
-// `first` is the ids of what's new to the garage, `over` goes over the verdict, and `foot` under the total.
-function went(g, r, way, { first = [], over = '', foot = '' }) {
-  const items = r.items || [], paid = items.length || r.cash, many = new Set(items.map(x => x.item.id)).size > 3;
-  return `<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})"><div class="went">${over}${store.worth(r) ? '' : `<div class="art">${icon(g, g.lost)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${paid ? `<p class="sum" id="sum">${money(store.worth(r))}</p>` : ''}${foot}<div class="on">${way}</div></div>
+// `first` is the ids of what's new to the garage, `over` goes over the verdict, and `foot` under the total. `sum` is the total, if it's not
+// what was won.
+function went(g, r, way, { first = [], over = '', foot = '', sum }) {
+  const items = r.items || [], paid = items.length || r.cash, total = sum || (paid ? money(store.worth(r)) : ''), many = new Set(items.map(x => x.item.id)).size > 3;
+  return `<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})"><div class="went">${over}${store.worth(r) ? '' : `<div class="art">${icon(g, g.lost)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${total ? `<p class="sum" id="sum">${total}</p>` : ''}${foot}<div class="on">${way}</div></div>
     ${paid ? `<ul class="won${many ? ' small' : ''}">${rows(items.map(({ item, price }) => ({ id: item.id, price, first: first.includes(item.id) })), r.cash)}</ul>` : ''}</main>`;
 }
 
@@ -209,10 +210,11 @@ function yieldIt() { if (going && taken(going)) { const go = going; going = null
 const onward = (slot, s, just) => draw(current(slot, s), just);
 const draw = safely((s, just) => {
   const slot = slotOf(s);
-  if (s.over) { curtain(s, just); return; }
+  if (s.over) { if (s.players) podium(s, just); else curtain(s, just); return; }
   // The prices may have changed since it was sent, if it's been waiting.
   if (s.beat != null && untouched(s) && !same(s)) { clear(); shut(CLOSED); return; }
-  nextPart(s);
+  // With the phone going round, it's the scores once everybody's been, and otherwise the card for whoever's go it is.
+  if (!s.players) nextPart(s); else if (s.at && !(s.at % s.players) && !s.moves && !s.playing) scores(s); else passTo(s);
   again = () => { const t = current(slot, s); if (moved(s, t)) draw(t); };
 });
 // ---- a show somebody sent (send.js)
@@ -232,7 +234,7 @@ function arrive(to) {
   document.title = 'Another show · Going Rate';
   if (!t || t.bowed || t.seed === sent.seed) { start(); return; }
   screen(`${bar('Another show')}<main class="result asking"><h2 aria-describedby="how">You’ve one on already</h2><p id="how">Somebody sent you a show, with ${whole(sent.beat)} to beat. You can have one of these on at a time.</p>
-    <p><b>Yours:</b> ${otherLine()}</p><p class="note">Play the new one and yours is gone, apart from what you’ve won. Or go on with yours, and open the link again when you’re done.</p>
+    <p><b>Yours:</b> ${otherLine()}</p><p class="note">Play the new one and yours is gone${t.players ? '' : ', apart from what you’ve won'}. Or go on with yours, and open the link again when you’re done.</p>
     <div class="row"><button type="button" class="btn main" id="theirs">Play the one I was sent</button><button type="button" class="btn plain" id="mine">Go on with mine</button></div></main>`, 'card');
   document.getElementById('theirs').onclick = () => { sound.tap(); start(); };
   document.getElementById('mine').onclick = () => { sound.tap(); step('replaceState', history.state?.up, '#show'); };
@@ -251,18 +253,20 @@ function nextPart(s) {
   if (g.showRule) notes.push(g.showRule); if (g.leaving) notes.push(g.leaving);
   titleCard(g, {
     over: whole(s.total), action: s.playing ? 'Go on from here' : s.moves ? 'Go on' : s.at ? 'Play' : 'Start the show', head: strip(s) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''),
-    foot: notes.map(x => `<p class="note">${x}</p>`).join(''), then: () => playPart(s),
+    foot: (asks(s) ? picker(1) : '') + notes.map(x => `<p class="note">${x}</p>`).join(''), then: () => playPart(s),
   });
+  if (asks(s)) repick(s);
 }
 async function playPart(s) {
-  const { game: g } = part(s), slot = slotOf(s), now = current(slot, s);
+  const { game: g, seed, who, price = prices(s.seed) } = part(s), slot = slotOf(s), now = current(slot, s);
   // Another tab has taken the show further. (If it's only that a new day's show is up, that's the one that starts.)
   if (s.at || s.moves || now.at || now.playing) { if (moved(s, now)) { draw(now); return; } } else s = now;
-  if (!s.today && untouched(s)) s.print ??= print(s.seed);
+  if (!s.today && !s.players && untouched(s)) s.print ??= print(s.seed);
   const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), show: s, free };
   let after = null;
-  const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, moves: go.moves, draft: go.draft, keep: (moves, draft) => jot(go, moves, draft), settle: r => { going = null; after = settle(go, r); go.free(); } });
+  const r = await run(g, seed, s.players ? named(who) : whole(s.total), { show: true, price, grade: g.id === 'moving-day' ? s.grade : undefined, moves: go.moves, draft: go.draft, keep: (moves, draft) => jot(go, moves, draft), settle: r => { going = null; after = settle(go, r); go.free(); } });
   if (!after) { onward(slot, s); return; }
+  if (after.players) { passOn(g, r, after); return; }
   if (after.over) { if (after.today) neighbors(after); else if (after.print) ready(after.seed); } // they've time to play it while this one's read
   screen(bar(title(s), whole(after.total)) + went(g, r, `<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button>`, { first: r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [], over: strip(after) }), 'card');
   // A game they've played three times starts without its card. One they're coming back to always has it (nextPart).
@@ -270,6 +274,68 @@ async function playPart(s) {
     const t = current(slot, after);
     if (after.over || moved(after, t) || !(store.get().games[part(t).game.id]?.plays >= KNOWN)) onward(slot, after, after.over); else { sound.tap(); playPart(t); }
   };
+}
+
+// ---- passing the phone: a show for two to four of them, three rounds of a game each (goes in show.js)
+// How many there are is asked on another show's first card, while there's nothing to lose by changing it.
+const asks = s => !s.today && s.beat == null && untouched(s);
+const picker = n => `<div class="players" role="group" aria-labelledby="many"><p id="many">Who’s playing?</p><div>${Array.from({ length: MOST }, (_, i) => `<button type="button" id="n${i + 1}" aria-pressed="${i + 1 === n}"${i ? ` aria-label="${i + 1} of us"` : ''}>${i ? i + 1 : 'Just me'}</button>`).join('')}</div></div>`;
+function repick(s) {
+  app.querySelector('.players').onclick = ev => {
+    const n = +ev.target.closest('button')?.id.slice(1); if (!n || n === (s.players || 1)) return;
+    // Unless it's been started in another tab since.
+    sound.tap(); const t = current('other', s); if (moved(s, t)) { draw(t); return; }
+    clear(); redraw(() => draw(newShow(fresh(), '', n)));
+  };
+}
+const named = who => `Player ${who + 1}`, pts = n => `${n || 'No'} point${n === 1 ? '' : 's'}`;
+const together = who => (who.length > 1 ? `Players ${who.map(x => x + 1).join(', ').replace(/, (?=\d$)/, ' and ')}` : named(who[0]));
+const best = s => standings(s).filter((x, _, [top]) => x.points === top.points).map(x => x.who).sort();
+const winner = s => { const top = best(s); return !standings(s)[0].points ? 'Nobody got a point' : top.length === s.players ? 'Dead even' : top.length > 1 ? `${together(top)} share it` : `${named(top[0])} wins`; };
+// For the floor.
+function roundLine(t) {
+  if (t.over) return `${gone(t)} ${winner(t)}. See how it went.`;
+  const { round, who, game: g } = part(t);
+  return `${gone(t)} Round ${round + 1} of ${ROUNDS}. ${named(who)} ${t.moves ? `is in the middle of ${g.name}${t.playing ? ' in another tab' : ''}` : 'is next'}.`;
+}
+// How the round with go i in it is going: a mark for everybody who's been, and a number for whoever hasn't.
+function ring(s, i) {
+  const from = i - i % s.players;
+  return `<ol class="strip${s.at ? ' begun' : ''}" aria-label="Round ${from / s.players + 1} of ${ROUNDS}">${Array.from({ length: s.players }, (_, who) => { const k = from + who, m = s.marks[k]; return `<li class="${m ? 'done' : k === s.at ? 'now' : ''}">${m ? mark(m) : `<b aria-hidden="true">${who + 1}</b>`}${sr(`${named(who)}${m ? `: ${WENT[m]}` : k === s.at ? ': next' : ''}`)}</li>`; }).join('')}</ol>`;
+}
+// The card for whoever's go it is.
+function passTo(s) {
+  const { game: g, round, who: next } = part(s), first = untouched(s), notes = [];
+  if (s.playing) notes.push(`${named(next)} is in the middle of this one in another tab. Go on from here and it carries on from the same place.`);
+  else if (s.moves) notes.push(`${named(next)} is in the middle of this one, and it’s as you left it.`);
+  if (first) notes.push('Three rounds. In each you all play the same game, with different prizes. Green is 2 points and yellow is 1.', 'Nothing goes in the garage or your records. Leave whenever you like, and it’s kept.');
+  if (!first && g.leaving) notes.push(g.leaving);
+  titleCard(g, {
+    name: first ? 'Player 1 goes first' : s.moves ? `Back to ${named(next)}` : `Pass it to ${named(next)}`, under: `Round ${round + 1} of ${ROUNDS}: ${g.name}`, action: s.playing ? 'Go on from here' : s.moves ? 'Go on' : `I’m ${named(next)}`,
+    head: ring(s, s.at) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''), foot: (first ? picker(s.players) : '') + notes.map(x => `<p class="note">${x}</p>`).join(''), then: () => playPart(s),
+  });
+  if (first) repick(s);
+}
+// How a go went. What was won is up there to be seen, but it's the points that count.
+function passOn(g, r, s) {
+  const i = s.at - 1;
+  screen(bar(g.name, named(i % s.players)) + went(g, r, `<button type="button" class="btn big main" id="next">${s.over ? 'Who won?' : s.at % s.players ? 'Pass it on' : 'The scores'}</button>`, { over: ring(s, i), sum: pts(points(r.mark)) }), 'card');
+  document.getElementById('next').onclick = () => onward('other', s, s.over);
+}
+const tally = s => `<ol class="board scores">${standings(s).map(x => `<li><b>${named(x.who)}</b><span class="marks">${x.marks.map((m, i) => mark(m) + sr(`Round ${i + 1}: ${WENT[m]}.`)).join('')}</span><span>${pts(x.points).replace('No', 0)}</span></li>`).join('')}</ol>
+  <p class="legend" aria-hidden="true">${['🟩', '🟨', '🟥'].map(m => `<span>${mark(m)}${pts(points(m))}</span>`).join(' ')}</p>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}`;
+function scores(s) {
+  const { round, game: g } = part(s), [a, b] = standings(s), top = best(s);
+  screen(`${bar('The scores')}<main class="result podium"><h2 aria-describedby="how">After round ${round}</h2><p id="how">${!a.points ? 'Nobody’s on the board yet.' : top.length > 1 ? `${together(top)} are level.` : `${named(a.who)} is ahead by ${a.points - b.points}.`}</p>${tally(s)}
+    <div class="on"><button type="button" class="btn big main" id="next">Round ${round + 1}: ${g.name}</button></div></main>`, 'card');
+  document.getElementById('next').onclick = () => { sound.tap(); const t = current('other', s); if (moved(s, t)) draw(t); else passTo(s); };
+}
+function podium(s, just) {
+  const [top] = standings(s), n = best(s).length;
+  screen(`${bar('The show')}<main class="result podium ${top.points ? 'good' : ''}"><h2 aria-describedby="how">${winner(s)}</h2><p id="how">${!top.points ? 'The prices win this one.' : `${pts(top.points)} out of ${2 * ROUNDS}${n > 1 ? ' each' : ''}.`}</p>${tally(s)}
+    <div class="on"><div class="row n2"><button type="button" class="btn main" id="more">Play again</button><a class="btn plain" href="#">The floor</a></div></div></main>`, 'card');
+  if (just && top.points) sound.win(true);
+  bow(s); document.getElementById('more').onclick = () => { clear(); draw(current('other', newShow(fresh(), '', s.players))); };
 }
 // When the next one is, on the closing card of a day's show.
 function tomorrow(s, d) {
@@ -332,7 +398,7 @@ const ask = () => { if (worker && since(asked) >= 36e5) { asked = Date.now(); wo
 function renew() {
   if (!stale || renewing || going || stage || !store.keeps() || !navigator.onLine) return;
   // Nothing's lost from here: not in the middle of a show, on how a game went, or with something to say about what went wrong.
-  if (!(app.matches('.floor') ? !app.querySelector('[role=alert]') : app.querySelector('#play') && !app.querySelector('.strip .done'))) return;
+  if (!(app.matches('.floor') ? !app.querySelector('[role=alert]') : app.querySelector('#play') && !app.querySelector('.strip .done, .strip.begun'))) return;
   // Not twice in ten minutes, whatever the server says: it can't go round and round.
   try { if (since(+sessionStorage.getItem(RENEWED)) < 6e5) return; sessionStorage.setItem(RENEWED, Date.now()); history.replaceState({ ...history.state, down: app.matches('.floor') ? scrollY : place }, ''); } catch { return; }
   renewing = true; location.reload();
@@ -349,7 +415,7 @@ function tend(sw) {
 const route = safely(() => {
   clearTimeout(leaving); leaving = 0; stay(); walkOut(); look();
   // The floor is where you left it, but after a show has closed it starts from the top, where the shows are.
-  if (app.matches('.floor')) place = scrollY; else if (app.querySelector('.curtain')) place = 0;
+  if (app.matches('.floor')) place = scrollY; else if (app.querySelector('.curtain, .podium')) place = 0;
   const to = here();
   if (/^show-/i.test(to)) { arrive(to); return; }
   if (to === 'garage') garage();

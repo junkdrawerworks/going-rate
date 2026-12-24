@@ -79,6 +79,15 @@ test('a show keeps which of its prizes were new, one mark for each', async () =>
   await play('2026-12-22T20:00'); assert.deepEqual(kept1().today.prizes.map(x => !!x.first), [true, false, false, false, false]);
   await play('2026-12-23T20:00'); assert.deepEqual(kept1().today.prizes.map(x => !!x.first), [false, false, false, false, false]);
 });
+test('a show that’s passed round leaves the garage and the records alone, even once it has made way for another', async () => {
+  fresh(); at('2026-12-22T20:00');
+  const { newShow, begin, settle, clear } = await show(), won = { won: true, items: [{ item: { id: 'sofa' }, price: 1300 }], cash: 500, mark: '🟩' }; (await tab()).record('gumdrop', { won: false, cash: 100 });
+  const { other: _, ...before } = kept1(); let s = newShow(5, '', 2);
+  while (!s.over) s = settle(begin(s, `go ${s.at}`), won);
+  assert.deepEqual([s.at, s.total, s.prizes, s.marks.join('')], [6, 0, [], '🟩'.repeat(6)]);
+  clear(); const go = begin(newShow(6, '', 2), 'left'); clear(); assert.equal(settle(go, won), null);
+  const { other, ...after } = kept1(); assert.equal(other, null); assert.deepEqual(after, before);
+});
 test('days: the one before, and how far', async () => {
   const { dayBefore, dayAfter, daysTo, day } = await tab();
   assert.deepEqual(['2026-12-23', '2027-01-01', '2027-03-01', '2028-03-01', '2027-03-15', '2027-03-14', '2026-11-02', '2026-11-01'].map(dayBefore), ['2026-12-22', '2026-12-31', '2027-02-28', '2028-02-29', '2027-03-14', '2027-03-13', '2026-11-01', '2026-10-31']);

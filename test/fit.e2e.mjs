@@ -90,6 +90,12 @@ async function cards(p, c, size) {
   // The same cards when it's a part to go on with, here or in another tab.
   await p.evaluate(() => { navigator.locks.request('going-rate elsewhere', () => new Promise(() => {})); });
   for (const [i, seed] of ['a', 'b', 'c', 'd', 'd'].entries()) for (const playing of ['', 'elsewhere']) { await p.goto(`${base}#garage`); await kept({ other: show(seed, i, { left: '', moves: [], playing }) }); await p.goto(`${base}#show`); await p.waitForSelector('.strip'); await p.waitForFunction(is => document.querySelector('#play').textContent === is, playing ? 'Go on from here' : 'Go on'); await low(`part ${i + 1} of a show, ${playing || 'gone back to'}`, '#play'); }
+  // The first card with four of them, the card between them, and the scores.
+  for (const at of [0, 5, 4, 12]) {
+    await p.goto(`${base}#garage`); await kept({ other: show(5, at, { players: 4, left: '', over: at > 11, marks: Array.from({ length: at }, (_, i) => ['🟩', '🟨', '🟥'][i % 3]) }) }); await p.goto(`${base}#show`); await p.waitForSelector('.players, .strip, .podium'); const scores = at === 4 || at === 12;
+    await low(`${scores ? 'the closing card or scores' : 'a card'} for four, after ${at}`, scores ? '.podium .btn' : '#play');
+    const over = await p.evaluate(() => [...document.querySelectorAll('.scores li, .players, .strip')].filter(x => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > innerWidth).length); if (over) wrong.push(`${size}, passing the phone after ${at}: ${over} cut off`);
+  }
   // How a game went, by itself and in a show, with anything from nothing to everything off the lawn: what it came to and the
   // way on are on the screen, neither is over the other, and at the end of the page nothing that was won is under the button.
   await p.goto(`${base}#garage`); await p.evaluate(async () => { const { game } = await import('/js/games/index.js'), { byId } = await import('/js/items.js'); game('moving-day').play = async s => { const n = globalThis.many, r = { head: ['It didn’t measure up', 'Rules the roost', '', 'You got through', 'It measures up', '', 'The whole lawn'][n], won: n > 0, items: ['sofa', 'tent', 'piano', 'drums', 'kayak', 'car'].slice(0, n).map(id => ({ item: byId[id], price: byId[id].base })), cash: n && 500, mark: n ? '🟩' : '🟥', line: '96% full, and the neighbors brought the rest.' }; s.settle(r); return r; }; });

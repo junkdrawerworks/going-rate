@@ -1,5 +1,5 @@
 // Going Up: a department-store elevator. Does the next thing cost more or less? Right goes up a floor, wrong frays the cable.
-import { ITEMS, draw, r, c, e, l, p, PAL } from '../items.js';
+import { ITEMS, draw, spare, r, c, e, l, p, PAL } from '../items.js';
 import { calm, card, reveal, money, sr, tag, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -7,7 +7,7 @@ export const TOP = 10, WRONG = 2, FARE = 50; // the floors to the roof, the wron
 // What's on each floor. Each thing's price is near the last one's, but never so near it's a coin toss: 1.1 to 1.7 times
 // it, or as close as is left. Nothing comes up twice.
 export function ride(rnd, price) {
-  const bag = draw(rnd, ITEMS.length, ['shelf', 'handy', 'good', 'grand'], { price }), line = [bag.splice(bag.findIndex(i => i.price > 20 && i.price < 800), 1)[0]];
+  const bag = draw(rnd, ITEMS.filter(spare(price)).length, ['shelf', 'handy', 'good', 'grand'], { price }), line = [bag.splice(bag.findIndex(i => i.price > 20 && i.price < 800), 1)[0]];
   const far = it => { const a = it.price, b = line.at(-1).price; return Math.max(a, b) / Math.min(a, b); };
   while (line.length < TOP + WRONG + 1) {
     const near = bag.filter(i => far(i) > 1.1).sort((a, b) => Math.max(1.7, far(a)) - Math.max(1.7, far(b)));
