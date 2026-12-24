@@ -96,10 +96,14 @@ test('Gumdrop: where it’s aimed matters', () => {
   const left = n => (n[0] + n[1] + n[2]) / 600, worth = n => n.reduce((a, v, i) => a + v * CUPS[i] / 600, 0), [wall, by, over] = [30, 45, 114].map(x => landing(x, 600));
   assert.ok(left(wall) > .8 && left(by) > .8, `${wall}, and ${by}`); assert.ok(worth(over) > worth(by) * 1.1, `$${worth(over)} over the $250 cup, and $${worth(by)} by the wall`);
 });
+// How often every ball at one spot wins, going by how it shares them out. A cup that pays is worth double after.
+const wins = (cups, balls, cash = 0, pay = CUPS) => (cash >= WIN ? 1 : balls ? cups.reduce((a, p, i) => a + (p && p * wins(cups, balls - 1, cash + pay[i], pay.map((v, k) => (k === i ? v * 2 : v)))), 0) : 0);
 test('Gumdrop: no spot to aim at is a sure thing', () => {
   // Not for the cup it lands in and, since a cup that pays is worth double after, not for winning with every ball at that spot.
-  const wins = (cups, balls, cash = 0, pay = CUPS) => (cash >= WIN ? 1 : balls ? cups.reduce((a, p, i) => a + (p && p * wins(cups, balls - 1, cash + pay[i], pay.map((v, k) => (k === i ? v * 2 : v)))), 0) : 0);
   for (let x = aimed(0); x <= 162; x += 9) { const n = landing(x, 300).map(v => v / 300); assert.ok(Math.max(...n) < .6, `dropped at ${x}: ${n}`); const w = wins(n, BALLS); assert.ok(w < .95, `every ball at ${x} wins ${w}`); }
+});
+test('Gumdrop: leaving the aim as far over as it goes is no trick', () => {
+  const w = wins(landing(aimed(0), 2000).map(v => v / 2000), BALLS); assert.ok(w < .89, `every ball there wins ${w}`);
 });
 test('Boiling Point: a miss is hotter the further off, and says no more than that', () => {
   assert.deepEqual([1, 25, 26, 100, 101, 919].map(off => heat(off).add), [10, 10, 30, 30, 40, 40]);

@@ -11,8 +11,10 @@ export const W = 320, H = 400, R = 10, PEG = 4, CUPS = [100, 50, 250, 25, 250, 5
 const GAP = W / 6, EDGE = GAP / 2, ROWS = 6, TOP = 70, APART = 44;
 export const PEGS = Array.from({ length: ROWS }, (_, row) => Array.from({ length: row % 2 ? 6 : 7 }, (_, i) => [(row % 2 ? EDGE : 0) + i * GAP, TOP + row * APART])).flat();
 const DIV = W / CUPS.length;
-// A ball can be dropped from anywhere between the middles of the end gaps in the top row.
-export const aimed = x => Math.max(EDGE, Math.min(W - EDGE, x));
+// A ball can be dropped from anywhere but the last bit by each wall. From the middle of the end gap it runs down the side into the
+// same three cups, so pushing the aim as far as it went, and leaving it there, won more often than aiming at anything.
+const STOP = 36;
+export const aimed = x => Math.max(STOP, Math.min(W - STOP, x));
 // One step of the ball's fall. Returns 'peg' when it hits one.
 export function step(b, dt, pegs = PEGS) {
   let hit = '';
