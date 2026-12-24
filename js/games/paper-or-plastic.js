@@ -7,13 +7,14 @@ import * as sound from '../sound.js';
 const SHORT = { icecream: 'ice cream', peanut: 'peanut butter', macaroni: 'mac & cheese', dishsoap: 'dish soap', tissue: 'toilet paper', dogtreats: 'dog biscuits', bulbs: 'light bulbs', tape: 'duct tape' };
 export const WIDE = 2, STOPS = 7;
 export const where = (total, lo) => total < lo ? 'under' : total <= lo + WIDE ? 'in' : 'over';
+const tiers = ['shelf'];
 export default {
   id: 'paper-or-plastic', name: 'Paper or Plastic', hue: 'G', line: 'Bag exactly enough',
   art: p('M22 34 L30 28 L38 34 L46 28 L54 34 L62 28 L70 34 L78 28 L78 92 L22 92Z', '#c98645') + p('M30 30 Q26 10 38 12 Q44 18 42 34Z', PAL.G) + r(52, 6, 14, 28, PAL.R, 4) + r(54, 2, 10, 7, PAL.W) + l('M36 56 H64 M36 66 H64 M36 76 H54', PAL.B, 4),
   rules: ['Seven groceries come down the belt, one at a time, with no prices on them.', 'Bag up to three of each, or let it go by. The register rings each one up after you’ve bagged it.', 'The sign gives two prices, $2 apart. Land the total between them and you win $500 and the groceries. Go over and the bag splits.'],
-  where,
+  where, tiers,
   async play(s) {
-    const belt = s.draw(STOPS, ['shelf']), lo = 24 + Math.floor(s.rnd() * 13);
+    const belt = s.draw(STOPS, tiers), lo = 24 + Math.floor(s.rnd() * 13);
     s.set.replaceChildren(h(`<div class="checkout"><p class="goal">Between <b>$${lo}</b> and <b>$${lo + WIDE}</b></p><div class="lane"><div class="on-belt"></div><div class="belt"></div></div>
       <div class="till"><div class="bag"><svg viewBox="0 0 100 100" aria-hidden="true">${p('M14 14 L24 8 L34 14 L44 8 L54 14 L64 8 L74 14 L86 8 L86 98 L14 98Z', '#c98645')}${p('M14 14 L24 8 L34 14 L44 8 L54 14 L64 8 L74 14 L86 8 L86 26 L14 26Z', '#b57438')}</svg><b>0</b></div><div class="receipt"><ol></ol><p>Total <b>$0.00</b></p></div></div></div>`));
     const slot = s.set.querySelector('.on-belt'), list = s.set.querySelector('.receipt ol'), sum = s.set.querySelector('.receipt p b'), bag = s.set.querySelector('.bag');

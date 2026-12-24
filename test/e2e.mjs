@@ -109,6 +109,10 @@ async function playGames() {
       await p.reload(); await p.waitForSelector('.curtain', { timeout: 5000 }); assert.equal((await saved(p)).shows, 1, 'today’s show could be played twice');
       await p.click('.back'); await p.waitForSelector('.ticket.today'); assert.match(await p.locator('.ticket.today').textContent(), /See how it went/);
       await p.click('.haul'); await p.waitForSelector('.shelf'); assert.equal(await p.locator('.shelf li').count(), 88);
+      // Every place says something: what's there, or where to win it without giving away what it is.
+      const told = async sel => { await p.locator(sel).first().click(); assert.equal(await p.locator('.shelf [aria-current]').count(), 1); return p.locator('.tell').textContent(); };
+      assert.match(await told('#p-eggs.none, #p-soup.none'), /^Not in here yet\. You can win it at Paper or Plastic\.$/);
+      if (got) assert.match(await told('.shelf button:not(.none)'), /^\w.+ Usually about \$[\d,.]+\. Won (once|twice|\d+ times)\.$/);
       // Another show, start to finish, from the closing card of today's.
       await p.goto(`${base}#today`); await p.click('.curtain a[href="#show"]'); assert.equal(await p.title(), 'Another show · Going Rate');
       for (let i = 0; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }

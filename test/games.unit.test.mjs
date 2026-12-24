@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, about, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
-import { GAMES, MIDDLE, game } from '../js/games/index.js';
+import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
 import { hammer } from '../js/games/paddle-up.js';
 import { deal, drop, CUPS } from '../js/games/gumdrop.js';
 import { rise } from '../js/games/high-water.js';
@@ -125,6 +125,21 @@ async function dealt({ id, seed }, price) {
   await assert.rejects(game(id).play(s));
   return got;
 }
+test('every prize can be won somewhere, and the garage knows where', async () => {
+  // What each game gives away, going by what it deals. Going Up gives the dearest thing on the way.
+  const gives = Object.fromEntries(GAMES.map(g => [g.id, new Set()]));
+  for (const g of GAMES) if (g.tiers.length) for (let seed = 0; seed < (g.id === 'going-up' ? 12000 : 900); seed++) {
+    const items = await dealt({ id: g.id, seed: seed * 7919 + 1 });
+    if (g.id !== 'going-up') for (const x of items) gives[g.id].add(x.item.id);
+    else for (const n of [TOP + 1, TOP + WRONG]) gives[g.id].add(items.slice(0, n).reduce((a, b) => (b.price > a.price ? b : a)).item.id);
+  }
+  for (const i of ITEMS) {
+    const at = from(i).map(g => g.id); assert.ok(at.length, `${i.id} can't be won`);
+    assert.deepEqual(at.filter(id => !gives[id].has(i.id)), [], `${i.id} never comes up there`);
+    assert.deepEqual(GAMES.filter(g => g.id !== 'going-up' && gives[g.id].has(i.id)).map(g => g.id), at.filter(id => id !== 'going-up'), i.id);
+  }
+  assert.deepEqual(from(byId.eggs).map(g => g.name), ['Paper or Plastic']);
+});
 test('a show has one price for each prize, from the first part to the last', async () => {
   let again = 0; const seen = new Set();
   for (let i = 0; i < 500; i++) {

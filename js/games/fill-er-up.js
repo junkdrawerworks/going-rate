@@ -17,7 +17,7 @@ export default {
   art: r(18, 10, 44, 80, PAL.R, 5) + r(24, 18, 32, 20, PAL.W) + `<text x="40" y="32" font-size="10" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">20.00</text>` + r(12, 88, 56, 5, PAL.K) + c(40, 60, 11, PAL.M) + l('M62 30 Q78 28 76 50 V72 Q76 82 84 80 Q92 78 90 62 L86 40', PAL.K, 5) + p('M80 30 L94 26 L94 40 L84 44Z', PAL.D),
   rules: ['Hold the button to pump, and let go to stop. It starts slow and opens up.', 'Get as close to the number on the sign as you can without a cent over. The nozzle drips a bit after you let go.', 'You have two squeezes. Within ten cents fills the tank: $1,000. Within a dollar is $250.'],
   showRule: 'The closer you stop, the bigger the truck you get for the last part.',
-  flow, drip, grade,
+  flow, drip, grade, tiers: [], // it pays in cash, and a truck
   async play(s) {
     // Both squeezes' drips are rolled now, so today's pump is the same pump for everyone.
     const goal = 20 + Math.floor(s.rnd() * 6) * 5, drips = [s.rnd(), s.rnd()];

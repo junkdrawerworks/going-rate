@@ -115,9 +115,12 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 
 /* the garage */
 .intro { font-weight: 600; margin-bottom: 14px; }
-.shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; }
-.shelf li { text-align: center; font-size: 13px; line-height: 1.25; } .shelf svg { width: 82%; margin: 0 auto 4px; border-bottom: 5px solid var(--B); }
+.shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 8px; }
+.shelf li { display: grid; } .shelf button { display: flex; flex-direction: column; justify-content: flex-start; background: none; border: 0; border-radius: 12px; padding: 4px 0 6px; text-align: center; font-size: 13px; line-height: 1.25; cursor: pointer; touch-action: manipulation; } .shelf [aria-current] { background: var(--W); } .shelf svg { width: 82%; margin: 0 auto 4px; border-bottom: 5px solid var(--B); }
 .shelf span { display: block; color: #5e4635; } .shelf .none svg { filter: brightness(0); opacity: .13; } .shelf .none b { font-weight: 500; color: #80684f; }
+/* One line at the foot of the screen says what the place that was tapped is. */
+.tell { position: sticky; bottom: 0; margin-top: auto; background: var(--K); color: var(--W); padding: 11px max(18px, env(safe-area-inset-right)) calc(11px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); min-height: calc(84px + env(safe-area-inset-bottom)); display: grid; place-items: center; text-align: center; text-wrap: balance; font-size: 15px; font-weight: 600; line-height: 1.35; }
+html:has(.garage) { scroll-padding-bottom: 130px; }
 
 /* playing: the set, the announcer, the controls. They fill the screen exactly, whatever its height. The controls and the
    announcer take what they need and the set gets the rest, and in each game one picture gives way: it's the size it
@@ -227,7 +230,7 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 @media (min-width: 820px) {
   #app.floor, #app.garage { max-width: 1000px; }
   .hero { --edge: 40px; min-height: 390px; padding-block: max(40px, env(safe-area-inset-top)) 40px; } .stripes { height: auto; } .logo { font-size: 118px; }
-  .shows { grid-template-columns: 2fr 1fr; } .games { grid-template-columns: repeat(4, 1fr); } .shelf { grid-template-columns: repeat(6, 1fr); }
+  .shows { grid-template-columns: 2fr 1fr; } .games { grid-template-columns: repeat(4, 1fr); } .shelf { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .playing, .card { border-inline: 1px solid #0001; }
 }
 /* a screen with less height: the words, buttons and margins give up a little too */

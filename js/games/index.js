@@ -13,5 +13,7 @@ import movingDay from './moving-day.js';
 
 export const GAMES = [paddleUp, gumdrop, highWater, boilingPoint, paperOrPlastic, measureUp, peckingOrder, wrongNumber, goingUp, fillErUp, movingDay];
 export const game = id => GAMES.find(g => g.id === id);
+// The games a prize can be won at, by the shelves each game gives prizes from (its tiers) and what it leaves on them (not).
+export const from = item => GAMES.filter(g => g.tiers.includes(item.tier) && !g.not?.includes(item.id));
 // The ones that can come up in the middle of a show. It always opens with the auction and closes with the pump and the truck.
 export const MIDDLE = [gumdrop, highWater, boilingPoint, paperOrPlastic, measureUp, peckingOrder, wrongNumber, goingUp];

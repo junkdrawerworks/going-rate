@@ -1,5 +1,5 @@
 // Gets you round the studio: the floor, a game's card, the game, the show and the garage. Each is a #address, so Back works.
-import { GAMES, game } from './games/index.js';
+import { GAMES, from, game } from './games/index.js';
 import { ITEMS, about, byId, picture } from './items.js';
 import { Stage, byKey, clock, control, hurried, h, money, sr, tag } from './stage.js';
 import * as store from './store.js';
@@ -74,11 +74,25 @@ function stumble(err) {
 const safely = fn => (...a) => { try { fn(...a); } catch (err) { stumble(err); } };
 
 // ---- the garage
-function garage() {
+const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+// What there is to say about a place: what's in it, or where to win what goes there.
+function told(i, n) {
+  if (n) return `<b>${i.name}.</b> ${i.blurb} Usually about ${money(about(i))}. Won ${times(n)}.`;
+  const at = from(i).map(g => g.name), last = at.pop();
+  return `Not in here yet. You can win it at ${at.length ? `${at.join(', ')} or ` : ''}${last}.`;
+}
+// `on` is the id of the place that's being told about.
+function garage(on = '') {
   const d = store.get(), own = owned();
   screen(`${bar('The garage', `${own} of ${ITEMS.length}`)}<main><p class="intro">${d.haul ? `Everything you’ve ever won, ${whole(d.haul)} of it${d.cash ? `, ${whole(d.cash)} in cash` : ''}.` : 'Nothing in here yet. Whatever you win gets parked here.'}${d.shows ? ` Best show: ${whole(d.bestShow)}.` : ''}</p>
-    <ul class="shelf">${[...ITEMS].sort((a, b) => b.base - a.base).map(i => { const n = d.garage[i.id]; return `<li class="${n ? '' : 'none'}">${picture(i)}<b>${n ? i.name : 'Not yet'}</b>${n ? `<span>About ${money(about(i))}</span>${n > 1 ? `<span>Won ${n}×</span>` : ''}` : ''}</li>`; }).join('')}</ul></main>`, 'garage');
-  again = garage;
+    <ul class="shelf">${[...ITEMS].sort((a, b) => b.base - a.base).map(i => { const n = d.garage[i.id]; return `<li><button type="button" id="p-${i.id}" class="${n ? '' : 'none'}">${picture(i)}<b>${n ? i.name : 'Not yet'}</b>${n ? `<span>About ${money(about(i))}</span>${n > 1 ? `<span>Won ${n}×</span>` : ''}` : ''}</button></li>`; }).join('')}</ul></main><p class="tell" role="status">${on ? '' : 'Tap anything for what it is, or where to win it.'}</p>`, 'garage');
+  const line = app.querySelector('.tell'), pick = id => {
+    for (const b of app.querySelectorAll('.shelf [aria-current]')) b.removeAttribute('aria-current');
+    document.getElementById(`p-${id}`).setAttribute('aria-current', 'true'); on = id; line.innerHTML = `<span>${told(byId[id], store.get().garage[id])}</span>`;
+  };
+  if (on) pick(on);
+  app.querySelector('.shelf').onclick = ev => { const b = ev.target.closest('button'); if (b) { sound.tap(); pick(b.id.slice(2)); } };
+  again = () => garage(on);
 }
 
 // ---- a game: its card, then the game, then how it went

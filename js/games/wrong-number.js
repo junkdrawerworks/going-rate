@@ -1,5 +1,5 @@
 // Wrong Number: the price is a four-digit extension on a rotary phone. You have the digits; dial them in the right order.
-import { ITEMS, r, c, l, p, PAL } from '../items.js';
+import { pool, r, c, l, p, PAL } from '../items.js';
 import { pick, shuffle } from '../rng.js';
 import { card, reveal, money, h } from '../stage.js';
 import * as sound from '../sound.js';
@@ -10,8 +10,9 @@ export function extension(base, rnd) {
   for (let i = 0; i < 500; i++) { const v = Math.round(base * (.85 + rnd() * .3)), d = String(v); if (d.length === 4 && !d.includes('0') && new Set(d).size === 4) return v; }
   return 1849;
 }
-// The prize behind the number.
-export const caller = rnd => { const item = pick(rnd, ITEMS.filter(i => i.base >= 1100 && i.base < 9000)); return { item, price: extension(item.base, rnd) }; };
+// The prize behind the number: one that costs four digits, whatever way it's stretched.
+const tiers = ['grand'], not = ['car', 'pickup', 'camper', 'boat'];
+export const caller = rnd => { const item = pick(rnd, pool(...tiers).filter(i => !not.includes(i.id))); return { item, price: extension(item.base, rnd) }; };
 export const hits = (dialled, price) => [...String(price)].map((d, i) => +d === dialled[i]);
 // The dial is laid out as a real one is: 1 at upper right, the rest counterclockwise from there to 0, and the finger stop in
 // the gap. Where each hole sits, in degrees round from the top, how far it's turned to the stop, and the clicks heard by the
@@ -24,7 +25,7 @@ export default {
   id: 'wrong-number', name: 'Wrong Number', hue: 'K', line: 'Dial the price',
   art: p('M10 34 Q10 16 50 16 Q90 16 90 34 L90 42 L72 42 L68 32 L32 32 L28 42 L10 42Z', PAL.R) + p('M26 44 L74 44 L88 90 L12 90Z', PAL.R) + c(50, 66, 19, PAL.W) + Array.from({ length: 10 }, (_, i) => { const a = angle(i) * Math.PI / 180; return c(Math.round(500 + 130 * Math.sin(a)) / 10, Math.round(660 - 130 * Math.cos(a)) / 10, 2.6, PAL.K); }).join('') + c(50, 66, 5, PAL.O),
   rules: ['The price is four digits, and you’re given all four, scrambled.', 'Dial them in the order you think is right. The digits in the right place turn green.', 'You get two calls. Get through on either and the prize is yours.'],
-  extension, hits, sets: caller,
+  extension, hits, sets: caller, tiers, not,
   async play(s) {
     const it = caller(s.rnd);
     let mixed = shuffle(s.rnd, [...String(it.price)].map(Number)); if (hits(mixed, it.price).every(Boolean)) mixed = mixed.reverse();

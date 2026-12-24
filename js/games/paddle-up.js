@@ -17,13 +17,14 @@ export function hammer(bids, price) {
   return best;
 }
 
+const tiers = ['good', 'grand'];
 export default {
   id: 'paddle-up', name: 'Paddle Up', hue: 'O', line: 'An auction with a catch',
   art: r(45, 58, 10, 34, PAL.B, 5) + c(50, 38, 32, PAL.K) + c(50, 38, 28, PAL.O) + `<text x="50" y="51" font-size="36" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">7</text>` + l('M10 20 L18 26 M90 20 L82 26 M8 44 H15 M92 44 H85', PAL.M, 4),
   rules: ['Hold the button to put your paddle up. The bidding climbs until you let go, and that’s your bid.', 'The highest bid that isn’t over the going rate takes the lot. Everyone over it gets nothing.', 'Three lots, three rivals. Watch when they drop out: they’re guessing too. Take a lot within 1% of its price and there’s $500 on top.'],
-  nerve, hammer,
+  nerve, hammer, tiers,
   async play(s) {
-    const lots = s.draw(3, ['good', 'grand']);
+    const lots = s.draw(3, tiers);
     const crowd = shuffle(s.rnd, CROWD).slice(0, 3), won = [];
     let cash = 0, best = null;
     for (let i = 0; i < 3; i++) {

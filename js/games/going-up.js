@@ -20,7 +20,8 @@ export default {
   id: 'going-up', name: 'Going Up', hue: 'N', line: 'More or less, floor by floor',
   art: r(20, 12, 60, 80, PAL.K, 3) + r(26, 26, 23, 66, PAL.S, 0) + r(51, 26, 23, 66, PAL.S, 0) + p('M50 14 l6 8 h-12Z', PAL.M) + r(30, 34, 15, 26, PAL.D, 1) + r(55, 34, 15, 26, PAL.D, 1) + c(88, 52, 4, PAL.O) + c(88, 64, 4, PAL.S),
   rules: ['You’re in a department-store elevator, and the last price is showing.', 'Say if the next thing costs more or less than that. Right goes up a floor, and every floor is $50.', 'The cable takes one wrong answer. The second one and it goes. Reach the roof, ten floors up, and you keep the dearest thing you saw.'],
-  ride, WRONG,
+  // What the dearest thing on the way up can be. The rest are never that, or once in thousands of rides.
+  ride, WRONG, tiers: ['handy', 'good', 'grand'], not: ['jigsaw', 'car', 'pickup', 'camper', 'boat'],
   async play(s) {
     const line = ride(s.rnd, s.opts.price);
     s.set.replaceChildren(h(`<div class="lift"><div class="shaft"><ol>${NAMES.map((n, i) => `<li><i>${i || 'L'}</i>${n}</li>`).reverse().join('')}</ol><div class="cable"></div><div class="car"><span></span></div></div><div class="doors"><div class="was"></div><div class="next"></div></div></div>`));

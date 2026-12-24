@@ -6,14 +6,15 @@ import * as sound from '../sound.js';
 export const DEEP = 20; // inches before the cat gets wet
 export const rise = (water, guess, price) => { const off = Math.abs(guess - price); return off <= 1 ? Math.max(0, water - 3) : water + off; };
 const cat = `<g class="cat">${e(0, -13, 15, 13, PAL.O)}${c(9, -31, 10, PAL.O)}${p('M1 -36 L2 -48 L9 -40Z M10 -40 L17 -47 L18 -35Z', PAL.O)}${c(6, -32, 1.6, PAL.K)}${c(13, -32, 1.6, PAL.K)}${l('M8 -27 q2 2 4 0', PAL.K, 1.2)}${l('M-13 -8 Q-28 -8 -24 -26', PAL.O, 5)}${l('M-6 -24 v5 M-1 -25 v5', '#b84a1d', 2)}</g>`;
+const tiers = ['handy'];
 
 export default {
   id: 'high-water', name: 'High Water', hue: 'T', line: 'Keep the cat dry',
   art: p('M0 64 Q12 56 25 64 T50 64 T75 64 T100 64 V96 H0Z', PAL.T) + r(30, 50, 40, 30, PAL.B, 3) + `<g transform="translate(48 50)">${cat}</g>` + p('M0 72 Q12 64 25 72 T50 72 T75 72 T100 72 V96 H0Z', '#1f7f78cc'),
   rules: ['Three things from the basement. Say what each one costs, between $12 and $65.', 'Every dollar you’re off, either way, the water comes up an inch. The cat is sitting at 20.', 'Get within a dollar and the pump kicks in: 3 inches back out. Keep the cat dry and you keep all three.'],
-  rise,
+  rise, tiers,
   async play(s) {
-    const things = s.draw(3, ['handy']);
+    const things = s.draw(3, tiers);
     const Y = v => 214 - v * 6.8; // inches to the drawing's height
     s.set.replaceChildren(h(`<div class="basement"><div class="view"><svg viewBox="0 0 340 236" class="scene" aria-hidden="true"><rect width="340" height="236" fill="#d9b98a"/>${[0, 1, 2, 3, 4].map(i => l(`M0 ${24 + i * 46} H340`, '#c7a472', 1.500)).join('')}
       <rect x="28" y="20" width="58" height="32" rx="3" fill="${PAL.L}"/><path d="M57 20 V52" stroke="${PAL.B}" stroke-width="3"/>${l('M300 0 V60 H340', PAL.S, 11)}${l('M300 62 v10', PAL.T, 5)}
