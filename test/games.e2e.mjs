@@ -65,7 +65,7 @@ const parts = [
         // A show has one price for a prize, and says what truck there is.
         const inShow = size === SHORT, x = await p.evaluate(async ([id, seed, how, inShow]) => {
           const { play } = await import('/test/quick.mjs'), { prices } = await import('/js/show.js'), { byId } = await import('/js/items.js'), price = prices('a show');
-          const x = await play(id, seed, how, { ...inShow && { show: true, price, grade: 2 }, ...how === 'halves' && { dt: 1 / 600 } });
+          const x = await play(id, seed, how, { ...inShow && { show: true, price, grade: 2 } });
           x.right = !inShow || id === 'wrong-number' || x.items.every(i => i.price === price(byId[i.id])); return x;
         }, [id, seed, how, inShow]);
         const what = `${id}, ${how}, seed ${seed}: ${x.said.at(-1)}`; Object.assign(x, { seed, how, inShow });
