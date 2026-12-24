@@ -46,7 +46,7 @@ export default {
       }, () => locked);
       sound.thunk(); s.ctl.replaceChildren(); s.say(`Locked at ${money(from)} to ${money(from + jaw)}.`);
       const off = it.price < from ? from - it.price : it.price - from - jaw, got = off <= 0, near = off < (hi - lo) / 10;
-      const result = got ? { won: true, items: [it], score: null, mark: go ? '🟨' : '🟩', line: `Locked on ${go ? 'the second try' : 'the first try'}.` } : go ? { won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.${near ? ` You missed it by ${money(off)}.` : ''}` } : null;
+      const result = got ? { head: 'It measures up', won: true, items: [it], score: null, mark: go ? '🟨' : '🟩', line: `Locked on ${go ? 'the second try' : 'the first try'}.` } : go ? { head: 'It didn’t measure up', won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.${near ? ` You missed it by ${money(off)}.` : ''}` } : null;
       if (result) s.settle(result);
       await s.wait(1100);
       if (got) {

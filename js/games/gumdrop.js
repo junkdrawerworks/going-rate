@@ -130,7 +130,7 @@ export default {
     }
     const short = cash < WIN ? `${money(WIN - cash)} short` : '';
     s.say(balls === 1 ? `${money(cash)}, and that was your only gumball. ${short}.` : `${money(got)}. That’s ${money(cash)} in all${short ? `, ${short}` : cash - got < WIN ? ', and a win' : ''}.`);
-    return s.finish('Cash out', { won: cash >= WIN, items: [], cash, score: cash, mark: cash >= WIN ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'}, ${money(cash)}.${short && ` ${short}.`}` });
+    return s.finish('Cash out', { head: cash >= WIN ? 'Sweet' : 'Small change', won: cash >= WIN, items: [], cash, score: cash, mark: cash >= WIN ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'}, ${money(cash)}.${short && ` ${short}.`}` });
   },
   record: g => g.best == null ? wins(g) : `Best: ${money(g.best)}`,
 };

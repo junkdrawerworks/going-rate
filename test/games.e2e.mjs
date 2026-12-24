@@ -26,6 +26,15 @@ const ENDINGS = {
   'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟩' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟨' }], ['over', /on your shoes/, { n: 0, cash: 0, mark: '🟥' }]],
   'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟨' })], ['over', /the axle/, { n: 0, mark: '🟥' }]],
 };
+// What the card says over each: a game has its own words, and none of a game's are for winning and for losing both. In a
+// show, when the pump pays nothing, it's the truck.
+const HEADS = {
+  'paddle-up': x => ['Outbid', 'Sold', 'Sold', 'Clean sweep'][x.items.length], gumdrop: x => (x.won ? 'Sweet' : 'Small change'), 'high-water': x => (x.won ? 'One dry cat' : 'One wet cat'),
+  'boiling-point': x => ['Boiled over', 'Half a pot', 'Just in time'][x.items.length], 'paper-or-plastic': (x, how) => ({ in: 'Bagged it', over: 'Split bag', short: 'Light bag' })[how],
+  'measure-up': x => (x.won ? 'It measures up' : 'It didn’t measure up'), 'pecking-order': x => (x.won ? 'Rules the roost' : 'Ruffled feathers'), 'wrong-number': x => (x.won ? 'You got through' : 'Nobody home'),
+  'going-up': x => (x.won ? 'The roof' : 'Going down'), 'fill-er-up': (x, how, inShow) => ({ full: 'Full tank', near: 'Close enough', short: inShow ? 'A pickup' : 'Running low', over: inShow ? 'A hatchback' : 'Overfilled' })[how],
+  'moving-day': (x, how) => ({ full: 'The whole lawn', over: 'Broken axle' })[how] || 'Off it goes',
+};
 const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
 // The games that take a while to show how it went. It counts before that, not after.
 const SLOW = ['paddle-up', 'high-water', 'measure-up', 'boiling-point', 'pecking-order', 'wrong-number', 'going-up', 'moving-day'];
@@ -55,7 +64,7 @@ const parts = [
         // Nothing's given twice, but for what was bagged twice: that's worth what the register says.
         assert.equal(x.items.length, want.n, `${what}: prizes`); if (id !== 'paper-or-plastic') assert.equal(new Set(x.items.map(i => i.id)).size, want.n);
         else if (x.won) { assert.equal(sum(x.items.map(i => i.price)), Number(x.line.match(/^\$([\d.]+)/)[1]), `${what}: not what the receipt says`); more ||= x.items.length > new Set(x.items.map(i => i.id)).size; } assert.equal(x.cash || 0, want.cash || 0, `${what}: cash`);
-        assert.equal(x.mark, want.mark, what); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
+        assert.equal(x.mark, want.mark, what); assert.equal(x.head, HEADS[id](x, how, inShow), what); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
         for (const i of x.items) assert.ok(x.dealt.some(y => y.id === i.id && y.price === i.price), `${what}: ${i.id} at ${i.price}`);
         if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);
         // Hens that were in the wrong order end up in the right one, and the prizes come cheapest first.
@@ -71,7 +80,7 @@ const parts = [
         // A near miss says how near.
         if (id === 'measure-up' && how === 0) { const [lo, hi] = [...x.said.filter(t => t.startsWith('Locked at')).at(-1).matchAll(/\$([\d,]+)/g)].map(m => num(m[1])), price = x.dealt[0].price, off = Math.max(lo - price, price - hi), told = x.said.at(-1).match(/You missed it by \$([\d,]+)\.$/); if (told) assert.equal(num(told[1]), off, what); else assert.match(x.said.at(-1), /right there\.$/); assert.equal(x.line.includes('missed'), !!told); }
         // Everybody hears which digits were right, not only how many. The player's wrong calls have the first two the wrong way round.
-        if (id === 'wrong-number') { assert.deepEqual(x.said.filter(t => /One more call/.test(t)), how === 1 ? [] : ['The 3rd and 4th are right. One more call.']); assert.equal(x.said.at(-2), 'Ringing…'); assert.equal(x.shown.includes('class="hub got"'), how > 0); if (how) assert.equal(x.line, `Through on the ${how === 1 ? 'first' : 'second'} call.`); else assert.match(x.shown, /aria-label="\d, wrong place"/); }
+        if (id === 'wrong-number') { assert.deepEqual(x.said.filter(t => /One more call/.test(t)), how === 1 ? [] : ['The 3rd and 4th are right. One more call.']); assert.equal(x.said.at(-2), 'Ringing…'); assert.equal(x.shown.includes('class="hub got"'), how > 0); if (how) assert.equal(x.line, `On the ${how === 1 ? 'first' : 'second'} call.`); else assert.match(x.shown, /aria-label="\d, wrong place"/); }
         // The fare's in money, and the car's at the bottom, with nothing holding it up.
         if (id === 'going-up' && !want.top) { if (want.cash) assert.ok(x.said.at(-1).endsWith(`your cab fare, $${want.cash}.`), what); assert.match(x.shown, /--f: 0;/); assert.match(x.shown, /data-frayed="gone"/); assert.ok(!x.shown.includes('falling')); assert.ok(x.said.some(t => /went twang\. One more and it goes\.$/.test(t))); }
         // By ear, every lot: the price as it climbs, who's out at what, and how far off you were.

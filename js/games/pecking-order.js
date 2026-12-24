@@ -54,7 +54,7 @@ export default {
       if (n === 5 || go) {
         open = false;
         const ranked = [...five].sort((a, b) => a.price - b.price), top = ranked[4];
-        const result = { won: n === 5, items: n < 5 ? [] : go ? [top] : ranked, score: null, mark: n < 5 ? '🟥' : go ? '🟨' : '🟩', line: n === 5 ? `All five in order on the ${go ? 'second' : 'first'} go.` : `${n} of the 5 on the right perch.` };
+        const result = { head: n === 5 ? 'Rules the roost' : 'Ruffled feathers', won: n === 5, items: n < 5 ? [] : go ? [top] : ranked, score: null, mark: n < 5 ? '🟥' : go ? '🟨' : '🟩', line: n === 5 ? `All five in order on the ${go ? 'second' : 'first'} go.` : `${n} of the 5 on the right perch.` };
         s.settle(result);
         s.say('Let’s see what they’re sitting on.'); await s.wait(700);
         for (let i = 0; i < 5; i++) {

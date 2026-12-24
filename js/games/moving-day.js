@@ -40,7 +40,7 @@ export default {
     open = false; s.ctl.replaceChildren(); sound.tap();
     const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i)), all = mine.reduce((a, it) => a + it.price, 0), w = load(all, limit), packed = w === 'fine' && all === best(six.map(it => it.price), limit);
     const filled = Math.floor(all * 100 / limit); // never rounded up to 90 when it isn't
-    const result = { won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : filled, mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? `${filled}% full, and the neighbors brought the rest.` : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck, ${filled}% of the limit${packed ? ', and nothing else would have fit' : ''}.` };
+    const result = { head: { over: 'Broken axle', fine: 'Off it goes', full: 'The whole lawn' }[w], won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : filled, mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? `${filled}% full, and the neighbors brought the rest.` : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck, ${filled}% of the limit${packed ? ', and nothing else would have fit' : ''}.` };
     s.settle(result);
     let total = 0;
     const van = s.set.querySelector('.truck'), road = s.set.querySelector('.road'), left = els.map((_, i) => i).filter(i => !on.has(i));

@@ -103,8 +103,8 @@ export default {
       }
       calls[n].classList.remove('live'); taken = null; s.ctl.replaceChildren();
       const ok = hits(got, it.price), through = ok.every(Boolean);
-      const result = through ? { won: true, items: [it], score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: `Through on the ${n < 1 ? 'first' : 'second'} call.` }
-        : n === CALLS - 1 ? { won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` } : null;
+      const result = through ? { head: 'You got through', won: true, items: [it], score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: `On the ${n < 1 ? 'first' : 'second'} call.` }
+        : n === CALLS - 1 ? { head: 'Nobody home', won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` } : null;
       if (result) s.settle(result);
       s.say('Ringing…'); sound.ring(); await s.wait(1300);
       for (let i = 0; i < 4; i++) { cells[i].classList.remove('next'); cells[i].classList.add(ok[i] ? 'good' : 'bad'); cells[i].setAttribute('role', 'img'); cells[i].setAttribute('aria-label', `${got[i]}, ${ok[i] ? 'right' : 'wrong'} place`); if (ok[i]) sound.ding(); else sound.thunk(); await s.wait(260); }

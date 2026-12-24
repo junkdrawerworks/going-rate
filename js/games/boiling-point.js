@@ -45,7 +45,7 @@ export default {
       if (state === 'done') { sound.whistle(); reveal(thing, it.price, false); s.root.classList.add('whistling'); s.say(`And it’s whistling. The going rate was ${money(it.price)}.`); }
     }
     const spare = Math.max(0, Math.round(left)); state = 'done'; pad.stop();
-    const result = { won: got.length > 0, items: got, score: got.length === 2 ? spare : null, mark: ['🟥', '🟨', '🟩'][got.length], line: got.length === 2 ? `Both prizes in ${guesses} guesses, with ${spare} second${spare === 1 ? '' : 's'} left.` : got.length ? 'One prize before the whistle.' : 'It whistled first.' };
+    const result = { head: ['Boiled over', 'Half a pot', 'Just in time'][got.length], won: got.length > 0, items: got, score: got.length === 2 ? spare : null, mark: ['🟥', '🟨', '🟩'][got.length], line: got.length === 2 ? `Both prizes in ${guesses} guesses, with ${spare} second${spare === 1 ? '' : 's'} left.` : got.length ? 'One prize before the whistle.' : 'It whistled first.' };
     s.settle(result); await s.wait(900); return s.finish('Take it off the heat', result);
   },
   record: g => g.best == null ? wins(g) : `Best: both, ${g.best}s left`,

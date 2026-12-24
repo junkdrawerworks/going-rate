@@ -40,8 +40,8 @@ export default {
       if (ok) { floor++; here(); sound.ding(); s.say(floor === TOP ? 'Roof.' : `${money(b.price)}. Going up: ${NAMES[floor]}.`); s.glide(floor - 1, floor, .7, put); }
       else { wrong++; sound.twang(); cable.style.setProperty('--at', floor); cable.dataset.frayed = wrong === WRONG ? 'gone' : wrong; cable.innerHTML = sr(wrong === WRONG ? 'The cable’s gone' : 'The cable’s frayed'); s.say(`${money(b.price)}. ${wrong < WRONG ? 'Something up there went twang. One more and it goes.' : 'And there goes the cable.'}`); }
       const best = line.slice(0, i + 1).reduce((x, y) => (y.price > x.price ? y : x));
-      const result = floor === TOP ? { won: true, items: [best], cash: TOP * 50, score: TOP, mark: wrong ? '🟨' : '🟩', line: `All the way to the roof with ${wrong ? 'one' : 'nothing'} wrong.` }
-        : wrong === WRONG ? { won: false, items: [], cash: floor * 50, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: floor ? `You got to floor ${floor}.` : 'You never left the lobby.' } : null;
+      const result = floor === TOP ? { head: 'The roof', won: true, items: [best], cash: TOP * 50, score: TOP, mark: wrong ? '🟨' : '🟩', line: `All the way up with ${wrong ? 'one' : 'nothing'} wrong.` }
+        : wrong === WRONG ? { head: 'Going down', won: false, items: [], cash: floor * 50, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: floor ? `You got to floor ${floor}, and the cable went.` : 'You never left the lobby.' } : null;
       if (result) s.settle(result);
       await s.wait(wrong === WRONG ? 600 : 1700);
       if (floor === TOP) {

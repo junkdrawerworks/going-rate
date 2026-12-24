@@ -93,7 +93,9 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 .card main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px 20px calc(22px + env(safe-area-inset-bottom)); text-align: center; }
 .title .art, .result .art { width: 190px; aspect-ratio: 1; border-radius: 50%; padding: 30px; background: color-mix(in srgb, var(--hue) 34%, var(--W)); }
 .title .strip ~ .art { width: clamp(80px, 100dvh - 700px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 190px); padding: 14px; }
-.title h2, .result h2 { font: 400 38px/1.05 Shrikhand, serif; }
+.title h2, .result h2 { font: 400 38px/1.05 Shrikhand, serif; text-wrap: balance; } .result h2 { font-size: min(38px, 11vw); }
+/* A win is in green over the set's own stripes, so it doesn't take the color to tell. */
+.good h2 { color: var(--good); } .good h2::after { content: ''; display: block; width: 132px; height: 10px; margin: 8px auto 0; border-radius: 99px; background: linear-gradient(var(--T) 34%, var(--M) 0 67%, var(--O) 0); }
 .best { font-weight: 800; color: var(--B); }
 .rules { text-align: left; display: grid; gap: 9px; max-width: 42ch; counter-reset: r; margin-bottom: 6px; }
 .rules li { counter-increment: r; padding-left: 34px; position: relative; font-size: 15.500px; text-wrap: pretty; }
@@ -284,7 +286,7 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
   .ctl .btn { padding-inline: 8px; }
   /* How a game went: what happened and the way on stay on the left, while what was won goes by on the right. */
   #app:has(.went) { max-width: 900px; } .result:has(.went + .won) { flex-direction: row; align-items: flex-start; gap: 26px; padding: 12px max(20px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
-  .went:has(+ .won) { flex: 0 0 min(44%, 340px); display: grid; gap: 8px; justify-items: center; position: sticky; top: 12px; } .went + .won { flex: 1; align-self: center; } .result:has(.went) h2 { font-size: 32px; } .went .sum { font-size: 40px; } .went .strip li { width: 40px; height: 40px; }
+  .went:has(+ .won) { flex: 0 0 min(44%, 340px); display: grid; gap: 8px; justify-items: center; position: sticky; top: 12px; } .went + .won { flex: 1; align-self: center; } .result:has(.went) h2 { font-size: min(32px, 4.2vw); } .good h2::after { margin-top: 5px; } .went .sum { font-size: 40px; } .went .strip li { width: 40px; height: 40px; }
   .went:has(+ .won) .on { position: static; padding: 6px 0 0; } .on .btn { min-height: 48px; } .went .art { width: 90px !important; padding: 13px; }
   .result .strip ~ .art { display: none; } .curtain h2 { display: none; } .curtain .sum { font-size: 38px; } .card main.curtain { gap: 8px; padding-top: 10px; } .curtain .row { grid-template-columns: none; grid-auto-columns: 1fr; grid-auto-flow: column; } .curtain #share { grid-column: auto; }
   /* A game's card: what it is on the left, how it goes and Play on the right. */

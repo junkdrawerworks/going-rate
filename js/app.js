@@ -7,7 +7,7 @@ import * as sound from './sound.js';
 import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
 
 const app = document.getElementById('app');
-const icon = g => `<svg viewBox="0 0 100 100" aria-hidden="true">${g.art}</svg>`;
+const icon = (g, art = g.art) => `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
 const whole = v => money(Math.round(v));
 const owned = () => ITEMS.filter(i => store.get().garage[i.id]).length; // how many places in the garage are filled
 const fresh = () => (Math.random() * 2 ** 32) >>> 0;
@@ -139,12 +139,13 @@ function filling(n) {
   const own = owned();
   return `<p><a class="to-garage" href="#garage">${own === ITEMS.length ? (n ? `That’s all ${ITEMS.length}. The garage is full.` : 'Nothing new. The garage is full.') : n ? `${n} new to the garage, ${own} of ${ITEMS.length}` : 'Nothing new for the garage this time.'}</a></p>`;
 }
-const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : r.head || 'No sale'); // the pump's head is the truck it got you
+// What it says over the card: the game's own words for it, if it has any.
+const verdict = r => r.head || (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : 'No sale');
 // The card for how a game went: what happened, what it came to and the way on, which stays in sight, and then what was won.
 // `first` is the ids of what's new to the garage, `over` goes over the verdict, and `foot` under the total.
 function went(g, r, way, { first = [], over = '', foot = '' }) {
   const items = r.items || [], paid = items.length || r.cash, many = new Set(items.map(x => x.item.id)).size > 3;
-  return `<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})"><div class="went">${over}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${paid ? `<p class="sum" id="sum">${money(store.worth(r))}</p>` : ''}${foot}<div class="on">${way}</div></div>
+  return `<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})"><div class="went">${over}${store.worth(r) ? '' : `<div class="art">${icon(g, g.lost)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${paid ? `<p class="sum" id="sum">${money(store.worth(r))}</p>` : ''}${foot}<div class="on">${way}</div></div>
     ${paid ? `<ul class="won${many ? ' small' : ''}">${rows(items.map(({ item, price }) => ({ id: item.id, price, first: first.includes(item.id) })), r.cash)}</ul>` : ''}</main>`;
 }
 
