@@ -85,6 +85,16 @@ const parts = {
       await pause(p, 100); await f.down(1, x, y); await pause(p, 700); await f.up(1); await p.waitForSelector('.last'); assert.ok(await dollars(p) > was, `it stopped at ${was}, at ${width} x ${height}`);
     }
   },
+  async 'the drip counts up, and then you hear how it went'(p, c) {
+    const f = await hand(p, c);
+    for (const calm of [false, true]) {
+      await p.emulateMedia({ reducedMotion: calm ? 'reduce' : 'no-preference' }); await open(p, 'fill-er-up');
+      await p.evaluate(() => { const seen = globalThis.seen = []; (function look() { seen.push([document.querySelector('.say').textContent, Number(document.querySelector('.wheels').textContent.slice(1))]); if (document.querySelector('.wheels')) requestAnimationFrame(look); })(); });
+      await hold(p, f, 1900); await p.waitForSelector('.ctl .plain'); const seen = await p.evaluate(() => globalThis.seen), drip = seen.filter(x => x[0] === 'Drip…').map(x => x[1]), end = drip.at(-1), all = [...new Set(drip)];
+      assert.deepEqual(drip, [...drip].sort((a, b) => a - b)); if (calm) assert.equal(all.length, 1); else assert.ok(all.length > 3 && all.at(-1) - all.at(-2) < .025, `${all}`);
+      for (const [line, v] of seen.slice(seen.findLastIndex(x => x[0] === 'Drip…') + 1)) { assert.equal(v, end); assert.match(line, /to go/); }
+    }
+  },
   async 'a double tap on a card doesn’t press the next one'(p, c) {
     // On a phone this size the button that goes on to the next part is where that part's Play comes up.
     await p.setViewportSize({ width: 360, height: 640 }); const f = await hand(p, c);

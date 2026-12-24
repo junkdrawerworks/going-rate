@@ -1,6 +1,6 @@
 // Fill ’Er Up: hold the pump and stop on the dollar. Two squeezes, and the hose always drips a little.
 import { r, c, l, p, PAL } from '../items.js';
-import { aloud, cents, h, holdTo } from '../stage.js';
+import { aloud, calm, cents, h, holdTo } from '../stage.js';
 import * as sound from '../sound.js';
 
 // Dollars a second, t seconds into a squeeze: a trickle that opens right up.
@@ -10,6 +10,7 @@ export const pumped = t => t < 2.5 ? t + 7 * (t / 2.5) ** 2.5 : 9.5 + 8 * (t - 2
 // What the nozzle lets go after you do.
 export const drip = (t, rnd) => Math.round(flow(t) * (.01 + rnd() * .035) * 100) / 100;
 export const grade = left => left < 0 ? 0 : left <= .1 ? 3 : left <= 1 ? 2 : 1;
+const PAYS = [0, 0, 250, 1000];
 export const TRUCKS = [['a hatchback', .35], ['a pickup', .5], ['a box truck', .65], ['an eighteen-wheeler', .8]];
 export default {
   id: 'fill-er-up', name: 'Fill ’Er Up', hue: 'R', line: 'Stop the pump on the dollar',
@@ -20,10 +21,15 @@ export default {
   async play(s) {
     // Both squeezes' drips are rolled now, so today's pump is the same pump for everyone.
     const goal = 20 + Math.floor(s.rnd() * 6) * 5, drips = [s.rnd(), s.rnd()];
-    s.set.replaceChildren(h(`<div class="station"><div class="pump"><p class="sign">Stop at <b>${cents(goal)}</b></p><div class="wheels" aria-live="off"></div><p class="gal"><span>0.000</span> gallons</p><svg viewBox="0 20 200 108" aria-hidden="true">${c(70, 66, 42, PAL.M)}${c(70, 66, 35, PAL.W)}${p('M70 38 q-18 26 -18 38 a18 18 0 0 0 36 0 q0 -12 -18 -38Z', PAL.O)}<g class="hose">${l('M150 0 V70 Q150 120 176 108 Q196 98 186 60', PAL.K, 9)}${p('M170 44 L196 34 L200 60 L180 68Z', PAL.D)}</g><g class="drops">${[0, 1, 2].map(i => p(`M168 ${64 + i * 16} q-5 7 0 10 q5 -3 0 -10Z`, PAL.O)).join('')}</g></svg></div></div>`));
+    s.set.replaceChildren(h(`<div class="station"><div class="pump"><p class="sign">Stop at <b>${cents(goal)}</b></p><div class="wheels" aria-live="off"></div><p class="gal"><span>0.000</span> gallons</p><svg viewBox="0 20 200 108" aria-hidden="true">${c(70, 66, 42, PAL.M)}${c(70, 66, 35, PAL.W)}${p('M70 38 q-18 26 -18 38 a18 18 0 0 0 36 0 q0 -12 -18 -38Z', PAL.O)}${l('M134 128 V54 Q134 28 153 28 Q172 28 172 50', PAL.K, 9)}${r(122, 121, 24, 7, PAL.K, 1)}${l('M164 60 Q152 66 163 76', PAL.K, 3)}${p('M162 46 H182 L179 76 H165Z', PAL.D)}${r(168, 74, 8, 12, PAL.S, 1)}<g class="drops">${[0, 1, 2].map(i => p(`M172 ${88 + i * 13} q-7 11 0 11 q7 0 0 -11Z`, PAL.M)).join('')}</g></svg></div></div>`));
     const wheels = s.set.querySelector('.wheels'), gal = s.set.querySelector('.gal span'), pump = s.set.querySelector('.pump');
     let v = 0;
     const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / 3.199).toFixed(3); }; show();
+    // What it comes to with this much on the pump.
+    const outcome = v => {
+      const left = Math.round((goal - v) * 100) / 100, g = grade(left), [to, driving] = s.opts.show ? [` That gets you ${TRUCKS[g][0]}.`, ` You’re driving ${TRUCKS[g][0]}.`] : ['', ''];
+      return { left, g, to, result: { won: g > 1, items: [], cash: PAYS[g], score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g], line: `${g === 0 ? `${aloud(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${aloud(left)} short.`}${driving}` } };
+    };
     for (let go = 0; go < 2; go++) {
       const had = v; let off = Infinity, t = 0, clicks = 0, slipped, answer;
       s.say(go ? `${aloud(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
@@ -40,16 +46,18 @@ export default {
       } while (slipped);
       if (!pressed) break;
       s.ctl.replaceChildren(); pump.classList.remove('running'); pump.classList.add('dripping'); sound.thunk();
-      v = Math.round((v + drip(t, () => drips[go])) * 100) / 100; show();
-      await s.wait(900); pump.classList.remove('dripping');
-      if (v >= goal) break;
+      // The drip goes on the wheels a cent at a time, slower and slower. What it comes to is known from the start.
+      const end = Math.round((v + drip(t, () => drips[go])) * 100) / 100, last = go > 0 || end >= goal; let shown = -1, quiet = 0;
+      if (last) s.settle(outcome(end).result);
+      s.say('Drip…');
+      if (!calm()) await s.glide(v, end, .9, x => { v = x; show(); const k = Math.round(v * 100); if (k !== shown && s.clock() > quiet) { shown = k; quiet = s.clock() + 70; sound.drop(); } });
+      v = end; show(); await s.wait(calm() ? 900 : 250); pump.classList.remove('dripping');
+      if (last) break;
     }
-    s.ctl.replaceChildren();
-    const left = Math.round((goal - v) * 100) / 100, g = grade(left), cash = [0, 0, 250, 1000][g];
+    s.ctl.replaceChildren(); const { left, g, to, result } = outcome(v);
     if (g > 1) sound.win(g === 3); else sound.lose();
-    const [to, driving] = s.opts.show ? [` That gets you ${TRUCKS[g][0]}.`, ` You’re driving ${TRUCKS[g][0]}.`] : ['', ''];
     s.say(g === 0 ? `${aloud(-left)} over. It’s on your shoes.${to}` : left === 0 ? `On the dot.${to}` : `${aloud(left)} short.${to}`);
-    return s.finish('Hang up the hose', { won: g > 1, items: [], cash, score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g], line: `${g === 0 ? `${aloud(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${aloud(left)} short.`}${driving}` });
+    return s.finish('Hang up the hose', result);
   },
   record: g => g.best == null ? '' : g.best ? `Closest: ${aloud(g.best)}` : 'Closest: on the dot',
 };

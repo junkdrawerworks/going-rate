@@ -46,7 +46,7 @@ const parts = [
         const what = `${id}, ${how}, seed ${seed}: ${x.said.at(-1)}`;
         assert.deepEqual(x.settled, [{ ...x.settled[0], items: x.items, mark: x.mark, won: x.won }], `${what} (settled once, as it ended)`);
         assert.ok(x.spills[0] <= 0 && x.spills[1] <= 0, `${what}: it doesn't fit, by ${x.spills}`);
-        if (SLOW.includes(id)) assert.ok(x.ahead >= .4, `${what}: it only counted ${x.ahead} s before the last button`);
+        if (SLOW.includes(id) || how === 'over' && id === 'fill-er-up') assert.ok(x.ahead >= .4, `${what}: it only counted ${x.ahead} s before the last button`);
         assert.ok(x.right, `${what}: not the show's price`);
         if (!(typeof reached === 'function' ? reached(x) : x.said.some(t => reached.test(t)))) continue;
         got++; const want = typeof pays === 'function' ? pays(x) : pays;
