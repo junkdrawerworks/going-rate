@@ -23,6 +23,7 @@ class Quick extends Stage {
     return pressed;
   }
   clock() { return this.gone * 1000; } // the game's own seconds, however fast it's played
+  at() { return this.clock(); } // and a press is made when it's made, however busy this machine is
   wait(ms) { this.gone += ms / 1000; return Promise.resolve(); }
   async loop(fn, until = () => Infinity) { for (let sum = 0, n = 0; ;) { this.look(); this.player?.(); if (until() < Infinity) return sum; sum += this.dt; this.gone += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
   q(sel) { return this.root.querySelector(sel); }

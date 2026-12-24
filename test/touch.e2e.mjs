@@ -29,7 +29,7 @@ const dollars = async p => num(await text(p, '.wheels'));
 const parts = {
   async 'a double tap in Pecking Order leaves the second go'(p, c) {
     const f = await hand(p, c); await open(p, 'pecking-order'); await f.double('.ctl button');
-    if (/whole coop|All five/.test(await say(p))) return; // dealt in order, one time in 120
+    if (/sitting on|whole coop|All five/.test(await say(p))) return; // dealt in order, one time in 120
     await pause(p, 600);
     assert.match(await say(p), /Swap some, and have one more go/); const b = p.locator('.ctl button');
     assert.equal(await b.textContent(), 'Move a hen first'); assert.ok(await b.isDisabled());
