@@ -29,6 +29,9 @@ async function cards(p, c, size) {
   };
   const show = (seed, at, more) => ({ seed, today: '', at, total: 12000, marks: Array(at).fill('🟩'), prizes: [], grade: 1, playing: '', left: 'paper-or-plastic', over: at > 4, filed: true, ...more });
   await p.goto(base); await p.waitForSelector('.hero');
+  assert.ok(await p.locator('.jd-foot a').evaluateAll(a => a.every(x => x.getBoundingClientRect().height >= 44)), `${size}: a footer link is too small`);
+  // Nothing on a full-width page is under a notch at the side.
+  if (size === '844x390 installed') for (const [at, sel] of [['', '.ticket, .games a, .haul, .logo'], ['garage', '.back, .shelf li, .intro']]) { await p.goto(`${base}#${at}`); assert.ok(await p.locator(sel).evaluateAll(a => a.every(x => { const b = x.getBoundingClientRect(); return b.left >= 47 && b.right <= innerWidth - 47; })), `${sel} is under the notch`); }
   await kept({ games: Object.fromEntries(Object.keys(HOWS).map(id => [id, { plays: 9, wins: 4, best: 3 }])) });
   for (const id of Object.keys(HOWS)) { await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await low(id, '#play'); }
   for (const [i, seed] of ['a', 'b', 'c', 'd', 'd'].entries()) { await p.goto(`${base}#garage`); await kept({ other: show(seed, i) }); await p.goto(`${base}#show`); await p.waitForSelector('.strip'); await low(`part ${i + 1} of a show`, '#play'); }

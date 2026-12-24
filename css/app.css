@@ -46,12 +46,12 @@ button { font: inherit; color: inherit; }
 .prize.side .plinth { container-type: normal; min-height: 0; margin: 0; } .prize.side .disc { width: 100%; } .prize.side .tag { font-size: 16px; right: -20%; } .prize.side figcaption span { margin: 2px 0 0; }
 
 /* the floor */
-.hero { position: relative; overflow: hidden; background: var(--K); color: var(--W); padding: max(26px, env(safe-area-inset-top)) 22px 26px; min-height: 252px; display: flex; flex-direction: column; justify-content: flex-end; }
+.hero { position: relative; overflow: hidden; background: var(--K); color: var(--W); --edge: 22px; padding: max(26px, env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-right)) 26px max(var(--edge), env(safe-area-inset-left)); min-height: 252px; display: flex; flex-direction: column; justify-content: flex-end; }
 .stripes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .logo { position: relative; font: 400 clamp(62px, 20vw, 92px)/.84 Shrikhand, serif; color: var(--W); letter-spacing: -.01em; text-shadow: 0 4px 0 var(--K), 3px 0 0 var(--K), -3px 0 0 var(--K), 0 -3px 0 var(--K); }
 .logo span { display: block; } .logo span + span { margin-left: .5em; }
 .hero p { position: relative; margin-top: 18px; font-weight: 700; max-width: 25ch; background: var(--K); box-shadow: 0 0 0 6px var(--K); border-radius: 2px; align-self: flex-start; }
-.floor main { padding: 16px; }
+.floor main, .garage main { padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
 .shows { display: grid; gap: 10px; }
 .ticket { display: block; padding: 14px 18px; border-radius: 14px; background: var(--W); color: inherit; text-decoration: none; }
 .ticket.other { display: flex; flex-direction: column; padding: 0; } .ticket.other a { display: block; flex: 1; padding: 14px 18px; border-radius: 14px; color: inherit; text-decoration: none; } .ticket.other .btn { align-self: flex-start; min-height: 44px; margin: -4px 18px 14px; padding: 8px 14px; background: var(--sand); font-size: 15px; }
@@ -70,13 +70,13 @@ button { font: inherit; color: inherit; }
 .games svg { height: 96px; margin: 0 auto; }
 .games b { font: 400 19px/1.15 Shrikhand, serif; padding: 0 12px; } .games .line { font-size: 14px; line-height: 1.3; padding: 3px 12px 0; }
 .games i { font-style: normal; font-size: 13px; font-weight: 700; color: var(--B); padding: 5px 12px 0; margin-top: auto; }
-.jd-foot { padding: 20px 22px calc(24px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; color: #5e4635; display: grid; gap: 12px; margin-top: auto; }
-.jd-foot a { color: inherit; text-decoration: none; } .jd-foot a:hover, .jd-foot a:focus { text-decoration: underline; }
+.jd-foot { padding: 20px max(22px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)); text-align: center; font-size: 14px; color: #5e4635; display: grid; gap: 12px; margin-top: auto; }
+.jd-foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: inherit; text-decoration: none; } .jd-foot a:hover, .jd-foot a:focus { text-decoration: underline; }
 .note { font-size: 13px; max-width: 46ch; margin: 0 auto; }
 .gone { font-size: 15px; font-weight: 700; color: var(--bad); text-wrap: balance; }
 
 /* the bar over every other page */
-.bar { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; background: var(--K); color: var(--W); padding: env(safe-area-inset-top) 6px 0; min-height: 52px; }
+.bar { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; background: var(--K); color: var(--W); padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left)); min-height: 52px; }
 .bar h1 { font: 400 20px Shrikhand, serif; text-align: center; white-space: nowrap; } .bar h1.long { font-size: min(17px, 4.6vw); }
 .back { color: inherit; text-decoration: none; font-size: 34px; line-height: 44px; width: 44px; text-align: center; padding-bottom: 5px; }
 .bar .right { justify-self: end; padding-right: 10px; font-weight: 800; font-size: 14px; white-space: nowrap; }
@@ -217,7 +217,7 @@ button { font: inherit; color: inherit; }
 /* bigger screens: more games to a row on the floor */
 @media (min-width: 820px) {
   #app.floor, #app.garage { max-width: 1000px; }
-  .hero { min-height: 390px; padding: 40px; } .stripes { height: auto; } .logo { font-size: 118px; }
+  .hero { --edge: 40px; min-height: 390px; padding-block: max(40px, env(safe-area-inset-top)) 40px; } .stripes { height: auto; } .logo { font-size: 118px; }
   .shows { grid-template-columns: 2fr 1fr; } .games { grid-template-columns: repeat(4, 1fr); } .shelf { grid-template-columns: repeat(6, 1fr); }
   .playing, .card { border-inline: 1px solid #0001; }
 }
