@@ -13,9 +13,10 @@ import { lineup, prices, current, begin, settle, part, bow, clear } from '../js/
 
 const num = t => Number((t || '').replace(/[^\d.]/g, ''));
 class Quick extends Stage {
-  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.fresh = false; this.dt = dt; this.gone = 0; this.items = []; this.said = []; this.odd = new Set(); }
+  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.fresh = false; this.dt = dt; this.gone = 0; this.items = []; this.said = []; this.told = []; this.odd = new Set(); }
   draw(...a) { const d = super.draw(...a); this.items.push(...d); return d; }
   say(text) { super.say(text); if (text) this.said.push(text); }
+  tell(text) { super.tell(text); this.told.push(text); }
   finish(...a) {
     const pressed = super.finish(...a), e = document.documentElement;
     this.ahead = this.gone - this.known; this.shown = this.set.innerHTML; this.spills = [e.scrollWidth - innerWidth, e.scrollHeight - innerHeight];
@@ -150,7 +151,7 @@ export async function play(id, seed, how, { dt = 1 / 60, eyes, ...opts } = {}) {
   s.close();
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
   const rnd = mulberry(seed), dealt = { gumdrop: () => deal(rnd, opts.price), 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
-  return { ...r, settled, said: s.said, shown: s.shown, ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+  return { ...r, settled, said: s.said, told: s.told, shown: s.shown, ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
 }
 // What's wrong with the screen, by where everything on it has ended up. The page is as tall as the window, so what doesn't
 // fit isn't off the end of it: it's under the bar or the announcer, or on top of its neighbor. `still` is the picture that

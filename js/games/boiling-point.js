@@ -19,7 +19,8 @@ export default {
     const pad = s.keypad(3);
     const clock = () => s.loop(dt => {
       if (state === 'done') return true;
-      if (state === 'run') left -= dt;
+      const was = left; if (state === 'run') left -= dt;
+      for (const t of [25, 10]) if (was > t && left <= t) s.tell(`${t} seconds left.`);
       const k = 1 - Math.max(0, left) / SECS;
       deg.textContent = `${Math.round(68 + 144 * k)}°`; bar.style.transform = `scaleX(${k})`; steam.style.opacity = Math.max(0, k * 1.6 - .6);
       if (left <= 0) { state = 'done'; over('whistle'); return true; }
@@ -37,7 +38,7 @@ export default {
         if (v === it.price) { got.push(it); reveal(thing, it.price, true); state = 'wait'; sound.win(); s.say(`${money(v)}. That’s it exactly.`); break; }
         if (v < it.price) lo = Math.max(lo, v + 1); else hi = Math.min(hi, v - 1);
         sound.tick(.2, v < it.price ? 3400 : 1500);
-        s.say(`${v < it.price ? 'Higher' : 'Lower'} than ${money(v)}. Between ${money(lo)} and ${money(hi)}.`);
+        s.say(`${v < it.price ? 'Higher' : 'Lower'} than ${money(v)}. ${lo === hi ? `It has to be ${money(lo)}.` : `Between ${money(lo)} and ${money(hi)}.`}`);
         tries.prepend(h(`<li>${money(v)} <b>${v < it.price ? '▲' : '▼'}</b></li>`));
       }
       if (i === 0 && got.length) await s.wait(1500);

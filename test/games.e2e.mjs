@@ -63,6 +63,8 @@ const parts = [
         if (id === 'paper-or-plastic') for (const t of x.said.filter(t => t.includes('How many'))) { const [, a, b] = t.match(/^You need \$?([\d.]+(?: cents?)?) to \$([\d.]+) more/), low = a.includes('cent') ? parseFloat(a) / 100 : +a; assert.ok(Math.abs(b - low - 2) < .001, t); }
         // How full the truck was, and never 90% of the limit without the neighbors.
         if (id === 'moving-day' && x.won) { const [, pc] = x.line.match(/(\d+)% (?:full, and the neighbors|of the limit)/); assert.equal(+pc, x.score); assert.equal(x.score >= 90, how === 'full', x.line); }
+        // The kettle's time is said as well as drawn.
+        if (id === 'boiling-point' && how === 0) assert.deepEqual(x.told, ['25 seconds left.', '10 seconds left.'], what);
         // What's in hand after the first squeeze.
         if (id === 'fill-er-up' && how === 'near') assert.match(x.said.join(), inShow ? /\d cents to go\. That’s \$250 and a box truck as it stands\./ : /\d cents to go\. That’s \$250 as it stands\./);
         if (id === 'fill-er-up' && how === 'short') assert.match(x.said.join(), inShow ? /to go\. That’s a pickup as it stands\./ : /to go\. One more squeeze, or leave it there\./);

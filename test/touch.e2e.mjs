@@ -224,6 +224,14 @@ const parts = {
     const secs = await p.evaluate(async () => { for (let n = 1; n < 1500; n++) { globalThis.frame(); await globalThis.beat(); if (document.querySelector('.whistling')) return n / 10; } });
     assert.ok(secs > 49 && secs < 51.5, `it whistled at ${secs} s`);
   },
+  async 'when there’s one price left it could be, the kettle says so'(p) {
+    await open(p, 'boiling-point'); let lo = 80, hi = 999;
+    for (;;) { // down to one, by going round it
+      const line = await say(p), m = line.match(/Between \$(\d+) and \$(\d+)/), one = line.match(/It has to be \$(\d+)\.$/); if (one) { await p.keyboard.type(one[1]); await p.keyboard.press('Enter'); await said(p, /exactly/, 1000); return; }
+      assert.doesNotMatch(line, /Between \$(\d+) and \$\1\./); if (/exactly/.test(line)) { await open(p, 'boiling-point'); [lo, hi] = [80, 999]; continue; }
+      if (m) [lo, hi] = [+m[1], +m[2]]; await p.keyboard.type(String(hi - lo > 1 ? (lo + hi) >> 1 : lo)); await p.keyboard.press('Enter'); await p.waitForFunction(was => document.querySelector('.say').textContent !== was, line, { timeout: 3000 });
+    }
+  },
   async 'time away from the page doesn’t count'(p) {
     await open(p, 'boiling-point'); await p.keyboard.type('80'); await p.keyboard.press('Enter');
     const [before, after] = await p.evaluate(async () => {

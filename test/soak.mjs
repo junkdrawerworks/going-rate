@@ -109,7 +109,7 @@ async function play({ id, habit, fps, n, seed }) {
         const x = R() * innerWidth, y = innerHeight * (.25 + .75 * R()); if (!document.elementFromPoint(x, y)?.closest('a')) { down(x, y, 7); later(60, () => up(x, y, 7)); }
       }
       if (habit === 'looks away' && R() < .15) { V.hidden = true; till = V.t + 500 + R() * 20000; if (R() < .5) dispatchEvent(new Event('blur')); document.dispatchEvent(new Event('visibilitychange')); continue; }
-      const say = q('.say').textContent, m = say.match(/Between \$(\d+) and \$(\d+)/), keys = habit === 'keys'; if (m) [lo, hi] = [+m[1], +m[2]]; if (say.startsWith('And this one')) [lo, hi] = [80, 999];
+      const say = q('.say').textContent, m = say.match(/Between \$(\d+) and \$(\d+)/), keys = habit === 'keys'; if (m) [lo, hi] = [+m[1], +m[2]]; const sure = say.match(/It has to be \$(\d+)/); if (sure) lo = hi = +sure[1]; if (say.startsWith('And this one')) [lo, hi] = [80, 999];
       const big = q('.ctl .hold'), buttons = all('.ctl button:not([disabled], .idle *)');
       if (q('.pad:not(.idle)')) {
         const v = q('.g-boiling-point') ? (R() < .75 ? (lo + hi) >> 1 : 1 + Math.floor(R() * 999)) : 10 + Math.floor(R() * 60); let d = 0;

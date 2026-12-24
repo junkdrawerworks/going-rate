@@ -52,7 +52,7 @@ export async function playOn(p, stop) {
       return { over, pad: !!q('.pad:not(.idle)'), three: !!q('.g-boiling-point'), hold: !!q('.hold'), pick: !!q('.pickme:not([disabled])'), phone: [...document.querySelectorAll('.spot:not(.dead)')].map(x => x.dataset.d), hen: !!q('.perches') && !!q('.ctl button[disabled]'), dialling: !!q('.calls .live'), lawn: !!q('.lawn') && !q('.lawn [aria-pressed=true]'), buttons: live.length, say: q('.say')?.textContent || '' };
     });
     assert.ok(now.over[0] <= 0 && now.over[1] <= 0, `it doesn't fit the screen: ${now.over} with "${now.say}"`);
-    const range = now.say.match(/Between \$(\d+) and \$(\d+)/); if (range) [lo, hi] = [+range[1], +range[2]];
+    const range = now.say.match(/Between \$(\d+) and \$(\d+)/); if (range) [lo, hi] = [+range[1], +range[2]]; const sure = now.say.match(/It has to be \$(\d+)/); if (sure) lo = hi = +sure[1];
     if (now.say.startsWith('And this one')) [lo, hi] = [80, 999];
     if (now.pad) { for (const d of String(now.three ? Math.round((lo + hi) / 2) : 30)) await p.keyboard.press(d); await p.evaluate(enter); await p.waitForTimeout(30); }
     else if (now.hold) { const b = await p.locator('.hold').boundingBox().catch(() => null); if (!b) continue; await p.mouse.move(b.x + b.width / 2, b.y + 20); await p.mouse.down(); await p.waitForTimeout(90); await p.mouse.up(); await p.waitForTimeout(60); }

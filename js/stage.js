@@ -54,9 +54,9 @@ export const control = ev => ev.target.closest?.('button, a, [role=button]') || 
 export class Stage {
   constructor(root, id, seed, opts = {}) {
     this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.up = this.back = -1e9;
-    this.root = h(`<div class="stage g-${id}"><div class="set"></div><p class="say" role="status"></p><div class="ctl"></div></div>`);
+    this.root = h(`<div class="stage g-${id}"><div class="set"></div><p class="say" role="status"></p><p class="sr" role="status"></p><div class="ctl"></div></div>`);
     root.replaceChildren(this.root);
-    [this.set, this.line, this.ctl] = this.root.children;
+    [this.set, this.line, this.aside, this.ctl] = this.root.children;
     // The first line goes in a frame after the announcer does, or a screen reader has nothing to notice the change in.
     this.fresh = true; requestAnimationFrame(() => requestAnimationFrame(() => { if (this.fresh && this.on) { this.fresh = false; this.say(this.text); } }));
     this.listen(document, 'visibilitychange', () => { this.back = performance.now(); });
@@ -72,7 +72,9 @@ export class Stage {
   // Items off the shelves, at this show's prices if it's a show.
   draw(n, tiers, more) { return draw(this.rnd, n, tiers, { price: this.opts.price, ...more }); }
   close() { this.on = false; this.off.abort(); }
-  say(text) { this.text = text; if (!this.fresh) this.line.textContent = text; }
+  say(text) { this.text = text; if (this.fresh) return; this.line.textContent = text; this.aside.textContent = ''; }
+  // For somebody who's listening: what everybody else can see for themselves. The announcer's line stays as it is.
+  tell(text) { this.aside.textContent = text; }
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
   clock() { return clock(); }
   // Calls fn(seconds since last time, seconds so far) every frame until it returns true. A slow phone gets all the time
