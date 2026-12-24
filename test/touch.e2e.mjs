@@ -169,6 +169,31 @@ const parts = {
     await pause(p, 800); const [a, b] = await middle(p, '.ctl button'); await f.tap(a, b); assert.equal(await text(p, '.ctl button'), 'Lock');
     const stuck = busy(420); await f.tap(a, b, 30); await stuck; await pause(p, 60); assert.equal(await text(p, '.ctl button'), 'Lock', 'the second half of a double tap locked it');
   },
+  async 'the tape locks where it was when you pressed, however slow the phone'(p) {
+    // As above: a press `ms` after the tape sets off, that the phone gets to `late` ms after that.
+    await p.addInitScript(() => { let a = 7; Math.random = () => { a = a + 1831565813 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
+    const locks = async (ms, every, late, type) => {
+      await p.goto('about:blank'); await p.goto(`${base}#measure-up`); await p.waitForSelector('#play');
+      return p.evaluate(async ([ms, every, late, type]) => {
+        let t = performance.now(), at = null; const due = [], q = s => document.querySelector(s), frame = async () => { for (const f of due.splice(0)) f(t); await breath(); };
+        performance.now = () => t; Object.defineProperty(Event.prototype, 'timeStamp', { get: () => at ?? t }); window.requestAnimationFrame = f => due.push(f);
+        const breath = () => new Promise(done => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); });
+        q('#play').click(); await breath(); const start = t;
+        for (let n = 1; start + n * every < start + ms + late; n++) { t = start + n * every; await frame(); }
+        t = start + ms + late; at = start + ms;
+        if (type === ' ') window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', cancelable: true })); else q('.ctl button').dispatchEvent(new (type === 'click' ? MouseEvent : PointerEvent)(type, { bubbles: true, cancelable: true }));
+        at = null; t += every; await frame(); const said = q('.reading').textContent; if (q('.say').textContent !== `Locked at ${said}.`) return `${said}, but it said ${q('.say').textContent}`;
+        return said;
+      }, [ms, every, late, type]);
+    };
+    // The third is on its way back down.
+    for (const [ms, type] of [[1907, 'pointerdown'], [2333, ' '], [5021, 'click']]) {
+      const all = []; for (const [every, late] of [[1000 / 60, 0], [50, 0], [100, 0], [1000 / 60, 40], [50, 120], [100, 90]]) all.push(await locks(ms, every, late, type));
+      assert.equal(new Set(all).size, 1, `${type} at ${ms} ms: ${all}`);
+    }
+    // It doesn't reach back for ever.
+    assert.equal(await locks(1500, 50, 400, 'pointerdown'), await locks(1750, 50, 0, 'pointerdown'));
+  },
   async 'the auction and the pump by clicks alone'(p) {
     // What a screen reader, a switch or a voice sends: a click, and nothing before it.
     const click = sel => p.locator(sel).first().evaluate(b => b.click()), label = () => text(p, '.hold');

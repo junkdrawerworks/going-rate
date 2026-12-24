@@ -1,6 +1,6 @@
 // Measure Up: a hook runs up and down a tape measure marked in dollars. Lock it when the price is between its jaws.
 import { r, c, l, p, PAL } from '../items.js';
-import { card, reveal, money, h, control, wins } from '../stage.js';
+import { card, reveal, money, h, control, when, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export function layout(price, rnd) {
@@ -10,6 +10,7 @@ export function layout(price, rnd) {
 }
 // Where the hook is, 0 to 1 and back, after t passes.
 export const swing = t => { const k = t % 2; return k < 1 ? k : 2 - k; };
+const LATE = 150; // ms: how far back a lock can reach
 const tiers = ['grand'], not = ['car', 'pickup', 'camper', 'boat'];
 export default {
   id: 'measure-up', name: 'Measure Up', hue: 'M', line: 'Stop the tape on the price',
@@ -28,10 +29,11 @@ export default {
     const point = hue => { const x = X(it.price); marks.innerHTML = `<g class="here">${l(`M${x} 40 V86`, PAL.W, 6)}${l(`M${x} 40 V86`, hue, 3)}<path d="M${x} 44 l-14 -22 h8 v-14 h12 v14 h8Z" fill="${hue}" stroke="${PAL.W}" stroke-width="3" stroke-linejoin="round"/></g>`; };
     let t = 0;
     for (let go = 0; go < 2; go++) {
-      let locked = false, from = lo, clicks = 0;
-      const b = h('<button type="button" class="btn big main">Lock</button>'), lock = ev => { ev.preventDefault(); locked = true; };
+      let locked = Infinity, from = lo, clicks = 0;
+      const b = h('<button type="button" class="btn big main">Lock</button>'), lock = ev => { ev.preventDefault(); locked = Math.min(locked, Math.max(when(ev), performance.now() - LATE)); };
       s.show(b);
-      // It locks as the finger comes down, not when it's lifted.
+      // It locks as the finger comes down, not when it's lifted, and where the hook was then, not where it has got to by the
+      // time the phone says so.
       s.listen(b, 'pointerdown', ev => { if (!(ev.button > 0) && !s.early(ev)) lock(ev); }); s.press(b, lock);
       s.listen(window, 'keydown', ev => { if (ev.key === ' ' && b.isConnected && (control(ev) || b) === b) lock(ev); });
       if (!go) s.say('Out it goes. Lock it when the price is between the jaws.');
@@ -40,9 +42,8 @@ export default {
         from = Math.round((lo + swing(t) * (hi - lo - jaw)) / 10) * 10;
         hook.setAttribute('transform', `translate(${X(lo + swing(t) * (hi - lo - jaw))} 0)`);
         reading.textContent = `${money(from)} to ${money(from + jaw)}`;
-        const k = Math.floor(t * 30); if (k !== clicks) { clicks = k; sound.tick(.05); }
-        return locked;
-      });
+        const k = Math.floor(t * 30); if (k > clicks) { clicks = k; sound.tick(.05); }
+      }, () => locked);
       sound.thunk(); s.ctl.replaceChildren(); s.say(`Locked at ${money(from)} to ${money(from + jaw)}.`);
       const off = it.price < from ? from - it.price : it.price - from - jaw, got = off <= 0, near = off < (hi - lo) / 10;
       const result = got ? { won: true, items: [it], score: null, mark: go ? '🟨' : '🟩', line: `Locked on ${go ? 'the second try' : 'the first try'}.` } : go ? { won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.${near ? ` You missed it by ${money(off)}.` : ''}` } : null;
