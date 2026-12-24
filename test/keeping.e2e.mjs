@@ -182,6 +182,12 @@ parts['a screen that can’t be drawn gives way to the floor'] = async (p, c) =>
   assert.match(await text(p, '.warn'), /^Something went wrong/); assert.ok(await p.locator('.games a').count());
   for (const said of [/reading 'filter'/, /oh no/]) { assert.ok(problems.some(x => said.test(x)), `${said} was never said`); for (let i; (i = problems.findIndex(x => said.test(x))) >= 0;) problems.splice(i, 1); }
 };
+parts['a show that won nothing says so, and what there is to beat'] = async p => {
+  for (const [bestShow, line] of [[0, 'Nothing for the garage this time.'], [14876, 'Nothing for the garage this time. Your best is $14,876.']]) {
+    await p.goto(`${base}#garage`); await p.evaluate(bestShow => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 3, bestShow, other: { seed: 7, today: '', at: 5, total: 0, marks: ['🟥', '🟥', '🟥', '🟥', '🟥'], prizes: [], grade: 0, playing: '', left: '', over: true, filed: true } })), bestShow);
+    await p.goto(`${base}#show`); await now(p, '.curtain'); assert.equal(await text(p, '#how'), line); assert.equal(await p.locator('.curtain h3, .to-garage').count(), 0);
+  }
+};
 const only = process.argv[2];
 try {
   const turns = Object.entries(parts).filter(([name]) => !only || name.includes(only));

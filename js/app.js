@@ -112,11 +112,12 @@ function run(g, seed, right, opts) {
   return new Promise(done => { g.play(mine).then(r => { if (mine.on) done(r); }).catch(err => { if (mine.on) stumble(err); }); });
 }
 // What's been won, a row for each thing: more than one of something is one row, for what they come to. Prizes are
-// { id, price, first }: `first` is on one the garage didn't have before.
-function rows(prizes, cash) {
+// { id, price, first }: `first` is on one the garage didn't have before. `ranked` puts the dearest first.
+function rows(prizes, cash, ranked) {
   const won = new Map();
   for (const { id, price, first } of prizes) { const x = won.get(id) || { item: byId[id], n: 0, sum: 0 }; x.n++; x.first ||= first; x.sum = Math.round((x.sum + price) * 100) / 100; won.set(id, x); }
-  return [...won.values()].map(x => `<li>${picture(x.item)}<b>${x.n > 1 ? `${x.n} × ` : ''}${x.item.name}${x.first ? ' <em>New</em>' : ''}</b>${tag(money(x.sum))}</li>`).join('') + (cash > 0 ? `<li class="cash"><b>In cash</b>${tag(money(cash))}</li>` : '');
+  const all = [...won.values()]; if (ranked) all.sort((a, b) => b.sum - a.sum);
+  return all.map(x => `<li>${picture(x.item)}<b>${x.n > 1 ? `${x.n} × ` : ''}${x.item.name}${x.first ? ' <em>New</em>' : ''}</b>${tag(money(x.sum))}</li>`).join('') + (cash > 0 ? `<li class="cash"><b>In cash</b>${tag(money(cash))}</li>` : '');
 }
 // `first`: the ids of what's new to the garage.
 const winnings = (r, first = []) => r.items?.length || r.cash ? `<ul class="won">${rows((r.items || []).map(({ item, price }) => ({ id: item.id, price, first: first.includes(item.id) })), r.cash)}</ul><p class="sum" id="sum">${money(store.worth(r))}</p>` : '';
@@ -163,10 +164,11 @@ function watch(slot) {
 const look = () => Promise.all(['today', 'other'].map(watch));
 function walkOut() { if (going) { const go = going; going = null; settle(go, null); go.free(); } }
 
-const onward = (slot, s) => draw(current(slot, s));
-const draw = safely(s => {
+// `just` is for a show whose last part has just ended.
+const onward = (slot, s, just) => draw(current(slot, s), just);
+const draw = safely((s, just) => {
   const slot = slotOf(s);
-  if (s.over) { curtain(s); return; }
+  if (s.over) { curtain(s, just); return; }
   if (s.playing) elsewhere(s); else nextPart(s);
   again = () => { const t = current(slot, s); if (moved(s, t)) draw(t); };
 });
@@ -189,7 +191,7 @@ function nextPart(s) {
       const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
       if (!after) { onward(slot, s); return; }
       screen(`${bar(title(s), whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r, r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [])}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
-      document.getElementById('next').onclick = () => onward(slot, after);
+      document.getElementById('next').onclick = () => onward(slot, after, after.over);
     },
   });
 }
@@ -199,15 +201,16 @@ function tomorrow(s, d) {
   if (!next) return 'There’s a new one up already.';
   return d.streak > 1 && d.lastDay === s.today ? `${d.streak} days in a row. The next one’s ${next}.` : `There’s a new one ${next}.`;
 }
-function curtain(s) {
+function curtain(s, just) {
   const d = store.get(), prizes = s.prizes.filter(x => byId[x.id]); // one may have gone from the shelves since
   // What isn't prizes was cash. The parts' own cards have said so one by one.
   const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2;
-  const list = rows(prizes, cash);
-  screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span aria-hidden="true">${s.marks[i]}</span>${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
+  const list = rows(prizes, cash, true), best = `Your best is ${whole(d.bestShow)}.`;
+  screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span aria-hidden="true">${s.marks[i]}</span>${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : !s.total ? `Nothing for the garage this time.${d.bestShow ? ` ${best}` : ''}` : s.total >= d.bestShow ? 'Your best show yet.' : best}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
     ${list && `<h3>What you took home</h3>${filling(new Set(prizes.filter(x => x.first).map(x => x.id)).size)}<ul class="won small">${list}</ul>`}</main>`, 'card');
-  sound.win(true); bow(s);
+  if (just && s.total) sound.win(true);
+  bow(s);
   const more = document.getElementById('more'), share = document.getElementById('share');
   if (more) more.onclick = () => { clear(); onward('other'); };
   if (share) share.onclick = async () => {

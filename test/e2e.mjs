@@ -93,15 +93,21 @@ async function playGames() {
     // there's one a day. Two people get the same one.
     const show = phone(async (p, c) => {
       await c.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await p.addInitScript(() => { localStorage.setItem('going-rate.sound', 'on'); globalThis.notes = 0; const make = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { globalThis.notes++; return make.call(this); }; });
+      const notes = () => p.evaluate(() => globalThis.notes);
       await p.goto(base); await p.click('.ticket.today'); await p.click('#play');
       await p.waitForSelector('.lot'); const first = await p.locator('.prize').getAttribute('data-id');
       await phone(async q => { await q.goto(`${base}#today`); await q.click('#play'); await q.waitForSelector('.lot'); assert.equal(await q.locator('.prize').getAttribute('data-id'), first, 'two people got different shows'); });
       await p.reload(); await p.waitForSelector('#play');
       let s = await saved(p); assert.equal(s.today.at, 1); assert.deepEqual(s.today.marks, ['⬛']);
-      for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
+      for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); if (i < 4) await p.click('#next'); }
+      const quiet = await notes(); assert.ok(quiet, 'the sound isn’t on'); await p.click('#next');
       assert.equal(await p.locator('.curtain h2').textContent(), 'That’s the show');
       const adds = async () => { const all = (await p.locator('.curtain .sum, .won .tag').allTextContents()).map(t => Number(t.replace(/[$,]/g, ''))); assert.ok(Math.abs(all[0] - all.slice(1).reduce((a, b) => a + b, 0)) <= .5, `the closing card lists ${all.slice(1)} under ${all[0]}`); };
       const got = Object.keys((await saved(p)).garage).length; if (got) { assert.equal(await p.locator('.won em').count(), got); assert.equal(await p.locator('.to-garage').textContent(), `${got} new to the garage, ${got} of 88`); }
+      const amounts = (await p.locator('.won li:not(.cash) .tag').allTextContents()).map(t => Number(t.replace(/[$,]/g, ''))); assert.deepEqual(amounts, [...amounts].sort((a, b) => b - a), 'the dearest isn’t first');
+      // The fanfare is for getting there, not for looking again.
+      const loud = await notes(); assert.equal(loud > quiet, (await saved(p)).today.total > 0); await p.click('.back'); await p.click('.ticket.today'); await p.waitForSelector('.curtain'); assert.equal(await notes(), loud, 'the fanfare played again');
       await adds(); assert.match(await p.locator('.curtain').textContent(), /Your first show\. That’s the one to beat\. There’s a new one at midnight\./);
       s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.equal(s.today.marks.length, 5);
       await p.evaluate(() => { delete Navigator.prototype.share; }); await p.click('#share'); await p.waitForFunction(() => document.querySelector('.told').textContent);
