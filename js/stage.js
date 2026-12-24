@@ -15,11 +15,12 @@ export const holdTo = what => (matchMedia('(pointer: fine)').matches ? `Hold the
 const FAST = () => globalThis.GOING_RATE_FAST || 1; // the tests run the clock faster
 
 // The last thing pressed anywhere, by finger, mouse or key. `again` is a press in the same place as the one before it,
-// or the same with Enter or Space, which is what the second half of a double tap looks like.
-let last = { x: -99, y: -99, key: false, go: false, on: null, again: false };
+// or the same with Enter or Space, which is what the second half of a double tap looks like. `number` is when a digit was
+// typed, if that was the last key, and `sent` is an Enter that came straight after one.
+let last = { x: -99, y: -99, key: false, go: false, on: null, again: false, number: -1e9, sent: false };
 const goes = ev => ev.key === 'Enter' || ev.key === ' ';
-globalThis.addEventListener?.('pointerdown', ev => { last = { x: ev.clientX, y: ev.clientY, key: false, go: false, on: ev.target, again: !last.key && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 24 }; }, true);
-globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev) }; }, true);
+globalThis.addEventListener?.('pointerdown', ev => { last = { ...last, x: ev.clientX, y: ev.clientY, key: false, go: false, on: ev.target, again: !last.key && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 24 }; }, true);
+globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev), number: /^\d$/.test(ev.key) ? clock() : -1e9, sent: ev.key === 'Enter' && clock() - last.number < 1500 }; }, true);
 const NEW = 350, SHORT = 200; // ms: how long a control is new for, and the shortest hold that was meant
 export const clock = () => performance.now() * FAST();
 // The press going on now is the second half of a double tap, on something that only came up (at `up`) with the first half.
@@ -47,11 +48,12 @@ export class Stage {
     [this.set, this.line, this.ctl] = this.root.children;
     this.listen(document, 'visibilitychange', () => { this.back = performance.now(); });
     // A key held down isn't pressed again by the next control to come up, and nor is one pressed twice in a hurry. (A
-    // button that's held looks after itself.)
+    // button that's held looks after itself.) An Enter that was sending a number isn't for a button that took the pad's
+    // place while it was being typed.
     this.listen(window, 'keydown', ev => {
       const on = control(ev), ours = this.ctl.contains(on);
       if (!goes(ev) || (on && !ours) || (this.ctl.querySelector('.hold') && (!on || on.matches('.hold')))) return;
-      if (ev.repeat ? ours : this.early()) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+      if (ev.repeat ? ours : this.early() || (last.sent && ours && !on.matches('.key'))) { ev.preventDefault(); ev.stopImmediatePropagation(); }
     }, { capture: true });
   }
   // Items off the shelves, at this show's prices if it's a show.

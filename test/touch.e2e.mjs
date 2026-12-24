@@ -165,6 +165,13 @@ const parts = {
     while (!await p.locator('.last, #again').count()) { if (await p.locator('.pad').count()) { await p.keyboard.type('38'); await key('Enter'); } else if (await p.locator('.ctl button').count()) { await pause(p, 360); await key('Enter'); } await pause(p, 100); }
     await pause(p, 360); if (await p.locator('.last').count()) await key('Enter'); await p.waitForSelector('#again');
   },
+  async 'a number sent just too late doesn’t press the button that ends the game'(p) {
+    await open(p, 'high-water'); await p.keyboard.type('99'); await p.keyboard.press('Enter'); await p.waitForSelector('.last', { timeout: 8000 }); await pause(p, 400);
+    await p.keyboard.type('45'); await p.keyboard.press('Enter'); await pause(p, 200); assert.ok(await p.locator('.last').count(), 'the end went by unseen');
+    // Its ring shows on the dark panel, and the next Enter is meant.
+    assert.equal(await p.evaluate(() => getComputedStyle(document.activeElement).outlineColor), 'rgb(255, 246, 226)');
+    await pause(p, 400); await p.keyboard.press('Enter'); await p.waitForSelector('#again');
+  },
   async 'keys on the buttons that are held'(p) {
     await open(p, 'fill-er-up'); assert.match(await say(p), /or hold Space/); await p.focus('.hold');
     await p.keyboard.down('Enter'); await pause(p, 700); await p.keyboard.up('Enter'); await p.waitForSelector('.ctl .plain'); const was = await dollars(p); assert.ok(was > .4);
