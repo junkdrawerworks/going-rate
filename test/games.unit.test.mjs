@@ -117,6 +117,10 @@ test('a show: same seed, same show; five parts; the pump picks the truck', () =>
   assert.ok(s.over); assert.equal(s.total, 2300);
   assert.equal(shareText(s), 'Going Rate, December 24\n🟩⬛🟥🟩🟨 $2,300 won\nhttps://going-rate.junkdrawer.works/');
 });
+test('Going Up’s record goes on counting after the first time on the roof', () => {
+  const says = (plays, wins, best) => game('going-up').record({ plays, wins, best });
+  assert.deepEqual([says(1, 0, 4), says(1, 1, 10), says(5, 1, 10), says(33, 23, 10)], ['Best: floor 4', 'Reached the roof', 'The roof, 1 time of 5', 'The roof, 23 times of 33']);
+});
 test('every game says how to play and has a record line', () => { for (const g of GAMES) { assert.ok(g.rules.length === 3 && g.art && g.hue && g.line, g.id); for (const best of [null, 0, 3]) assert.ok(g.record({ plays: 1, wins: 0, best }), `${g.id} says nothing after a play`); } assert.ok(hashSeed('a') !== hashSeed('b') && tagged(ITEMS[0], mulberry(1)).price > 0); });
 
 // What a part of a show has on its shelves: the game's own opening, up to where it needs a page to draw on.

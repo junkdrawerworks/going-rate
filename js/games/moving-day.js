@@ -27,6 +27,7 @@ export default {
   id: 'moving-day', name: 'Moving Day', hue: 'T', line: 'Load the truck, mind the limit',
   art: r(2, 24, 62, 46, PAL.W, 3) + r(2, 52, 62, 7, PAL.O, 0) + p('M66 38 L84 38 L94 54 L98 56 L98 70 L66 70Z', PAL.T) + p('M71 43 L82 43 L89 54 L71 54Z', PAL.L) + r(0, 69, 99, 5, PAL.K) + c(20, 77, 10, PAL.K) + c(20, 77, 4, PAL.S) + c(80, 77, 10, PAL.K) + c(80, 77, 4, PAL.S),
   rules: ['Six prizes on the lawn, no prices, and a truck that can only take so many dollars’ worth.', 'Tap what you want loaded, then drive off. Stay under the limit and everything on the truck is yours.', 'Go over and the axle breaks: you lose the lot. Load at least 90% of the limit and the neighbors bring over whatever you left behind.'],
+  showRule: 'A thing costs the same all through a show, so a price you’ve been told tonight still holds.',
   limitFor, load, best, tiers: ['good', 'grand'],
   async play(s) {
     const six = [...s.draw(3, ['grand'], { gap: 1.1 }), ...s.draw(3, ['good'])].sort((a, b) => a.item.name < b.item.name ? -1 : 1);

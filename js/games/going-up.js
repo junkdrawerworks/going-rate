@@ -71,5 +71,5 @@ export default {
       was.innerHTML = card(b, { price: b.price, blurb: false, cls: 'side' }); i++;
     }
   },
-  record: g => g.best == null ? wins(g) : g.best === TOP ? 'Best: the roof' : `Best: floor ${g.best}`,
+  record: g => g.best == null ? wins(g) : g.best === TOP ? g.plays === 1 ? 'Reached the roof' : `The roof, ${g.wins} time${g.wins === 1 ? '' : 's'} of ${g.plays}` : `Best: floor ${g.best}`,
 };

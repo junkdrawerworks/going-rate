@@ -203,6 +203,11 @@ parts['the closing card goes by how the show went, and so does its tune'] = asyn
   assert.deepEqual(await ends(700, 3, 900), ['That’s the show', 'Your best is $900.', 1, 8]);
   assert.deepEqual(await ends(950, 3, 900), ['What a show', 'Your best show yet.', 1, 16]);
 };
+parts['in a show, Moving Day says the prices you’ve been told still hold'] = async p => {
+  await p.goto(base); await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ other: { seed: 7, today: '', at: 4, total: 0, marks: ['🟥', '🟥', '🟥', '🟥'], prizes: [], grade: 1, playing: '', left: '', over: false } })));
+  await p.goto(`${base}#show`); assert.equal(await text(p, '.title .note'), 'A thing costs the same all through a show, so a price you’ve been told tonight still holds.');
+  await p.goto(`${base}#moving-day`); await p.waitForFunction(() => document.querySelector('#play') && !document.querySelector('.strip')); assert.equal(await p.locator('.title .note').count(), 0);
+};
 parts['a card comes in once, with its buttons there from the start'] = async p => {
   // What moves on the card that `press` brings up and when the last of it is done, from its first frame, and whether the button is pressed where it is then.
   const comes = (press, sel) => p.evaluate(async ([press, sel]) => {
