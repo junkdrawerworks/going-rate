@@ -35,6 +35,7 @@ export default {
   id: 'paddle-up', name: 'Paddle Up', hue: 'O', line: 'An auction with a catch',
   art: r(45, 58, 10, 34, PAL.B, 5) + c(50, 38, 32, PAL.K) + c(50, 38, 28, PAL.O) + `<text x="50" y="51" font-size="36" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">7</text>` + l('M10 20 L18 26 M90 20 L82 26 M8 44 H15 M92 44 H85', PAL.M, 4),
   rules: ['Hold the button to put your paddle up. The bidding climbs until you let go, and that’s your bid.', 'The highest bid that isn’t over the going rate takes the lot. Everyone over it gets nothing.', 'Three lots, and another rival joins for each one. Watch when they drop out: they’re guessing too. Take a lot within 1% of its price and there’s $500 on top.'],
+  leaving: 'Leave with your paddle up, and that’s your bid.',
   nerve, hammer, tiers,
   async play(s) {
     const lots = s.draw(3, tiers);
@@ -52,34 +53,39 @@ export default {
       const list = who => who.map(j => room[j - 1]).join(' and ').replace(' and ', who.length > 2 ? ', ' : ' and ');
       // A rival's bid is the limit, not wherever the price has got to when the screen is next drawn.
       const bid = j => { bids[j] = j ? Math.max(start, limits[j - 1]) : Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; };
+      const out = () => { const gone = them.filter(j => bids[j] == null && at >= limits[j - 1]).sort((a, b) => limits[a - 1] - limits[b - 1]); for (const j of gone) { bid(j); down(j); } return gone; };
       const down = j => { seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); is(j, 'out'); sound.thunk(); };
       // The announcer watches the room: who has just dropped out, and who that leaves.
       const watch = gone => {
         const up = them.filter(j => bids[j] == null);
         s.say(`${gone.length > 2 ? 'They’re all out.' : gone.length > 1 ? `${list(gone)} are out.` : `${list(gone)}’s out at ${money(bids[gone[0]])}.`}${up.length > 1 ? '' : up.length ? ` Just you and ${list(up)}.` : ' You’re the last one up.'}`); aloud = 0;
       };
-      s.hold('Hold your paddle up', () => { off = Infinity; slipped = false; aloud = 0; seats[0].classList.add('up'); is(0, 'in'); s.say('Going up…'); go(); }, when => { off = when; }, { down: 'Let go', slip() {
-        // A tap isn't a bid: the lot's put back as it opened.
-        slipped = true; at = start; held = 0; ask.textContent = money(start); bids.fill(null);
-        seats.forEach((el, j) => { el.className = j ? 'up' : ''; el.querySelector('i').textContent = ''; is(j, j ? 'in' : 'not in yet'); });
-        s.say('Keep holding. Letting go is your bid.');
-      } });
-      do {
-        await new Promise(f => { go = f; });
-        await s.loop(dt => {
-          if (slipped) return true;
-          at = start * Math.exp(climb(rate * (held += dt)));
-          ask.textContent = money(Math.floor(at));
-          // It climbs with the price: how far that is from where it opened, not how near the going rate.
-          if ((chant += dt) > .22) { chant = 0; sound.tick(.08, 1900 + 900 * Math.log(at / start)); }
-          const gone = them.filter(j => bids[j] == null && at >= limits[j - 1]);
-          for (const j of gone) { bid(j); down(j); }
-          if (gone.length) watch(gone);
-          // The price is only drawn, so it's said as well, now and then.
-          else if ((aloud += dt) > 1.5) { aloud = 0; s.tell(money(Math.floor(at))); }
-          return at > it.price * 2.2;
-        }, () => off);
-      } while (slipped);
+      // The move is the bid, in dollars. While the paddle's up, leaving lets go of it.
+      at = await s.move(async () => {
+        s.hold('Hold your paddle up', () => { s.mark(start, true); off = Infinity; slipped = false; aloud = 0; seats[0].classList.add('up'); is(0, 'in'); s.say('Going up…'); go(); }, when => { off = when; }, { down: 'Let go', slip() {
+          // A tap isn't a bid: the lot's put back as it opened.
+          slipped = true; s.mark(); at = start; held = 0; ask.textContent = money(start); bids.fill(null);
+          seats.forEach((el, j) => { el.className = j ? 'up' : ''; el.querySelector('i').textContent = ''; is(j, j ? 'in' : 'not in yet'); });
+          s.say('Keep holding. Letting go is your bid.');
+        } });
+        do {
+          await new Promise(f => { go = f; });
+          await s.loop(dt => {
+            if (slipped) return true;
+            at = start * Math.exp(climb(rate * (held += dt)));
+            ask.textContent = money(Math.floor(at));
+            // It climbs with the price: how far that is from where it opened, not how near the going rate.
+            if ((chant += dt) > .22) { chant = 0; sound.tick(.08, 1900 + 900 * Math.log(at / start)); }
+            const gone = out(); s.mark(Math.floor(at), gone.length > 0);
+            if (gone.length) watch(gone);
+            // The price is only drawn, so it's said as well, now and then.
+            else if ((aloud += dt) > 1.5) { aloud = 0; s.tell(money(Math.floor(at))); }
+            return at > it.price * 2.2;
+          }, () => off);
+        } while (slipped);
+        return Math.floor(at);
+      }, v => v >= start);
+      out();
       // You're out, and what the rest will bid is already known. The last lot counts now, before it's shown.
       const rest = them.filter(j => bids[j] == null).sort((a, b) => limits[a - 1] - limits[b - 1]);
       for (const j of [0, ...them]) if (bids[j] == null) bid(j);

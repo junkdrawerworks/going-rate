@@ -5,6 +5,9 @@ let on = (() => { try { return localStorage.getItem(KEY) === 'on'; } catch { ret
 export const enabled = () => on;
 export function setEnabled(v) { on = !!v; try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* not kept */ } if (on) wake()?.then(tap); else hush(); }
 
+// While a game is being caught up to where it was left (stage.js), none of it is heard.
+let muted = false;
+export const mute = v => { muted = v; };
 const hush = () => { ctx?.suspend().catch(() => {}); };
 // Starts the engine, or starts it again after it was hushed or something else took it (a phone call leaves it neither
 // running nor suspended).
@@ -14,7 +17,7 @@ function wake() {
 }
 // The engine, if it's running. While it isn't, sounds are left out: they'd all go off at once when it came back.
 function ac() {
-  if (!on || document.hidden) return null;
+  if (!on || muted || document.hidden) return null;
   if (ctx?.state === 'running') return ctx;
   wake(); return null;
 }

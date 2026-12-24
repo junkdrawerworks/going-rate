@@ -18,6 +18,7 @@ export default {
   id: 'measure-up', name: 'Measure Up', hue: 'M', line: 'Stop the tape on the price',
   art: r(6, 30, 50, 52, PAL.M, 12) + c(31, 56, 17, PAL.K) + c(31, 56, 11, PAL.O) + r(50, 68, 46, 14, '#f7d774', 1) + l('M60 68 v7 M68 68 v5 M76 68 v7 M84 68 v5', PAL.K, 2) + r(92, 62, 5, 26, PAL.S, 1),
   rules: ['One prize, and a tape measure marked in dollars instead of inches.', 'The hook slides up the tape and back. Press Lock when you think the price is between its jaws.', 'You get two locks. Miss the first and you’ll hear which way the price is. Catch it with either and the prize is yours.'],
+  leaving: 'Leave before you lock it, and the hook sets off again.',
   layout, swing, tiers, not,
   async play(s) {
     const it = s.draw(1, tiers, { not })[0], { lo, hi, jaw } = layout(it.price, s.rnd);
@@ -29,10 +30,12 @@ export default {
     const hook = s.set.querySelector('.hook'), reading = s.set.querySelector('.reading'), marks = s.set.querySelector('.marks');
     // Where the price was all along, over the top of everything.
     const point = hue => { const x = X(it.price); marks.innerHTML = `<g class="here">${l(`M${x} 40 V86`, PAL.W, 6)}${l(`M${x} 40 V86`, hue, 3)}<path d="M${x} 44 l-14 -22 h8 v-14 h12 v14 h8Z" fill="${hue}" stroke="${PAL.W}" stroke-width="3" stroke-linejoin="round"/></g>`; };
-    let t = 0;
-    for (let go = 0; go < 2; go++) {
-      let locked = Infinity, from = lo, clicks = 0;
-      const b = h('<button type="button" class="btn big main">Lock</button>'), lock = ev => { ev.preventDefault(); locked = Math.min(locked, Math.max(when(ev), performance.now() - LATE)); };
+    let t = 0, from = lo;
+    // The hook, t passes along.
+    const put = () => { const at = lo + swing(t) * (hi - lo - jaw); from = Math.round(at / 10) * 10; hook.setAttribute('transform', `translate(${X(at)} 0)`); reading.textContent = `${money(from)} to ${money(from + jaw)}`; };
+    const run = async go => {
+      let locked = Infinity, clicks = 0;
+      const b = h('<button type="button" class="btn big main">Lock</button>'), lock = ev => { ev.preventDefault(); locked = Math.min(locked, Math.max(when(ev), performance.now() - LATE)); s.hurry?.(); };
       s.show(b);
       // It locks as the finger comes down, not when it's lifted, and where the hook was then, not where it has got to by the
       // time the phone says so.
@@ -40,12 +43,14 @@ export default {
       s.listen(window, 'keydown', ev => { if (ev.key === ' ' && b.isConnected && (control(ev) || b) === b) lock(ev); });
       if (!go) s.say('Out it goes. Lock it when the price is between the jaws.');
       await s.loop(dt => {
-        t += dt / (4.2 - go * .4);
-        from = Math.round((lo + swing(t) * (hi - lo - jaw)) / 10) * 10;
-        hook.setAttribute('transform', `translate(${X(lo + swing(t) * (hi - lo - jaw))} 0)`);
-        reading.textContent = `${money(from)} to ${money(from + jaw)}`;
+        t += dt / (4.2 - go * .4); put();
         const k = Math.floor(t * 30); if (k > clicks) { clicks = k; sound.tick(.05); }
       }, () => locked);
+      return t;
+    };
+    for (let go = 0; go < 2; go++) {
+      // The move is how far it had run when it was locked.
+      const from0 = t; t = await s.move(() => run(go), v => v >= from0); put();
       sound.thunk(); s.ctl.replaceChildren(); s.say(`Locked at ${money(from)} to ${money(from + jaw)}.`);
       const off = it.price < from ? from - it.price : it.price - from - jaw, got = off <= 0, near = off < (hi - lo) / 10;
       const result = got ? { head: 'It measures up', won: true, items: [it], score: null, mark: go ? '🟨' : '🟩', line: `Locked on ${go ? 'the second try' : 'the first try'}.` } : go ? { head: 'It didn’t measure up', won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.${near ? ` You missed it by ${money(off)}.` : ''}` } : null;

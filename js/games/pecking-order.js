@@ -40,15 +40,20 @@ export default {
       const other = picked; pick1(-1); if (!swapped) s.say(line);
       if (other === k) return;
       const a = order.indexOf(other), b = order.indexOf(k);
-      [order[a], order[b]] = [order[b], order[a]]; swapped = true; slide(260); offer();
+      [order[a], order[b]] = [order[b], order[a]]; swapped = true; s.sketch([...order]); slide(260); offer();
       rows[k].querySelector('button').focus({ preventScroll: true });
       s.tell([[Math.min(a, b)], [Math.max(a, b)]].map(([i]) => `${nth(i)}: ${five[order[i]].item.name}.`).join(' '));
     }));
     for (let go = 0; go < 2; go++) {
       if (!go) say('Tap two hens to swap them. Cheapest up top.');
-      const said = s.choose([['That’s the order', 1, 'main']]); offer();
-      if (go) s.focus(rows[order[0]].querySelector('button'));
-      await said;
+      // The move is the order they're in. Until then they can be left half sorted.
+      const all = v => v?.length === 5 && [0, 1, 2, 3, 4].every(k => v.includes(k));
+      order = [...await s.move(async () => {
+        if (all(s.draft)) { order = [...s.draft]; swapped = true; lay(); }
+        const said = s.ask([['That’s the order', 1, 'main']]); offer();
+        if (go) s.focus(rows[order[0]].querySelector('button'));
+        await said; return [...order];
+      }, all)]; lay();
       pick1(-1);
       const ok = placed(order, prices), n = ok.filter(Boolean).length;
       if (n === 5 || go) {

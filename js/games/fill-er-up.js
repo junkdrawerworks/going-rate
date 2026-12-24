@@ -20,6 +20,7 @@ export default {
   id: 'fill-er-up', name: 'Fill ’Er Up', hue: 'R', line: 'Stop the pump on the dollar',
   art: r(18, 10, 44, 80, PAL.R, 5) + r(24, 18, 32, 20, PAL.W) + `<text x="40" y="32" font-size="10" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">20.00</text>` + r(12, 88, 56, 5, PAL.K) + c(40, 60, 11, PAL.M) + l('M62 30 Q78 28 76 50 V72 Q76 82 84 80 Q92 78 90 62 L86 40', PAL.K, 5) + p('M80 30 L94 26 L94 40 L84 44Z', PAL.D),
   rules: ['Hold the button to pump, and let go to stop. It starts slow and opens up.', 'Get as close to the number on the sign as you can without a cent over. The nozzle drips a bit after you let go.', 'You have two squeezes. Within ten cents fills the tank: $1,000. Within a dollar is $250.'],
+  leaving: 'Leave with the pump running, and it stops there.',
   showRule: 'The closer you stop, the bigger the truck you get for the last part.',
   flow, drip, grade, tiers: [], // it pays in cash, and a truck
   async play(s) {
@@ -41,21 +42,27 @@ export default {
       return { left, g, to, so, hand, result: { head, won: g > 1, items: [], cash: PAYS[g], score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟥', '🟨', '🟩'][g],
         line: `${g === 0 ? `${aloud(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${aloud(left)} short.`}${driving}` } };
     };
-    for (let go = 0; go < 2; go++) {
+    // One squeeze: how many seconds it lasted, or false for leaving it there.
+    const squeeze = async go => {
       const had = v; let off = Infinity, t = 0, clicks = 0, slipped, answer;
       s.say(go ? outcome(v).so : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
-      const start = () => { off = Infinity; slipped = false; pump.classList.add('running'); s.say(''); answer(true); }, stop = at => { off = at; };
+      const start = () => { off = Infinity; slipped = false; s.mark(0, true); pump.classList.add('running'); s.say(''); answer(true); }, stop = at => { off = at; };
       // The button that pumps is in the same place both times, so a thumb that's still there pumps again. Somebody who holds
       // the other one down meant to pump too.
       if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.press(leave, () => answer(false), () => s.say('A tap leaves it there. To pump, hold the one below.')); s.hold('Hold to top it off', start, stop, { above: leave, down: 'Stop' }); }
       // A tap on the first one isn't a squeeze: the pump goes back to nothing. A short second one is a real top-up.
-      else s.hold('Hold to pump', start, stop, { above: h('<p>Two squeezes</p>'), down: 'Stop', slip() { slipped = true; v = t = clicks = 0; show(); pump.classList.remove('running'); s.say('Hold it down to pump.'); } });
+      else s.hold('Hold to pump', start, stop, { above: h('<p>Two squeezes</p>'), down: 'Stop', slip() { slipped = true; s.mark(); v = t = clicks = 0; show(); pump.classList.remove('running'); s.say('Hold it down to pump.'); } });
       let pressed;
       do {
         pressed = await new Promise(done => { answer = done; });
-        if (pressed) await s.loop(dt => { if (slipped) return true; t += dt; v = had + pumped(t); show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return v > goal + 6; }, () => off);
+        if (pressed) await s.loop(dt => { if (slipped) return true; t += dt; v = had + pumped(t); s.mark(t); show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return v > goal + 6; }, () => off);
       } while (slipped);
-      if (!pressed) break;
+      return pressed && t;
+    };
+    for (let go = 0; go < 2; go++) {
+      // While it's running, leaving stops it.
+      const had = v, t = await s.move(() => squeeze(go), x => (typeof x === 'number' && x >= 0) || (go > 0 && x === false)); if (t === false) break;
+      v = had + pumped(t); show();
       s.ctl.replaceChildren(); pump.classList.remove('running'); pump.classList.add('dripping'); sound.thunk();
       // The drip goes on the wheels a cent at a time, slower and slower. What it comes to is known from the start.
       const end = Math.round((v + drip(t, () => drips[go])) * 100) / 100, last = go > 0 || end >= goal; let shown = -1, quiet = 0;

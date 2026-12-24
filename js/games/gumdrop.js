@@ -65,6 +65,7 @@ export default {
   id: 'gumdrop', name: 'Gumdrop', hue: 'R', line: 'Keep your gumballs, then drop them',
   art: r(26, 66, 48, 26, PAL.R, 4) + c(50, 42, 32, PAL.K) + c(50, 42, 28, PAL.L) + [[36, 50, 'R'], [50, 56, 'M'], [63, 49, 'T'], [44, 38, 'G'], [58, 34, 'O']].map(([x, y, f]) => c(x, y, 7.5, PAL[f])).join('') + r(38, 6, 24, 9, PAL.R, 3) + r(42, 74, 16, 12, PAL.K, 2),
   rules: ['You start with five gumballs. Four pairs come off the shelf. Pick the one that costs more and it’s yours. Pick wrong and a gumball rolls away.', 'Slide to aim, then let go. The ball bounces down the pegs into a cup, and the cup pays what it says.', 'Each time a cup pays, it’s worth double to the next ball. $500 or more from the cups is a win.'],
+  leaving: 'Leave with a ball in the air, and it falls again the same way.',
   step, fall, deal, tiers: ['shelf'], not: ['bananas', 'macaroni'], // which are all but never the dearer of two
   async play(s) {
     const pairs = deal(s.rnd, s.opts.price); let balls = BALLS; const won = [];
@@ -78,7 +79,7 @@ export default {
       const els = [...s.set.querySelectorAll('.pickme')];
       // By keyboard they have the focus as they come up, and an Enter that was for the last button isn't for them.
       s.up = s.clock(); s.focus(els[0]);
-      const got = await new Promise(done => els.forEach((el, j) => s.listen(el, 'click', ev => { if (!s.early(ev)) done(j); })));
+      const got = await s.move(() => new Promise(done => els.forEach((el, j) => s.listen(el, 'click', ev => { if (!s.early(ev)) done(j); }))), v => v === 0 || v === 1);
       const right = [a, b][got] === dearer(a, b);
       els.forEach((el, j) => { el.disabled = true; el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${money([a, b][j].price)}`); reveal(el, [a, b][j].price, (j === 0) === (a.price > b.price)); });
       els[got].classList.add('chosen');
@@ -102,9 +103,10 @@ export default {
       aim.querySelector('circle').setAttribute('fill', f); aim.style.display = ''; place(x); waiting[n].remove();
       const how = matchMedia('(pointer: fine)').matches ? 'Slide along the glass or use the arrow keys, then drop it.' : 'Slide along the glass to aim, and let go to drop.';
       s.say(`${balls - n === 1 ? 'Last one' : `${balls - n} to go`}.${n ? '' : ` ${how}`}`); // how it's done is said once
-      s.show(h('<div class="row n1"><button type="button" class="btn main">Drop it</button></div>'));
-      await new Promise(done => {
-        const one = new AbortController(), o = { signal: one.signal }, go = () => { one.abort(); done(); };
+      // The move is where it was let go. Its dice are its own, so it always falls the same way from there.
+      place(await s.move(() => new Promise(done => {
+        s.show(h('<div class="row n1"><button type="button" class="btn main">Drop it</button></div>'));
+        const one = new AbortController(), o = { signal: one.signal }, go = () => { one.abort(); done(x); };
         const to = ev => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse()); place(q.x); };
         // One finger aims, and letting go of that one drops. It may have been on the glass since before the ball was ready.
         let held = null;
@@ -116,7 +118,7 @@ export default {
         s.press(s.ctl.querySelector('button'), go);
         addEventListener('keydown', ev => { const way = { ArrowLeft: -8, ArrowRight: 8 }[ev.key]; if (way) { const was = cupAt(x); place(x + way); if (cupAt(x) !== was) s.tell(`Over the ${money(pay[cupAt(x)])} cup, ${cupAt(x) + 1} of ${CUPS.length}.`); } if (ev.key === ' ' && (!control(ev) || s.ctl.contains(control(ev)))) { ev.preventDefault(); go(); } }, o);
         s.off.signal.addEventListener('abort', () => one.abort());
-      });
+      }), Number.isFinite));
       s.ctl.replaceChildren(); aim.style.display = 'none'; s.say('');
       const b = ball(x, dice[n]);
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');

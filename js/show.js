@@ -26,13 +26,15 @@ export function prices(seed) {
   for (const x of lineup(seed)) { const it = game(x.id).sets?.(mulberry(x.seed)); if (it) set[it.item.id] = it.price; }
   return item => set[item.id] ?? tagged(item, mulberry(hashSeed(`${seed}/price/${item.id}`))).price;
 }
-export const newShow = (seed, today = '') => ({ seed, today, at: 0, total: 0, marks: [], prizes: [], grade: 1, playing: '', left: '', over: false });
+// `moves` is what the player has settled in the part they're in the middle of, and `draft` what they were part-way through
+// (Stage.move and Stage.sketch), so it can be gone on with later, or by another tab. There are none until a part's begun.
+export const newShow = (seed, today = '') => ({ seed, today, at: 0, total: 0, marks: [], prizes: [], grade: 1, playing: '', moves: null, draft: null, left: '', over: false });
 
-// Files away part `at`, once it's been played, or walked out of (no r). `left` is the game the player has just walked out
-// of, until the next one starts. `first` is what the garage didn't have before, and is marked on the prize that was the first.
+// Files away part `at`, once it's been played, or when it went wrong and can't be (no r). `left` is the game that just did,
+// until the next one starts. `first` is what the garage didn't have before, and is marked on the prize that was the first.
 export function advance(show, r, worth, first = []) {
   const id = lineup(show.seed)[show.at].id;
-  show.at++; show.playing = ''; show.left = r ? '' : id;
+  show.at++; show.playing = ''; show.moves = show.draft = null; show.left = r ? '' : id;
   show.total = Math.round((show.total + worth) * 100) / 100;
   show.marks.push(r ? r.mark : '⬛');
   const news = new Set(first);
@@ -60,14 +62,24 @@ export function current(slot, s) {
   const day = store.day();
   return t && (t.today === day || ahead(t.today, day) || t.seed === s?.seed) ? t : newShow(`day ${day}`, day);
 }
-export const moved = (s, t) => s.seed !== t.seed || s.at !== t.at || s.playing !== t.playing || s.over !== t.over;
-// The next part begins. `id` names this go at it.
+export const moved = (s, t) => s.seed !== t.seed || s.at !== t.at || s.playing !== t.playing || !s.moves !== !t.moves || s.over !== t.over;
+// The next part begins, or goes on from where it was left. `id` names whoever's playing it: once somebody else is, what the
+// one before does no longer counts.
 export function begin(s, id) {
-  store.update(d => { d[slotOf(s)] = { ...s, playing: id, left: '' }; });
-  return { slot: slotOf(s), seed: s.seed, game: part(s).id, id };
+  const slot = slotOf(s), { moves, draft } = store.update(d => {
+    const t = d[slot], { left, ...now } = t?.seed === s.seed && t.at === s.at ? t : s;
+    return d[slot] = { ...now, playing: id, moves: now.moves || [], draft: now.draft ?? null, left: '' };
+  });
+  return { slot, seed: s.seed, game: part(s).id, id, moves, draft };
 }
-// Files what came of a part: r, or nothing when the player walked out. Returns the show as it stands now, or nothing if
-// that part had been given up in another tab, and then r doesn't count. (If the whole show has made way for a new one,
+// Keeps how far it's got.
+export const jot = ({ slot, id }, moves, draft) => store.update(d => { const s = d[slot]; if (s?.playing === id) Object.assign(s, { moves, draft }); });
+// Leaves it where it is, for later. With `anew` it starts from the beginning. True if it was theirs to leave.
+export const release = ({ slot, id }, anew) => store.update(d => { const s = d[slot]; if (s?.playing !== id) return false; s.playing = ''; if (anew) s.moves = s.draft = null; return true; });
+// Whether somebody else has gone on with it.
+export const taken = ({ slot, seed, id }) => { const s = store.get()[slot]; return s?.seed === seed && s.playing !== id; };
+// Files what came of a part: r, or nothing when it went wrong. Returns the show as it stands now, or nothing if
+// another tab had gone on with that part, and then r doesn't count. (If the whole show has made way for a new one,
 // the game counts by itself.)
 export function settle({ slot, seed, game: id, id: go }, r) {
   return store.update(d => {

@@ -384,7 +384,7 @@ const parts = {
     await open(p, 'going-up'); const here = () => p.locator('.shaft [aria-current]').allTextContents(); assert.deepEqual(await here(), ['LLobby']); for (let i = 0; i < 12 && await p.locator('.ctl .n2').count(); i++) { await p.click('.ctl button'); await said(p, /Going up|One more and it goes|goes the cable/); if (/Going up/.test(await say(p))) { assert.match((await here())[0], /^1Notions/); break; } await p.waitForSelector('.ctl button', { timeout: 9000 }); await pause(p, 400); }
     await p.goto(`${base}#garage`); await names('the garage');
     await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, marks: ['🟩', '🟨', '⬛'] } })); }); await p.goto(`${base}#show`); await names('a show');
-    const strip = await p.locator('.strip .sr').allTextContents(); assert.match(strip.join(' | '), /^Part 1, Paddle Up: as good as it gets \| Part 2, .+: won something \| Part 3, .+: walked out \| Part 4, Fill ’Er Up: next \| Part 5, Moving Day$/);
+    const strip = await p.locator('.strip .sr').allTextContents(); assert.match(strip.join(' | '), /^Part 1, Paddle Up: as good as it gets \| Part 2, .+: won something \| Part 3, .+: didn’t finish \| Part 4, Fill ’Er Up: next \| Part 5, Moving Day$/);
   },
   async 'right and wrong are a shape as well as a color'(p) {
     await p.goto(`${base}#garage`); await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 4, marks: ['🟩', '🟨', '🟥', '⬛'] } })); }); await p.goto(`${base}#show`); await p.waitForSelector('.strip');

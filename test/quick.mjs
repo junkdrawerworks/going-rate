@@ -11,7 +11,7 @@ import { ride } from '../js/games/going-up.js';
 import { drip } from '../js/games/fill-er-up.js';
 import { load } from '../js/games/moving-day.js';
 import * as sound from '../js/sound.js';
-import { lineup, prices, current, begin, settle, part, bow, clear } from '../js/show.js';
+import { lineup, prices, current, begin, jot, release, settle, part, bow, clear } from '../js/show.js';
 
 // A make-believe sound card, turned on, that writes down the pitch of every tone.
 const heard = [], still = { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, node = more => ({ connect: to => to, start() {}, stop() {}, gain: still, Q: {}, frequency: {}, ...more });
@@ -32,7 +32,7 @@ class Quick extends Stage {
   clock() { return this.gone * 1000; } // the game's own seconds, however fast it's played
   at() { return this.clock(); } // and a press is made when it's made, however busy this machine is
   wait(ms) { this.gone += ms / 1000; return Promise.resolve(); }
-  async loop(fn, until = () => Infinity) { for (let sum = 0, n = 0; ;) { this.look(); this.player?.(); if (until() < Infinity) return sum; sum += this.dt; this.gone += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
+  async loop(fn, until = () => Infinity) { if (this.redoing) return super.loop(fn); for (let sum = 0, n = 0; ;) { this.look(); this.player?.(); if (until() < Infinity) return sum; sum += this.dt; this.gone += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
   q(sel) { return this.root.querySelector(sel); }
   // Has a look at the screen each time it's changed, and notes what doesn't fit.
   look() {
@@ -152,19 +152,31 @@ const players = {
   },
 };
 
+// The same game again from what was kept of it: the first k moves are caught up with, and the rest are made as they were. What it
+// came to and what's on the set at the end.
+export async function again(id, seed, moves, k, opts) {
+  const app = document.getElementById('app'); app.className = 'playing'; app.innerHTML = '<header class="bar"><a></a><h1>A game</h1></header><main id="set"></main>';
+  const s = new Quick(id, seed, { ...opts, moves: JSON.parse(JSON.stringify(moves.slice(0, k))) }, 1 / 60), move = s.move, live = s.live; let loud = 0; heard.length = 0;
+  s.live = () => { if (s.redoing) loud = heard.length; live.call(s); }; // what was heard while it was catching up
+  s.move = (ask, ok) => move.call(s, () => { if (s.step >= moves.length) throw new Error('it wants another move'); return moves[s.step]; }, v => { if (ok && !ok(v)) throw new Error(`it won't have ${JSON.stringify(v)}`); return true; });
+  const ran = game(id).play(s);
+  for (let i = 0; !s.settled || !s.q('.last'); i++) { if (i > 5000) throw new Error(`stuck after ${k}: ${s.said.at(-1)}`); await Promise.race([ran.then(() => { throw new Error('over already'); }), breath()]); }
+  s.q('.last').click(); const over = await ran; s.close();
+  return { result: { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) }, shown: s.shown, loud };
+}
 const channel = new MessageChannel(), waiting = []; channel.port1.onmessage = () => waiting.shift()?.();
 const breath = () => new Promise(done => { waiting.push(done); channel.port2.postMessage(0); });
 // One game, played to its end: what it paid, and everything it said and showed.
 export async function play(id, seed, how, { dt = 1 / 60, eyes, ...opts } = {}) {
   const app = document.getElementById('app'); app.className = 'playing'; app.innerHTML = '<header class="bar"><a></a><h1>A game</h1></header><main id="set"></main>';
-  heard.length = 0; const settled = [], s = new Quick(id, seed, { ...opts, settle: r => { s.known = s.gone; settled.push(structuredClone({ ...r, items: r.items.map(i => ({ id: i.item.id, price: i.price })) })); } }, dt);
+  heard.length = 0; const settled = []; let moves = []; const s = new Quick(id, seed, { ...opts, keep: m => { moves = structuredClone(m); }, settle: r => { s.known = s.gone; settled.push(structuredClone({ ...r, items: r.items.map(i => ({ id: i.item.id, price: i.price })) })); } }, dt);
   s.player = players[id](s, seed, how); s.eyes = eyes;
   let over = null; const ran = game(id).play(s).then(r => { over = r; });
   for (let i = 0; !over; i++) { if (i > 5000) throw new Error(`${id} (${how}) never ended: ${s.said.at(-1)}`); s.look(); s.player(); await Promise.race([ran, breath()]); }
   s.close();
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
   const rnd = mulberry(seed), dealt = { gumdrop: () => deal(rnd, opts.price), 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
-  return { ...r, settled, said: s.said, told: s.told, start: s.start, shown: s.shown, tune: heard.at(-2), ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+  return { ...r, settled, moves, said: s.said, told: s.told, start: s.start, shown: s.shown, tune: heard.at(-2), ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
 }
 // What's wrong with the screen, by where everything on it has ended up. The page is as tall as the window, so what doesn't
 // fit isn't off the end of it: it's under the bar or the announcer, or on top of its neighbor. `still` is the picture that
@@ -216,16 +228,16 @@ export function eyes() {
 // Shows one after another, kept as the app keeps them, with a tally of its own to check against. Each result is handed in
 // twice, as a second tab might, and counts once.
 export async function season(n) {
-  const T = globalThis.SEASON = { shows: 0, haul: 0, cash: 0, prizes: 0, plays: 0, best: 0, walked: 0 }, rnd = mulberry(9);
+  const T = globalThis.SEASON = { shows: 0, haul: 0, cash: 0, prizes: 0, plays: 0, best: 0, left: 0 }, rnd = mulberry(9);
   const hows = { 'paddle-up': ['sharp', 'first'], gumdrop: ['right', 'wrong'], 'high-water': ['dry', 'wet'], 'boiling-point': [2, 1, 0], 'paper-or-plastic': ['in', 'over'], 'measure-up': [1, 0], 'pecking-order': [1, 2, 0], 'wrong-number': [1, 2, 0], 'going-up': [[], [1, 2]], 'fill-er-up': ['full', 'near', 'short', 'over'], 'moving-day': ['full', 'some', 'over'] };
   for (let i = 0; i < n; i++) {
     clear(); let s = current('other'), total = 0;
     while (!s.over) {
-      const { id, seed } = part(s), how = hows[id][Math.floor(rnd() * hows[id].length)], go = begin(s, `${i} ${s.at}`), left = rnd() < .12;
-      const r = left ? null : await play(id, seed, how, { show: true, price: prices(s.seed), grade: id === 'moving-day' ? s.grade : undefined });
-      const paid = r && { ...r, items: r.items.map(x => ({ item: { id: x.id }, price: x.price })) };
+      const { id, seed } = part(s), how = hows[id][Math.floor(rnd() * hows[id].length)], left = rnd() < .12; let go = begin(s, `${i} ${s.at}`);
+      if (left) { const was = go; jot(go, [1], [2]); release(go); go = begin(s, `${i} ${s.at} again`); if (settle(was, null) || go.moves[0] !== 1 || go.draft[0] !== 2) throw new Error('it wasn’t as it was left'); T.left++; }
+      const r = await play(id, seed, how, { show: true, price: prices(s.seed), grade: id === 'moving-day' ? s.grade : undefined });
+      const paid = { ...r, items: r.items.map(x => ({ item: { id: x.id }, price: x.price })) };
       s = settle(go, paid); if (settle(go, paid)) throw new Error('settled twice');
-      if (!r) { T.walked++; continue; }
       const got = r.items.reduce((a, x) => a + x.price, 0) + (r.cash || 0); total += got; T.haul += got; T.cash += r.cash || 0; T.prizes += r.items.length; T.plays++;
     }
     if (Math.abs(total - s.total) > .005 || s.marks.length !== 5) throw new Error(`show ${i} came to ${s.total}, not ${total}`);

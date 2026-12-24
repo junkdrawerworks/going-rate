@@ -41,10 +41,13 @@ export default {
       gauge.classList.toggle('made', w === 'full'); gauge.classList.toggle('bad', w === 'over'); gauge.setAttribute('aria-label', `${Math.floor(v * 100 / limit)}% of the limit. The neighbors come at ${FULL * 100}%.`);
     }; fill(0);
     const els = [...s.set.querySelectorAll('.lawn button')], on = new Set(); let open = true;
-    els.forEach((el, i) => s.listen(el, 'click', () => { if (!open) return; on.has(i) ? on.delete(i) : on.add(i); el.setAttribute('aria-pressed', on.has(i)); sound.thunk(); go.disabled = !on.size; go.textContent = on.size ? `Drive off with ${on.size}` : 'Load something'; }));
+    els.forEach((el, i) => s.listen(el, 'click', () => { if (!open) return; on.has(i) ? on.delete(i) : on.add(i); el.setAttribute('aria-pressed', on.has(i)); sound.thunk(); s.sketch([...on]); ready(); }));
     s.say('Tap a prize to load it, and again to take it off.');
-    const go = h('<button type="button" class="btn big main" disabled>Load something</button>'); s.ctl.replaceChildren(go);
-    await new Promise(done => s.listen(go, 'click', done));
+    const go = h('<button type="button" class="btn big main" disabled>Load something</button>'), ready = () => { go.disabled = !on.size; go.textContent = on.size ? `Drive off with ${on.size}` : 'Load something'; };
+    // The move is what's on the truck. Until it's off, it can be left half loaded.
+    const some = v => v?.length > 0 && v.every(i => els[i]), put = v => v.forEach(i => { on.add(i); els[i].setAttribute('aria-pressed', true); });
+    const loaded = await s.move(async () => { if (some(s.draft)) put(s.draft); ready(); s.ctl.replaceChildren(go); await new Promise(done => s.listen(go, 'click', done)); return [...on]; }, some);
+    put(loaded);
     open = false; s.ctl.replaceChildren(); sound.tap();
     const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i)), all = mine.reduce((a, it) => a + it.price, 0), w = load(all, limit), top = best(six.map(it => it.price), limit), packed = w === 'fine' && all === top;
     // How full it is, and the fullest it could have been. Never rounded up to 90 when it isn't. On about half the lawns nothing

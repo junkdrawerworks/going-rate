@@ -74,6 +74,10 @@ const parts = [
         if (SLOW.includes(id) || how === 'over' && id === 'fill-er-up') assert.ok(x.ahead >= .4, `${what}: it only counted ${x.ahead} s before the last button`);
         assert.ok(x.right, `${what}: not the show's price`);
         if (!(typeof reached === 'function' ? reached(x) : x.said.some(t => reached.test(t)))) continue;
+        // Left after any of its moves and gone back to, it's the same game, and it's silent while it catches up.
+        if (inShow && !got) for (const [k, r] of (await p.evaluate(async ([id, seed, moves]) => { const { again } = await import('/test/quick.mjs'), { prices } = await import('/js/show.js'), out = []; for (let k = 0; k <= moves.length; k++) out.push(await again(id, seed, moves, k, { show: true, price: prices('a show'), grade: 2 })); return out; }, [id, seed, x.moves])).entries()) {
+          assert.ok(r.shown === x.shown, `${what}, left after ${k} of ${JSON.stringify(x.moves)}: the set isn’t the same`); assert.deepEqual(r.result, Object.fromEntries(Object.keys(r.result).map(k => [k, x[k]]))); assert.equal(r.loud, 0, `${what}: it was heard catching up`);
+        }
         got++; const want = typeof pays === 'function' ? pays(x) : pays;
         // Nothing's given twice, but for what was bagged twice: that's worth what the register says.
         assert.equal(x.items.length, want.n, `${what}: prizes`); if (id !== 'paper-or-plastic') assert.equal(new Set(x.items.map(i => i.id)).size, want.n);
@@ -196,12 +200,12 @@ const parts = [
       assert.equal(five.length, 5); assert.deepEqual(four, five.slice(0, 4)); assert.deepEqual(one, five.slice(0, 1));
     }
   }],
-  // Twenty shows end to end without a reload, a few parts walked out of, and nothing is lost, doubled or left over.
+  // Twenty shows end to end without a reload, a few parts left and gone back to, and nothing is lost, doubled or left over.
   [async p => {
     await open(p); await quick(p, 'season', 20); const s = await saved(p), n = o => Object.values(o).reduce((a, b) => a + b, 0);
-    const { shows, haul, cash, prizes, plays, best, walked } = await p.evaluate(() => globalThis.SEASON);
+    const { shows, haul, cash, prizes, plays, best, left } = await p.evaluate(() => globalThis.SEASON);
     assert.equal(shows, 20); assert.equal(s.shows, shows); assert.equal(s.bestShow, best); assert.ok(Math.abs(s.haul - haul) < .005); assert.equal(s.cash, cash);
-    assert.equal(n(s.garage), prizes); assert.equal(sum(Object.values(s.games).map(g => g.plays)), plays); assert.equal(plays + walked, 100); assert.ok(walked > 5);
+    assert.equal(n(s.garage), prizes); assert.equal(sum(Object.values(s.games).map(g => g.plays)), plays); assert.equal(plays, 100); assert.ok(left > 5);
     assert.equal(s.streak, 0); assert.equal(s.today, null); assert.deepEqual([s.other.playing, s.other.left, s.other.over, s.other.filed], ['', '', true, true]);
   }],
 ];

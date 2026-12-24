@@ -89,7 +89,7 @@ async function playGames() {
     const turns = [TALL, SHORT].flatMap(size => GAMES.map(id => () => solo(id, size)));
     const lane = async () => { while (turns.length) await turns.shift()(); };
 
-    // Today's show: walking out of a game loses that part and no more, it ends with a total and a line to share, and
+    // Today's show: leaving in the middle of a game loses nothing, it ends with a total and a line to share, and
     // there's one a day. Two people get the same one.
     const show = phone(async (p, c) => {
       await c.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -99,8 +99,9 @@ async function playGames() {
       await p.waitForSelector('.lot'); const first = await p.locator('.prize').getAttribute('data-id');
       await phone(async q => { await q.goto(`${base}#today`); await press(q, '#play'); await q.waitForSelector('.lot'); assert.equal(await q.locator('.prize').getAttribute('data-id'), first, 'two people got different shows'); });
       await p.reload(); await p.waitForSelector('#play');
-      let s = await saved(p); assert.equal(s.today.at, 1); assert.deepEqual(s.today.marks, ['⬛']);
-      for (let i = 1; i < 5; i++) { await press(p, '#play'); await playOn(p, '#next'); if (i < 4) await press(p, '#next'); }
+      let s = await saved(p); assert.equal(s.today.at, 0); assert.deepEqual(s.today.marks, []);
+      await press(p, '#play'); await p.waitForSelector('.lot'); assert.equal(await p.locator('.prize').getAttribute('data-id'), first, 'it isn’t the same lot'); await p.click('.back'); await p.click('.ticket.today');
+      for (let i = 0; i < 5; i++) { await press(p, '#play'); await playOn(p, '#next'); if (i < 4) await press(p, '#next'); }
       const quiet = await notes(); assert.ok(quiet, 'the sound isn’t on'); await press(p, '#next');
       const { total } = (await saved(p)).today; assert.equal(await p.locator('.curtain h2').textContent(), total ? 'That’s the show' : 'So that was the show');
       const adds = async () => { const all = (await p.locator('.curtain .sum, .won .tag').allTextContents()).map(t => Number(t.replace(/[$,]/g, ''))); assert.ok(Math.abs(all[0] - all.slice(1).reduce((a, b) => a + b, 0)) <= .5, `the closing card lists ${all.slice(1)} under ${all[0]}`); };

@@ -22,9 +22,10 @@ read();
 try { localStorage.setItem(`${KEY}.try`, ''); localStorage.removeItem(`${KEY}.try`); } catch { ahead = true; }
 export const keeps = () => !ahead;
 
-// Good for one look: ask again rather than hold on to it, and change it only in update().
+// Good for one look: ask again rather than hold on to it, and change it only in update(). That changes a copy of its own, so
+// what a screen was drawn from can still be told from what there is now.
 export const get = () => { read(); return data; };
-export const update = fn => { read(); seen = null; const out = fn(data); save(); return out; };
+export const update = fn => { seen = null; read(); seen = null; const out = fn(data); save(); return out; };
 // Calls fn when another tab saves.
 export const onChange = fn => addEventListener('storage', ev => { if (ev.key === KEY || ev.key === null) fn(); });
 export const worth = r => Math.round(((r.items || []).reduce((a, i) => a + i.price, 0) + (r.cash || 0)) * 100) / 100;

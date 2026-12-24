@@ -4,7 +4,7 @@ import { ITEMS, about, byId, picture } from './items.js';
 import { Stage, byKey, clock, control, hurried, h, money, sr, tag, timed } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
+import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
 
 const app = document.getElementById('app');
 const icon = (g, art = g.art) => `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
@@ -50,11 +50,11 @@ const redraw = () => {
 };
 
 // ---- the floor
-const gone = s => (game(s.left) ? `You walked out of ${game(s.left).name}, so that part’s gone.` : '');
-const sofar = t => (t.left ? `${gone(t)} Part ${t.at + 1} of 5 is next,` : `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''},`) + ` with ${whole(t.total)} so far.`;
+const gone = s => (game(s.left) ? `${game(s.left).name} went wrong, so that part’s gone.` : '');
+const sofar = t => (t.left ? `${gone(t)} Part ${t.at + 1} of 5 is next,` : t.moves && !t.playing ? `You’re in the middle of ${part(t).game.name}, part ${t.at + 1} of 5,` : `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''},`) + ` with ${whole(t.total)} so far.`;
 function todayLine() {
   const t = current('today'), d = store.day();
-  if (!t.at && !t.playing) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
+  if (!t.at && !t.playing && !t.moves) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
   if (t.over) return [title(t), `${gone(t) || marks(t)} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
   return [title(t), sofar(t), 'Back to it'];
 }
@@ -84,7 +84,9 @@ function floor(note = '') {
 
 // A screen that can't be drawn, or a game that can't go on: back to the floor, rather than nothing at all.
 function stumble(err) {
-  console.error(err); walkOut();
+  // A part that can't be played is given up, or the show would never get past it. One that only can't be caught up to where it
+  // was left (a new version has changed the game) starts again.
+  console.error(err); if (going) { const go = going; going = null; if (stage?.redoing) release(go, true); else settle(go, null); go.free(); }
   floor('Something went wrong with that one, so here’s the floor.');
 }
 const safely = fn => (...a) => { try { fn(...a); } catch (err) { stumble(err); } };
@@ -119,7 +121,7 @@ function titleCard(g, { over = '', action = 'Play', then, head = '', foot = '' }
   document.getElementById('play').onclick = async ev => { const b = ev.currentTarget; sound.tap(); if (renewing) { b.onclick = null; stay(); await new Promise(done => setTimeout(done, 50)); if (!b.isConnected) return; } then(); };
 }
 // Plays a game. settle(r) is told what came of it as soon as that's known, before the last button (Stage.finish), and
-// not at all if the player leaves first.
+// not at all if the player leaves first. In a show, opts has what was kept of it and keeps the rest.
 function run(g, seed, right, opts) {
   screen(`${bar(g.name, right)}<main id="set"></main>`, 'playing');
   stage = new Stage(document.getElementById('set'), g.id, seed, opts);
@@ -163,7 +165,7 @@ function solo(g) {
 // Today's by name, or by its date once that has gone by.
 const title = s => (!s.today ? 'The show' : s.today === store.day() ? 'Today’s show' : `${store.dayName(s.today)}’s show`);
 // How a part went, for somebody listening. A color means the same thing in every game, and each game picks its own by that.
-const WENT = { '🟩': 'as good as it gets', '🟨': 'won something', '🟥': 'won nothing', '⬛': 'walked out' };
+const WENT = { '🟩': 'as good as it gets', '🟨': 'won something', '🟥': 'won nothing', '⬛': 'didn’t finish' };
 const partly = (s, x, i) => sr(`Part ${i + 1}, ${game(x.id).name}${i < s.at ? `: ${WENT[s.marks[i]]}` : i === s.at ? ': next' : ''}`);
 // The mark itself: a tick, a dash, a cross or an empty ring, so it doesn't take telling green from red. What's shared as
 // text has the squares.
@@ -175,55 +177,57 @@ const marks = s => `<span role="img" aria-label="${s.marks.map((m, i) => `Part $
 const legend = `<p class="legend" aria-hidden="true">${['🟩', '🟨', '🟥'].map(m => `<span>${mark(m)}${WENT[m][0].toUpperCase()}${WENT[m].slice(1)}</span>`).join(' ')}</p>`;
 const strip = s => `<ol class="strip" aria-label="Part ${Math.min(5, s.at + 1)} of 5">${lineup(s.seed).map((x, i) => `<li class="${i < s.at ? 'done' : i === s.at ? 'now' : ''}">${i < s.at ? mark(s.marks[i]) : icon(game(x.id))}${partly(s, x, i)}</li>`).join('')}</ol>`;
 // While a part is being played its tab holds a lock, which the browser drops when the tab goes, however it goes. So
-// another tab can tell a part that's still being played from one that's been walked out of.
+// another tab can tell a part that's still being played from one that's been left.
 const lock = go => `going-rate ${go}`;
 function hold(go) {
   let free; const held = new Promise(done => { free = done; });
   navigator.locks?.request(lock(go), () => held).catch(() => {});
   return free;
 }
-// Waits for whichever tab is playing part of a show to let go of it. If the part isn't settled by then, it's lost.
+// Waits for whichever tab is playing part of a show to let go of it. If the part isn't settled by then, it's there to go on with.
 const watched = new Set();
 function watch(slot) {
   const s = store.get()[slot], go = s?.playing;
   if (!go || go === going?.id || watched.has(go)) return null;
   watched.add(go);
-  const gone = () => { if (settle({ slot, seed: s.seed, id: go }, null)) redraw(); };
-  return navigator.locks ? navigator.locks.request(lock(go), gone).catch(gone) : gone();
+  return navigator.locks?.request(lock(go), () => { watched.delete(go); if (release({ slot, id: go })) redraw(); }).catch(() => {});
 }
 const look = () => Promise.all(['today', 'other'].map(watch));
-function walkOut() { if (going) { const go = going; going = null; settle(go, null); go.free(); } }
+// Leaving in the middle of a part keeps it as it is.
+function walkOut() { if (going) { const go = going; stage?.leave(); going = null; release(go); go.free(); } }
+// Another tab has gone on with the part this one was playing, so this one stops.
+function yieldIt() { if (going && taken(going)) { const go = going; going = null; stage.close(); go.free(); onward(go.slot, go.show); } }
 
 // `just` is for a show whose last part has just ended.
 const onward = (slot, s, just) => draw(current(slot, s), just);
 const draw = safely((s, just) => {
   const slot = slotOf(s);
   if (s.over) { curtain(s, just); return; }
-  if (s.playing) elsewhere(s); else nextPart(s);
+  nextPart(s);
   again = () => { const t = current(slot, s); if (moved(s, t)) draw(t); };
 });
-function elsewhere(s) {
-  const { game: g } = part(s);
-  screen(`${bar(g.name, whole(s.total))}<main class="title" style="--hue:var(--${g.hue})">${strip(s)}<div class="art">${icon(g)}</div><h2>${g.name}</h2><p>You’re in the middle of this one in another tab. Go on from here and you lose that part.</p><button type="button" class="btn big main" id="take">Go on from here</button></main>`, 'card');
-  document.getElementById('take').onclick = () => { const slot = slotOf(s); settle({ slot, seed: s.seed, id: s.playing }, null); onward(slot, s); };
-}
+// The card for the part that's next, or that they're in the middle of, here or in another tab.
 function nextPart(s) {
-  const { game: g } = part(s), slot = slotOf(s);
+  const { game: g } = part(s), notes = [];
+  if (s.playing) notes.push('You’re in the middle of this one in another tab. Go on from here and it carries on from the same place.');
+  else if (s.moves) notes.push('You’re in the middle of this one, and it’s as you left it.');
+  else if (!s.at) notes.push(s.today ? 'One go a day. Leave whenever you like, even in the middle of a game, and it’s kept until midnight.' : 'Leave whenever you like, even in the middle of a game, and it’s kept.');
+  if (g.showRule) notes.push(g.showRule); if (g.leaving) notes.push(g.leaving);
   titleCard(g, {
-    over: whole(s.total), action: s.at ? 'Play' : 'Start the show', head: strip(s) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''),
-    foot: g.showRule ? `<p class="note">${g.showRule}</p>` : s.at ? '' : `<p class="note">${s.today ? 'One go a day. ' : ''}Walk out in the middle of a game and you lose that part.</p>`,
-    then: async () => {
-      const now = current(slot, s);
-      // Another tab has taken the show further. (If it's only that a new day's show is up, that's the one that starts.)
-      if (s.at || now.at || now.playing) { if (moved(s, now)) { draw(now); return; } } else s = now;
-      const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), free };
-      let after = null;
-      const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
-      if (!after) { onward(slot, s); return; }
-      screen(bar(title(s), whole(after.total)) + went(g, r, `<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button>`, { first: r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [], over: strip(after) }), 'card');
-      document.getElementById('next').onclick = () => onward(slot, after, after.over);
-    },
+    over: whole(s.total), action: s.playing ? 'Go on from here' : s.moves ? 'Go on' : s.at ? 'Play' : 'Start the show', head: strip(s) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''),
+    foot: notes.map(x => `<p class="note">${x}</p>`).join(''), then: () => playPart(s),
   });
+}
+async function playPart(s) {
+  const { game: g } = part(s), slot = slotOf(s), now = current(slot, s);
+  // Another tab has taken the show further. (If it's only that a new day's show is up, that's the one that starts.)
+  if (s.at || s.moves || now.at || now.playing) { if (moved(s, now)) { draw(now); return; } } else s = now;
+  const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), show: s, free };
+  let after = null;
+  const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, moves: go.moves, draft: go.draft, keep: (moves, draft) => jot(go, moves, draft), settle: r => { going = null; after = settle(go, r); go.free(); } });
+  if (!after) { onward(slot, s); return; }
+  screen(bar(title(s), whole(after.total)) + went(g, r, `<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button>`, { first: r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [], over: strip(after) }), 'card');
+  document.getElementById('next').onclick = () => onward(slot, after, after.over);
 }
 // When the next one is, on the closing card of a day's show.
 function tomorrow(s, d) {
@@ -291,7 +295,7 @@ const route = safely(() => {
 });
 addEventListener('hashchange', route);
 // Back after a while: past midnight a new show is up, on the floor and on the first card of today's.
-const back = () => { if (!document.hidden) { ask(); look(); redraw(); } };
+const back = () => { if (!document.hidden) { ask(); yieldIt(); look(); redraw(); } };
 document.addEventListener('visibilitychange', back);
 addEventListener('pageshow', ev => { if (ev.persisted) back(); });
 // A key held down doesn't press a button over and over. (A game looks after its own.)
@@ -299,7 +303,9 @@ app.addEventListener('keydown', ev => { if (ev.repeat && (ev.key === 'Enter' || 
 // The second half of a double tap doesn't press what's on the screen that came up with the first. (Keys have a detail of 0.)
 app.addEventListener('click', ev => { if (ev.detail && hurried(came, timed(ev))) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); go(a.getAttribute('href')); } });
-store.onChange(() => { look(); redraw(); });
-// A part left by a tab that's gone is settled before anything's drawn. If another tab still has it, that's not waited for.
+// A move in another tab changes nothing that's on the screen here.
+const gist = () => JSON.stringify(store.get(), (k, v) => (k === 'moves' && v ? [] : k === 'draft' ? null : v)); let was = gist();
+store.onChange(() => { const now = gist(); yieldIt(); if (now === was) return; was = now; look(); redraw(); });
+// A part left by a tab that's gone is there to go on with before anything's drawn. If another tab still has it, that's not waited for.
 Promise.race([look(), new Promise(done => setTimeout(done, 200))]).then(route, route);
 try { if ('serviceWorker' in navigator && /^http/.test(location.protocol)) tend(navigator.serviceWorker); } catch { /* a frame that isn't allowed one can't even ask */ }

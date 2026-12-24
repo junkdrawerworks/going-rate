@@ -37,6 +37,11 @@ test('storage that’s full or off: play on, and lose nothing already won', asyn
   mood.full = mood.off = false; a.record('gumdrop', { won: false, cash: 100 });
   assert.equal((await tab()).get().haul, 500);
 });
+test('what a screen was drawn from stays as it was', async () => {
+  fresh();
+  const a = await tab(); a.record('gumdrop', { won: false, cash: 100 }); const drawn = a.get(); a.record('gumdrop', { won: false, cash: 100 });
+  assert.equal(drawn.haul, 100); assert.equal(a.get().haul, 200);
+});
 test('saved data that can’t be read is a fresh start', async () => { fresh(); kept.set('going-rate.v1', '{"haul": 12'); assert.equal((await tab()).get().haul, 0); });
 
 test('what’s new to the garage is said once, the first time it’s won', async () => {

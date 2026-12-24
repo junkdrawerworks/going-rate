@@ -1,5 +1,8 @@
 // The studio floor every game plays on: the set up top, the announcer's line under it, the controls at the bottom.
 // A game never has to clean up. When the player walks off, the stage goes dark: its waits never end and its loops stop.
+// Whatever the player settles goes through move(), which keeps it. Given what was kept (moves and draft) and the same dice,
+// the same game is played again up to there, all at once and in silence, and then it's the player's turn. What came of the
+// last move is shown again, in case they never saw it.
 import { mulberry } from './rng.js';
 import { picture, draw } from './items.js';
 import * as sound from './sound.js';
@@ -60,7 +63,8 @@ const before = new Map();
 
 export class Stage {
   constructor(root, id, seed, opts = {}) {
-    this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.up = this.back = -1e9;
+    this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.up = this.back = this.marked = -1e9;
+    this.moves = [...(opts.moves || [])]; this.draft = opts.draft ?? null; this.step = 0; this.redoing = this.moves.length > 0; sound.mute(this.redoing);
     this.root = h(`<div class="stage g-${id}"><div class="set"></div><p class="say" role="status"></p><p class="sr" role="status"></p><div class="ctl"></div></div>`);
     root.replaceChildren(this.root);
     [this.set, this.line, this.aside, this.ctl] = this.root.children;
@@ -78,7 +82,33 @@ export class Stage {
   }
   // Items off the shelves, at this show's prices if it's a show.
   draw(n, tiers, more) { return draw(this.rnd, n, tiers, { price: this.opts.price, ...more }); }
-  close() { this.on = false; this.off.abort(); }
+  close() { this.on = false; this.off.abort(); sound.mute(false); }
+  // The player's off. What's being held is let go of, so it counts for what it had got to.
+  leave() { this.letGo?.(); this.keep(); this.close(); }
+  // Something only the player can settle: ask() waits for it, and what it gives is kept before anything comes of it, so
+  // leaving never buys another go. It has to be plain JSON. ok() says whether one that was kept makes sense here: a new
+  // version may have changed the game, and then the player's asked from there on.
+  async move(ask, ok = () => true) {
+    if (this.redoing) {
+      const v = this.moves[this.step];
+      if (ok(v)) { if (++this.step === this.moves.length) this.live(); return v; }
+      this.moves.length = this.step; this.draft = null; this.live();
+    }
+    const v = await ask();
+    if (!this.on) return new Promise(() => {});
+    this.moves.length = this.step; this.moves[this.step++] = v; this.draft = null; this.keep();
+    return v;
+  }
+  // What it comes to if it's cut off now: a paddle that's up, a pump that's running. With nothing, that's not a move after all.
+  // It's saved now and then as it goes, and at once with `now`.
+  mark(v, now = v === undefined) {
+    this.moves.length = this.step; if (v !== undefined) this.moves[this.step] = v;
+    if (now || performance.now() - this.marked > 250) { this.marked = performance.now(); this.keep(); }
+  }
+  // Something the player's part-way through and can still change: hens half sorted, a truck half loaded.
+  sketch(draft) { this.draft = draft; this.keep(); }
+  keep() { if (this.on && !this.settled && !this.redoing) this.opts.keep?.(this.moves, this.draft); }
+  live() { this.redoing = false; sound.mute(false); }
   say(text) { this.text = text; if (this.fresh) return; this.line.textContent = text; this.aside.textContent = ''; }
   // One of a few ways to say the same thing, and never the way it was said last time. It's not the show's dice that pick, or
   // the rest of the show wouldn't be the same for everyone.
@@ -87,28 +117,32 @@ export class Stage {
     before.set(ways[0], way); return way;
   }
   // For somebody who's listening: what everybody else can see for themselves. The announcer's line stays as it is.
-  tell(text) { this.aside.textContent = text; }
-  wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
+  tell(text) { if (!this.redoing) this.aside.textContent = text; }
+  wait(ms) { return this.redoing ? Promise.resolve() : new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
   clock() { return clock(); }
   // When something was pressed or let go of, on that clock.
   at(ev) { const now = performance.now(); return this.clock() - (now - when(ev, now)) * FAST(); }
   // Calls fn(seconds since last time, seconds so far) every frame until it returns true. A slow phone gets all the time
   // that went by, in steps no longer than a slow frame. Time away from the page doesn't count. until() is when it was all
-  // over, once it is: the last step goes no further than that, and goes back if a frame has already been past it.
-  loop(fn, until = () => Infinity) {
-    return new Promise(done => {
-      let was = performance.now(), sum = 0;
+  // over, once it is: the last step goes no further than that, and goes back if a frame has already been past it. hurry() has
+  // that step now, without waiting for the next frame: there may not be one.
+  loop(fn, until) {
+    if (this.redoing) { let sum = 0; while (!fn(.05, sum += .05)) if (sum > 600) throw new Error('it never ends'); return Promise.resolve(sum); }
+    return new Promise(finished => {
+      let was = performance.now(), sum = 0, next = 0, ended = false;
+      const done = v => { ended = true; finished(v); }, end = until || (() => Infinity);
+      if (until) this.hurry = () => { if (until() === Infinity) return; cancelAnimationFrame(next); frame(performance.now()); };
       const frame = now => {
-        if (!this.on) return;
-        const end = until(), over = end < Infinity;
-        let left = Math.max(over ? -Math.min(.5, sum / FAST()) : 0, Math.min(.5, ((over ? end : now) - (end < this.back ? was : Math.max(was, this.back))) / 1000)); was = now;
+        if (!this.on || ended) return;
+        const at = end(), over = at < Infinity;
+        let left = Math.max(over ? -Math.min(.5, sum / FAST()) : 0, Math.min(.5, ((over ? at : now) - (at < this.back ? was : Math.max(was, this.back))) / 1000)); was = now;
         do {
           const dt = Math.min(.05, left); left -= dt; sum += dt * FAST();
           if (fn(dt * FAST(), sum)) { done(sum); return; }
         } while (left > 1e-6 && this.on);
-        if (over) done(sum); else requestAnimationFrame(frame);
+        if (over) done(sum); else next = requestAnimationFrame(frame);
       };
-      requestAnimationFrame(frame);
+      next = requestAnimationFrame(frame);
     });
   }
   glide(from, to, secs, fn, ease = k => 1 - (1 - k) ** 3) {
@@ -132,20 +166,21 @@ export class Stage {
     if (long) this.listen(b, 'pointerup', ev => { if (meant && this.at(ev) - since > LONG) { meant = false; long(); } });
     this.listen(b, 'click', ev => { if (!ev.detail || (meant && b.contains(last.on))) fn(ev); }); // detail is 0 from a key
   }
-  // A row of buttons; the answer is the value of the one pressed.
-  choose(list) {
+  // A row of buttons; the answer is the value of the one pressed. (ask: by its place in the row, and it's not a move.)
+  async choose(list) { return list[await this.move(() => this.ask(list), v => v in list)][1]; }
+  ask(list) {
     return new Promise(done => {
       this.show(h(`<div class="row n${list.length}">${list.map(([label, , cls = '']) => `<button type="button" class="btn ${cls}">${label}</button>`).join('')}</div>`));
-      [...this.ctl.querySelectorAll('button')].forEach((b, i) => this.press(b, () => { sound.tap(); this.ctl.replaceChildren(); done(list[i][1]); }));
+      [...this.ctl.querySelectorAll('button')].forEach((b, i) => this.press(b, () => { sound.tap(); this.ctl.replaceChildren(); done(i); }));
     });
   }
   // What came of the game counts from the moment it's settled, whatever the player does next. Call it as soon as nothing
   // can change it, even if the screen has yet to show it.
-  settle(result) { if (this.settled) return; this.settled = true; this.opts.settle?.(result); }
+  settle(result) { if (this.settled || !this.on) return; this.live(); this.settled = true; this.opts.settle?.(result); }
   // How every game ends. The button only moves the screen on.
   async finish(label, result) {
     this.settle(result);
-    await this.choose([[label, 1, 'main last']]);
+    await this.ask([[label, 1, 'main last']]);
     return result;
   }
   // One big button that's held down, by one finger or key at a time. onDown and onUp are called once each, onUp with the
@@ -167,8 +202,9 @@ export class Stage {
     const lift = (ev, who) => {
       if (by == null || (who != null && by.who !== who)) return;
       const held = since == null ? null : this.at(ev) - since; by = since = null; b.classList.remove('down'); b.textContent = label;
-      if (held != null) (slip && held < SHORT ? slip : onUp)(when(ev));
+      if (held != null) { (slip && held < SHORT ? slip : onUp)(when(ev)); this.hurry?.(); }
     };
+    this.letGo = () => lift({ timeStamp: performance.now() });
     this.listen(b, 'pointerdown', ev => { if (ev.button > 0 || (by != null && by.who !== 'click')) return; try { b.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } press(ev.pointerId, ev); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.listen(b, t, ev => lift(ev, ev.pointerId));
     this.listen(b, 'contextmenu', ev => ev.preventDefault());
@@ -176,12 +212,12 @@ export class Stage {
     // Space holds it from anywhere but another button or link, and Enter when it has the focus.
     this.listen(window, 'keydown', ev => { const on = control(ev); if (b.isConnected && (on === b ? goes(ev) : !on && ev.key === ' ')) { if (ev.repeat) ev.preventDefault(); else press(ev.key, ev); } });
     this.listen(window, 'keyup', ev => { if (goes(ev) && control(ev) === b) ev.preventDefault(); lift(ev, ev.key); }); // or some browsers click it then
-    this.listen(window, 'blur', ev => lift(ev));
+    for (const t of ['blur', 'pagehide']) this.listen(window, t, ev => lift(ev));
     this.listen(document, 'visibilitychange', ev => { if (document.hidden) lift(ev); });
     if (above) { const box = h('<div class="over"></div>'); box.append(above, b); this.show(box); } else this.show(b);
     return b;
   }
-  // A number pad. next() gives the next number entered. In between it's dimmed and stays where it is, until something else
+  // A number pad. next() gives the next number entered, which is a move. In between it's dimmed and stays where it is, until something else
   // is put up in its place.
   keypad(digits, action = 'Guess') {
     const el = h(`<div class="pad"><output class="entry" aria-label="Your price">$<span></span></output>
@@ -209,7 +245,7 @@ export class Stage {
       const on = control(ev);
       if (/^\d$/.test(ev.key)) put(ev.key); else if (ev.key === 'Backspace') put('del'); else if (ev.key === 'Enter' && (!on || (el.contains(on) && !tabbed))) { ev.preventDefault(); put('go'); }
     });
-    this.ctl.replaceChildren(el); this.up = this.clock();
-    return { el, next: () => new Promise(done => { waiting = done; idle(false); }), stop() { waiting = null; text = show.textContent = ''; idle(true); } };
+    idle(true); this.ctl.replaceChildren(el); this.up = this.clock();
+    return { el, next: () => this.move(() => new Promise(done => { waiting = done; idle(false); }), v => Number.isInteger(v) && v > 0 && v < 10 ** digits), stop() { waiting = null; text = show.textContent = ''; idle(true); } };
   }
 }
