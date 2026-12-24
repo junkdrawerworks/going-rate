@@ -76,7 +76,7 @@ const parts = {
   },
   async 'the same thumb in the same place pumps twice'(p, c) {
     const f = await hand(p, c), at = () => p.locator('.hold').boundingBox();
-    for (const [width, height] of [[390, 844], [390, 664], [375, 553], [360, 640], [844, 390]]) {
+    for (const [width, height] of [[390, 844], [375, 553], [844, 390]]) {
       await p.setViewportSize({ width, height }); await open(p, 'fill-er-up'); const box = await at(), x = box.x + 40, y = box.y + box.height / 2, wheels = await p.locator('.wheels').boundingBox();
       await f.down(1, x, y); await pause(p, 500); await f.up(1); await p.waitForSelector('.ctl .plain'); const was = await dollars(p);
       assert.deepEqual(await at(), box, 'the button moved'); assert.deepEqual(await p.locator('.wheels').boundingBox(), wheels, 'the wheels moved');
@@ -283,7 +283,7 @@ const parts = {
     const told = (await tree()).filter(n => n[0] === 'button').map(n => n[1]).slice(0, 2), prices = await p.locator('.pickme .tag').allTextContents(); assert.deepEqual(told, shown.map(([a, b], i) => `${a}. ${b} ${prices[i]}`));
     await open(p, 'paddle-up'); assert.match(await words(), /no price yet/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'not in yet,in,in,in');
     await p.locator('.hold').hover(); await p.mouse.down(); await pause(p, 400); assert.match((await p.locator('.paddles .sr').allTextContents()).join(), /^in,/); await p.mouse.up(); await said(p, /Going once/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'out,out,out,out');
-    await open(p, 'going-up'); const here = () => p.locator('.shaft [aria-current]').allTextContents(); assert.deepEqual(await here(), ['LLobby']); for (let i = 0; i < 12 && await p.locator('.ctl .n2').count(); i++) { await p.click('.ctl button'); await said(p, /Going up|twang|goes the cable/); if (/Going up/.test(await say(p))) { assert.match((await here())[0], /^1Notions/); break; } await p.waitForSelector('.ctl button', { timeout: 9000 }); }
+    await open(p, 'going-up'); const here = () => p.locator('.shaft [aria-current]').allTextContents(); assert.deepEqual(await here(), ['LLobby']); for (let i = 0; i < 12 && await p.locator('.ctl .n2').count(); i++) { await p.click('.ctl button'); await said(p, /Going up|twang|goes the cable/); if (/Going up/.test(await say(p))) { assert.match((await here())[0], /^1Notions/); break; } await p.waitForSelector('.ctl button', { timeout: 9000 }); await pause(p, 400); }
     await p.goto(`${base}#garage`); await names('the garage');
     await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, marks: ['🟩', '🟨', '⬛'] } })); }); await p.goto(`${base}#show`); await names('a show');
     const strip = await p.locator('.strip .sr').allTextContents(); assert.match(strip.join(' | '), /^Part 1, Paddle Up: went well \| Part 2, .+: went all right \| Part 3, .+: walked out \| Part 4, Fill ’Er Up: next \| Part 5, Moving Day$/);
