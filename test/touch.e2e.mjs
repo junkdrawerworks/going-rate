@@ -123,7 +123,7 @@ const parts = {
     // On a phone this size the button that goes on to the next part is where that part's Play comes up.
     await p.setViewportSize({ width: 360, height: 640 }); const f = await hand(p, c);
     await p.goto(`${base}#garage`); const show = await p.evaluate(async () => { const { lineup, newShow } = await import('/js/show.js'); let s = 0; while (lineup(s)[1].id !== 'measure-up') s++; return newShow(s); });
-    await p.evaluate(show => localStorage.setItem('going-rate.v1', JSON.stringify({ other: show })), show); await p.goto(`${base}#show`); await p.click('#play');
+    await p.evaluate(show => localStorage.setItem('going-rate.v1', JSON.stringify({ other: show })), show); await p.goto(`${base}#show`); await p.click('#play'); await pause(p, 800); // or the first hold is the second half of a double tap itself
     for (let i = 0; i < 3; i++) { await hold(p, f, 700); await p.waitForSelector(i < 2 ? '.ctl .main' : '.last'); await pause(p, 800); if (i < 2) { await p.tap('.ctl .main'); await pause(p, 800); } }
     await f.double('.last'); await pause(p, 300); assert.ok(await p.locator('#next').count(), 'the result went by unseen');
     const [x, y] = await middle(p, '#next'); await f.tap(x, y); await pause(p, 60); await f.tap(x, y); await pause(p, 300);
