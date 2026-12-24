@@ -52,7 +52,7 @@ export default {
         // It hangs there a moment, then drops, faster all the way, and bounces once at the bottom.
         if (floor) { car.classList.add('falling'); await s.glide(floor, 0, .35 + .28 * Math.sqrt(floor), put, k => k * k); car.classList.remove('falling'); here(0); }
         sound.thunk(); if (!calm()) await s.glide(0, 1, .4, k => put(k * (1 - k) * (floor ? 1.1 : .4)), k => k); put(0);
-        await s.wait(floor > 4 ? 200 : 700); sound.lose();
+        await s.wait(floor > 4 && !calm() ? 200 : 700); sound.lose();
         s.say(floor ? `Ground floor. Everybody out. The doorman hands you your cab fare, ${money(floor * 50)}.` : 'Lobby. The doors never really closed. No fare for that.');
         return s.finish('Take the stairs', result);
       }
