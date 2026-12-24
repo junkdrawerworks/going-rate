@@ -1,6 +1,6 @@
 // Gets you round the studio: the floor, a game's card, the game, the show and the garage. Each is a #address, so Back works.
 import { GAMES, game } from './games/index.js';
-import { ITEMS, byId, picture, usual } from './items.js';
+import { ITEMS, about, byId, picture } from './items.js';
 import { Stage, byKey, clock, control, hurried, h, money, sr, tag } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
@@ -77,7 +77,7 @@ const safely = fn => (...a) => { try { fn(...a); } catch (err) { stumble(err); }
 function garage() {
   const d = store.get(), own = owned();
   screen(`${bar('The garage', `${own} of ${ITEMS.length}`)}<main><p class="intro">${d.haul ? `Everything you’ve ever won, ${whole(d.haul)} of it${d.cash ? `, ${whole(d.cash)} in cash` : ''}.` : 'Nothing in here yet. Whatever you win gets parked here.'}${d.shows ? ` Best show: ${whole(d.bestShow)}.` : ''}</p>
-    <ul class="shelf">${[...ITEMS].sort((a, b) => b.base - a.base).map(i => { const n = d.garage[i.id]; return `<li class="${n ? '' : 'none'}">${picture(i)}<b>${n ? i.name : 'Not yet'}</b>${n ? `<span>About ${money(usual(i))}${n > 1 ? ` · won ${n}×` : ''}</span>` : ''}</li>`; }).join('')}</ul></main>`, 'garage');
+    <ul class="shelf">${[...ITEMS].sort((a, b) => b.base - a.base).map(i => { const n = d.garage[i.id]; return `<li class="${n ? '' : 'none'}">${picture(i)}<b>${n ? i.name : 'Not yet'}</b>${n ? `<span>About ${money(about(i))}</span>${n > 1 ? `<span>Won ${n}×</span>` : ''}` : ''}</li>`; }).join('')}</ul></main>`, 'garage');
   again = garage;
 }
 

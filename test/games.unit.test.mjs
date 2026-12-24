@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS, byId, draw, tagged, priceOf } from '../js/items.js';
+import { ITEMS, about, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
 import { GAMES, MIDDLE, game } from '../js/games/index.js';
 import { hammer } from '../js/games/paddle-up.js';
@@ -33,6 +33,11 @@ test('prices suit the pads: two digits for High Water, 80 to 999 for Boiling Poi
     if (i.tier === 'good' && i.id !== 'washer') assert.ok(Number.isInteger(v) && v >= 80 && v <= 999, `${i.id} ${v}`);
     if (i.tier === 'shelf') assert.match(v.toFixed(2), /9$/);
   });
+});
+test('the garage’s labels go down along the shelves, and are near the usual price', () => {
+  const shelf = [...ITEMS].sort((a, b) => b.base - a.base);
+  shelf.forEach((x, i) => { assert.ok(!i || about(x) <= about(shelf[i - 1]), `${x.id} at ${about(x)}`); assert.ok(Math.abs(about(x) / x.base - 1) < .03, x.id); });
+  assert.deepEqual(['car', 'pooltable', 'jigsaw', 'milk', 'tissue'].map(id => about(byId[id])), [25000, 3200, 18, 4.19, 12.49]);
 });
 test('a draw never repeats and keeps its gap', () => seeds(300, rnd => {
   const five = draw(rnd, 5, ['good'], { gap: 1.1 }).map(i => i.price).sort((a, b) => a - b);
