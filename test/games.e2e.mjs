@@ -26,6 +26,8 @@ const ENDINGS = {
   'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟨' })], ['over', /the axle/, { n: 0, mark: '🟥' }]],
 };
 const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
+// The games that take a while to show how it went. It counts before that, not after.
+const SLOW = ['high-water', 'boiling-point', 'pecking-order', 'going-up', 'moving-day'];
 const open = async p => { await p.goto(base); await p.waitForSelector('.hero'); };
 
 const parts = [
@@ -44,6 +46,7 @@ const parts = [
         const what = `${id}, ${how}, seed ${seed}: ${x.said.at(-1)}`;
         assert.deepEqual(x.settled, [{ ...x.settled[0], items: x.items, mark: x.mark, won: x.won }], `${what} (settled once, as it ended)`);
         assert.ok(x.spills[0] <= 0 && x.spills[1] <= 0, `${what}: it doesn't fit, by ${x.spills}`);
+        if (SLOW.includes(id)) assert.ok(x.ahead >= .4, `${what}: it only counted ${x.ahead} s before the last button`);
         assert.ok(x.right, `${what}: not the show's price`);
         if (!(typeof reached === 'function' ? reached(x) : x.said.some(t => reached.test(t)))) continue;
         got++; const want = typeof pays === 'function' ? pays(x) : pays;

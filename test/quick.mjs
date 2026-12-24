@@ -17,7 +17,7 @@ class Quick extends Stage {
   say(text) { super.say(text); if (text) this.said.push(text); }
   finish(...a) {
     const pressed = super.finish(...a), e = document.documentElement;
-    this.shown = this.set.innerHTML; this.spills = [e.scrollWidth - innerWidth, e.scrollHeight - innerHeight];
+    this.ahead = this.gone - this.known; this.shown = this.set.innerHTML; this.spills = [e.scrollWidth - innerWidth, e.scrollHeight - innerHeight];
     return pressed;
   }
   clock() { return this.gone * 1000; } // the game's own seconds, however fast it's played
@@ -141,14 +141,14 @@ const breath = () => new Promise(done => { waiting.push(done); channel.port2.pos
 // One game, played to its end: what it paid, and everything it said and showed.
 export async function play(id, seed, how, { dt = 1 / 60, eyes, ...opts } = {}) {
   const app = document.getElementById('app'); app.className = 'playing'; app.innerHTML = '<header class="bar"><a></a><h1>A game</h1></header><main id="set"></main>';
-  const settled = [], s = new Quick(id, seed, { ...opts, settle: r => settled.push(structuredClone({ ...r, items: r.items.map(i => ({ id: i.item.id, price: i.price })) })) }, dt);
+  const settled = [], s = new Quick(id, seed, { ...opts, settle: r => { s.known = s.gone; settled.push(structuredClone({ ...r, items: r.items.map(i => ({ id: i.item.id, price: i.price })) })); } }, dt);
   s.player = players[id](s, seed, how); s.eyes = eyes;
   let over = null; const ran = game(id).play(s).then(r => { over = r; });
   for (let i = 0; !over; i++) { if (i > 5000) throw new Error(`${id} (${how}) never ended: ${s.said.at(-1)}`); s.look(); s.player(); await Promise.race([ran, breath()]); }
   s.close();
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
   const rnd = mulberry(seed), dealt = { 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
-  return { ...r, settled, said: s.said, shown: s.shown, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+  return { ...r, settled, said: s.said, shown: s.shown, ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
 }
 // What's wrong with the screen, by where everything on it has ended up. The page is as tall as the window, so what doesn't
 // fit isn't off the end of it: it's under the bar or the announcer, or on top of its neighbor. `still` is the picture that
