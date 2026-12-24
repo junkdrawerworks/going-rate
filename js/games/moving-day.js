@@ -1,6 +1,6 @@
 // Moving Day: six prizes on the lawn and a truck with a limit in dollars. Everything you load is yours if it doesn't go over.
 import { r, c, l, p, PAL, picture } from '../items.js';
-import { money, tag, h } from '../stage.js';
+import { money, tag, h, wins } from '../stage.js';
 import { TRUCKS } from './fill-er-up.js';
 import * as sound from '../sound.js';
 
@@ -39,7 +39,8 @@ export default {
     await new Promise(done => s.listen(go, 'click', done));
     open = false; s.ctl.replaceChildren(); sound.tap();
     const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i)), all = mine.reduce((a, it) => a + it.price, 0), w = load(all, limit), packed = w === 'fine' && all === best(six.map(it => it.price), limit);
-    const result = { won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : Math.round(all / limit * 100), mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? 'A full truck, and the neighbors brought the rest.' : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck${packed ? ', and nothing else would have fit' : ''}.` };
+    const filled = Math.floor(all * 100 / limit); // never rounded up to 90 when it isn't
+    const result = { won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : filled, mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? `${filled}% full, and the neighbors brought the rest.` : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck, ${filled}% of the limit${packed ? ', and nothing else would have fit' : ''}.` };
     s.settle(result);
     let total = 0;
     s.say('Let’s see what that comes to.');
@@ -55,5 +56,5 @@ export default {
     s.say(w === 'over' ? `${money(total - limit)} too much. That was the axle.` : w === 'full' ? 'Packed to the doors, so here come the neighbors with the rest of it.' : packed ? 'Nothing else on that lawn would have fit. Nicely packed.' : `${money(limit - total)} of room left. Off it goes.`);
     await s.wait(900); return s.finish(w === 'over' ? 'Call a tow' : 'Wave goodbye', result);
   },
-  record: g => g.best == null ? '' : `Fullest truck: ${g.best}%`,
+  record: g => wins(g) + (g.best == null ? '' : `, fullest truck ${g.best}%`),
 };

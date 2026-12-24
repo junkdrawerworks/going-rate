@@ -1,6 +1,6 @@
 // Paper or Plastic: groceries come down the belt one at a time. Bag none, one, two or three, and make the total come out right.
 import { r, c, l, p, PAL, picture } from '../items.js';
-import { aloud, cents, tag, h } from '../stage.js';
+import { aloud, cents, tag, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 // What the register calls things, where the name on the shelf is too long for a receipt.
@@ -45,5 +45,5 @@ export default {
     sound.lose(); s.say(`The belt’s empty at ${cents(total)}. The sign says $${lo}.`);
     return s.finish('Oh well', { won: false, items: [], score: null, mark: '🟥', line: `${cents(total)} came up short of $${lo}.` });
   },
-  record: g => `Won ${g.wins} of ${g.plays}`,
+  record: wins,
 };

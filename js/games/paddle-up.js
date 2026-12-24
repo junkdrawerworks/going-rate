@@ -1,7 +1,7 @@
 // Paddle Up: an auction. The price climbs while you hold your paddle up; let go before it passes the going rate.
 import { r, c, l, p, PAL } from '../items.js';
 import { normal, shuffle } from '../rng.js';
-import { card, reveal, money, sr, h, holdTo } from '../stage.js';
+import { card, reveal, money, sr, h, holdTo, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 const CROWD = ['Dot', 'Walt', 'Marge', 'Gus', 'Fern', 'Lou', 'Opal', 'Hank', 'Trudy', 'Vern', 'Bev', 'Stan'];
@@ -72,5 +72,5 @@ export default {
     }
     return s.finish('That’s all three', { won: won.length > 0, items: won, cash, score: best, low: true, mark: won.length ? '🟩' : '🟥', line: won.length === 3 ? 'You took all three lots.' : won.length ? `You took ${won.length === 1 ? 'one' : 'two'} of the three lots.` : 'All three lots went to somebody else.' });
   },
-  record: g => g.best == null ? '' : `Closest bid: ${money(g.best)} off`,
+  record: g => g.best == null ? wins(g) : `Closest bid: ${money(g.best)} off`,
 };

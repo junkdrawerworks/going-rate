@@ -1,6 +1,6 @@
 // Going Up: a department-store elevator. Does the next thing cost more or less? Right goes up a floor, wrong frays the cable.
 import { ITEMS, draw, r, c, l, p, PAL } from '../items.js';
-import { card, reveal, money, sr, h } from '../stage.js';
+import { card, reveal, money, sr, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const TOP = 10, WRONG = 2;
@@ -56,5 +56,5 @@ export default {
       was.innerHTML = card(b, { price: b.price, blurb: false, cls: 'side' }); i++;
     }
   },
-  record: g => g.best == null ? '' : g.best === TOP ? 'Best: the roof' : `Best: floor ${g.best}`,
+  record: g => g.best == null ? wins(g) : g.best === TOP ? 'Best: the roof' : `Best: floor ${g.best}`,
 };

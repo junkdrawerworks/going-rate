@@ -1,6 +1,6 @@
 // High Water: the basement is flooding. Every dollar you're off is another inch, and the cat is on the highest thing there is.
 import { r, c, e, l, p, PAL } from '../items.js';
-import { card, reveal, money, h } from '../stage.js';
+import { card, reveal, money, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const DEEP = 20; // inches before the cat gets wet
@@ -48,5 +48,5 @@ export default {
       await s.choose([['Next thing', 1, 'main']]);
     }
   },
-  record: g => g.best == null ? '' : `Lowest water: ${g.best}″`,
+  record: g => g.best == null ? wins(g) : `Lowest water: ${g.best}″`,
 };

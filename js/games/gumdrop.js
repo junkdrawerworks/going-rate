@@ -1,7 +1,7 @@
 // Gumdrop: earn gumballs by knowing which costs more, then drop them through the pegs of a gumball machine.
 import { draw, r, c, l, p, PAL } from '../items.js';
 import { mulberry } from '../rng.js';
-import { card, reveal, money, h, control } from '../stage.js';
+import { card, reveal, money, h, control, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const W = 320, H = 400, R = 10, PEG = 4, CUPS = [100, 50, 250, 25, 250, 50, 100], CUP_TOP = 342;
@@ -123,5 +123,5 @@ export default {
     s.say(balls === 1 ? `${money(cash)}, and that was your only gumball.` : `${money(got)}. That’s ${money(cash)} in all.`);
     return s.finish('Cash out', { won: cash >= 500, items: [], cash, score: cash, mark: cash >= 500 ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'}, ${money(cash)}.` });
   },
-  record: g => g.best == null ? '' : `Best: ${money(g.best)}`,
+  record: g => g.best == null ? wins(g) : `Best: ${money(g.best)}`,
 };

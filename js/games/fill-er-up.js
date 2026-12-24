@@ -1,6 +1,6 @@
 // Fill ’Er Up: hold the pump and stop on the dollar. Two squeezes, and the hose always drips a little.
 import { r, c, l, p, PAL } from '../items.js';
-import { aloud, calm, cents, h, holdTo } from '../stage.js';
+import { aloud, calm, cents, h, holdTo, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 // Dollars a second, t seconds into a squeeze: a trickle that opens right up.
@@ -64,5 +64,5 @@ export default {
     s.say(g === 0 ? `${aloud(-left)} over. It’s on your shoes.${to}` : left === 0 ? `On the dot.${to}` : `${aloud(left)} short.${to}`);
     return s.finish('Hang up the hose', result);
   },
-  record: g => g.best == null ? '' : g.best ? `Closest: ${aloud(g.best)}` : 'Closest: on the dot',
+  record: g => g.best == null ? wins(g) : g.best ? `Closest: ${aloud(g.best)}` : 'Closest: on the dot',
 };

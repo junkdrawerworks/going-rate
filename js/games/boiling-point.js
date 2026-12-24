@@ -1,6 +1,6 @@
 // Boiling Point: say prices until you hit it, higher, lower, before the kettle whistles.
 import { r, c, l, p, PAL } from '../items.js';
-import { card, reveal, money, h } from '../stage.js';
+import { card, reveal, money, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const SECS = 50;
@@ -47,5 +47,5 @@ export default {
     const result = { won: got.length > 0, items: got, score: got.length === 2 ? spare : null, mark: ['🟥', '🟨', '🟩'][got.length], line: got.length === 2 ? `Both prizes in ${guesses} guesses, with ${spare} second${spare === 1 ? '' : 's'} left.` : got.length ? 'One prize before the whistle.' : 'It whistled first.' };
     s.settle(result); await s.wait(900); return s.finish('Take it off the heat', result);
   },
-  record: g => g.best == null ? '' : `Best: both, ${g.best}s left`,
+  record: g => g.best == null ? wins(g) : `Best: both, ${g.best}s left`,
 };

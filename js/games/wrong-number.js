@@ -1,7 +1,7 @@
 // Wrong Number: the price is a four-digit extension on a rotary phone. You have the digits; dial them in the right order.
 import { pool, r, c, l, p, PAL } from '../items.js';
 import { pick, shuffle } from '../rng.js';
-import { card, reveal, money, h } from '../stage.js';
+import { card, reveal, money, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const CALLS = 2;
@@ -112,5 +112,5 @@ export default {
     reveal(s.set, it.price, false); sound.lose(); s.say(`Wrong number. It was ${money(it.price)}.`);
     return s.finish('Hang up', { won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` });
   },
-  record: g => g.best == null ? `Won ${g.wins} of ${g.plays}` : `Won ${g.wins} of ${g.plays}, best in ${g.best}`,
+  record: g => wins(g) + (g.best == null ? '' : `, best in ${g.best}`),
 };

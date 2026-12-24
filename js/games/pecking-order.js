@@ -1,7 +1,7 @@
 // Pecking Order: five hens, each minding a prize. Put them on the ladder from cheapest to dearest.
 import { draw, r, c, e, l, p, PAL, picture } from '../items.js';
 import { pick } from '../rng.js';
-import { calm, money, tag, h } from '../stage.js';
+import { calm, money, tag, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 // Five from one end of the shop, so the prices are near enough to argue about.
@@ -12,7 +12,7 @@ const FLOCK = [PAL.W, PAL.B, PAL.O, PAL.S, PAL.D]; // none of them the color a p
 export default {
   id: 'pecking-order', name: 'Pecking Order', hue: 'B', line: 'Five hens, cheapest to dearest',
   art: `<g transform="translate(14 2) scale(1.2)">${hen(PAL.W).replace(/<\/?svg[^>]*>/g, '')}</g>` + r(6, 68, 88, 7, PAL.B) + r(14, 75, 6, 18, PAL.B) + r(80, 75, 6, 18, PAL.B),
-  rules: ['Five hens, each minding a prize. Cheapest goes on the top perch, dearest on the bottom.', 'Tap one hen, then another, to swap them.', 'All five right the first time wins all five. After that you’re told how many are right, and get one more go, for the dearest one only.'],
+  rules: ['Five hens, each minding a prize. Cheapest goes on the top perch, dearest on the bottom.', 'Tap one hen, then another, to swap them.', 'All five right the first time wins all five prizes. If not, you’re told how many are right and get one more go. Get it then and you win the dearest.'],
   flock, placed, tiers: ['handy', 'good'],
   async play(s) {
     const five = flock(s.rnd, s.opts.price), prices = five.map(i => i.price);
@@ -62,5 +62,5 @@ export default {
       sound.lose(); s.say(`${n === 0 ? 'None' : n} of them ${n === 1 ? 'is' : 'are'} on the right perch. Swap some, and have one more go.`); tried = order.join();
     }
   },
-  record: g => `Won ${g.wins} of ${g.plays}`,
+  record: wins,
 };

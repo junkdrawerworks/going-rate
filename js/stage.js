@@ -6,6 +6,8 @@ import * as sound from './sound.js';
 
 export const money = v => '$' + v.toLocaleString('en-US', Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const cents = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// A game's record, when there's nothing better to say.
+export const wins = g => `Won ${g.wins} of ${g.plays}`;
 // The way it's said: '19 cents', not '$0.19'.
 export const aloud = v => { const c = Math.round(v * 100); return c < 100 ? `${c} cent${c === 1 ? '' : 's'}` : money(c / 100); };
 export function h(html) { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; }

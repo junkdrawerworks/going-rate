@@ -1,6 +1,6 @@
 // Measure Up: a hook runs up and down a tape measure marked in dollars. Lock it when the price is between its jaws.
 import { r, c, l, p, PAL } from '../items.js';
-import { card, reveal, money, h, control } from '../stage.js';
+import { card, reveal, money, h, control, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export function layout(price, rnd) {
@@ -54,5 +54,5 @@ export default {
     sound.lose(); s.say(`It was ${money(it.price)}, right there.`);
     return s.finish('Reel it in', { won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.` });
   },
-  record: g => `Won ${g.wins} of ${g.plays}`,
+  record: wins,
 };

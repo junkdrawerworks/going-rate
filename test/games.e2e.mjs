@@ -61,6 +61,8 @@ const parts = [
         if (id === 'pecking-order') for (const a of [[...x.shown.matchAll(/<b>\$([\d,]+)<\/b>/g)].map(m => num(m[1])), x.items.map(i => i.price)]) assert.deepEqual(a, [...a].sort((p, q) => p - q), what);
         // Both ends of what's still to go, on every line there's a choice to make by.
         if (id === 'paper-or-plastic') for (const t of x.said.filter(t => t.includes('How many'))) { const [, a, b] = t.match(/^You need \$?([\d.]+(?: cents?)?) to \$([\d.]+) more/), low = a.includes('cent') ? parseFloat(a) / 100 : +a; assert.ok(Math.abs(b - low - 2) < .001, t); }
+        // How full the truck was, and never 90% of the limit without the neighbors.
+        if (id === 'moving-day' && x.won) { const [, pc] = x.line.match(/(\d+)% (?:full, and the neighbors|of the limit)/); assert.equal(+pc, x.score); assert.equal(x.score >= 90, how === 'full', x.line); }
         // What's in hand after the first squeeze.
         if (id === 'fill-er-up' && how === 'near') assert.match(x.said.join(), inShow ? /\d cents to go\. That’s \$250 and a box truck as it stands\./ : /\d cents to go\. That’s \$250 as it stands\./);
         if (id === 'fill-er-up' && how === 'short') assert.match(x.said.join(), inShow ? /to go\. That’s a pickup as it stands\./ : /to go\. One more squeeze, or leave it there\./);
