@@ -158,6 +158,29 @@ const parts = {
       assert.ok(all[0] > 10 && Math.max(...all) - Math.min(...all) <= near, `${id}: ${all}`);
     }
   },
+  async 'taking your time, the auction, the tape and the pump run at half speed, and nothing else does'(p) {
+    // The same deal each time, on a clock that's moved on by hand: what's on the screen after `ms`.
+    await p.addInitScript(() => { let a = 7; Math.random = () => { a = a + 1831565813 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
+    const after = async (id, sel, ms, easy) => {
+      await p.goto(`${base}#garage`); await p.evaluate(v => localStorage.setItem('going-rate.easy', v), easy ? 'on' : 'off'); await p.goto('about:blank'); await p.goto(`${base}#${id}`); await p.waitForSelector('#play');
+      return p.evaluate(async ([sel, ms]) => {
+        let t = performance.now(); const due = [], q = s => document.querySelector(s); performance.now = () => t; Object.defineProperty(Event.prototype, 'timeStamp', { get: () => t }); window.requestAnimationFrame = f => due.push(f);
+        const breath = () => new Promise(done => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); });
+        const note = /half speed/.test(q('main').textContent); q('#play').click(); await breath(); t += 1000; for (const f of due.splice(0)) f(t); await breath(); const cost = q('.disc') ? q('.disc').parentElement.parentElement.dataset.id : '';
+        q('.hold')?.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, bubbles: true, cancelable: true })); await breath();
+        for (const end = t + ms; t < end;) { t += 20; for (const f of due.splice(0)) f(t); await breath(); }
+        return { note, cost, at: q(sel).textContent };
+      }, [sel, ms]);
+    };
+    for (const [id, sel] of [['paddle-up', '.ask'], ['measure-up', '.reading'], ['fill-er-up', '.wheels']]) {
+      // (The tape's already running, by half a second, which is the longest a frame counts for.)
+      const run = id === 'measure-up' ? 500 : 0, was = await after(id, sel, 1400, false), slow = await after(id, sel, 2800 + run, true), same = await after(id, sel, 1400, true);
+      assert.equal(slow.at, was.at, id); assert.notEqual(same.at, was.at); assert.deepEqual([was.note, slow.note], [false, true]); assert.equal(slow.cost, was.cost, 'it’s another deal');
+    }
+    // The switch is beside Sound, off to start with, and says what it does.
+    await p.evaluate(() => localStorage.clear()); await p.goto('about:blank'); await p.goto(base); const label = () => text(p, '#easy'); assert.equal(await label(), 'Take your time: off'); assert.equal(await text(p, '.aisle [role=status]'), '');
+    await p.click('#easy'); assert.equal(await label(), 'Take your time: on'); assert.match(await text(p, '.aisle [role=status]'), /^The auction, the tape and the pump run at half speed\./); await p.reload(); assert.equal(await label(), 'Take your time: on');
+  },
   async 'a phone that stops to think doesn’t make a bid of a touch, or a lock of a double one'(p, c) {
     // Each is done again if this machine made the finger itself too slow, by the times the browser put on it, or took so long
     // to say so (half a second) that the app goes by when it was told.

@@ -137,6 +137,16 @@ const parts = {
     await p.reload(); await press(p, '#play'); await playOn(p, '.last'); await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /You took home \$[\d,]+\. See how it went\./); assert.equal((await saved(p)).shows, 1);
     await p.click('.ticket.other a'); await now(p, '.curtain'); await press(p, '#more'); await now(p, '#play'); assert.equal((await saved(p)).shows, 1); assert.equal((await saved(p)).other, null);
   },
+  async 'taking your time from part-way through a show changes the pace, and nothing that’s been settled'(p) {
+    const hold = async ms => { const b = await p.locator('.hold').boundingBox(); await p.mouse.move(b.x + 60, b.y + 20); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); }, wheels = async () => Number((await text(p, '.wheels')).slice(1)), other = async () => (await saved(p)).other;
+    await p.goto(`${base}#garage`); await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, total: 1200, marks: ['🟥', '🟩', '🟥'] } })); });
+    await p.goto(`${base}#show`); await press(p, '#play'); await now(p, '.hold'); const sign = await text(p, '.sign'); await hold(120); await now(p, '.ctl .plain'); const was = await wheels(), { moves, seed } = await other(); assert.equal(moves.length, 1);
+    await p.click('.back'); await p.click('#easy'); assert.match(await text(p, '.ticket.other p'), /in the middle of Fill ’Er Up/); await p.click('.ticket.other a'); await offers(p, 'Go on'); assert.match(await text(p, '.how'), /half speed/); await press(p, '#play');
+    await now(p, '.ctl .plain'); assert.equal(await wheels(), was); assert.equal(await text(p, '.sign'), sign); assert.deepEqual((await other()).moves, moves);
+    // And back again with the hose hung up: it's filed as it would have been, with nothing about the pace kept with it.
+    await press(p, '.ctl .plain'); await now(p, '.last'); assert.equal(await wheels(), was); await press(p, '.last'); await now(p, '#next'); const s = await other(); assert.deepEqual([s.at, s.seed, s.marks.length], [4, seed, 4]); assert.doesNotMatch(JSON.stringify(await saved(p)), /easy|pace/);
+    await p.click('.back'); await p.click('#easy'); assert.equal(await text(p, '#easy'), 'Take your time: off'); await p.click('.ticket.other a'); await offers(p, 'Play');
+  },
   async 'a prize that’s gone from the shelves is left off the closing card'(p, c) {
     await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
     await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 1, today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, total: 5200, marks: ['🟩', '🟩', '🟩', '🟩', '🟩'], prizes: [{ id: 'sofa', price: 1200 }, { id: 'gone', price: 4000 }], grade: 1, playing: '', left: '', over: true, filed: true } })));

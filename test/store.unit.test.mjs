@@ -22,6 +22,13 @@ test('two tabs: what one wins, the other keeps', async () => {
   b.record('gumdrop', { won: false, cash: 225 }); a.record('gumdrop', { won: true, cash: 500, score: 500 }); b.record('high-water', won('sofa', 1300));
   for (const t of [a, b, await tab()]) { const d = t.get(); assert.equal(d.haul, 2025); assert.equal(d.cash, 725); assert.equal(d.games.gumdrop.plays, 2); assert.deepEqual(d.garage, { sofa: 1 }); }
 });
+test('taking your time is remembered, in every tab, and doesn’t need anything to be saved', async () => {
+  fresh();
+  const a = await tab(), b = await tab(); assert.equal(a.easy(), false);
+  a.setEasy(true); for (const t of [a, b, await tab()]) assert.equal(t.easy(), true); assert.equal(kept.get('going-rate.v1'), '{}');
+  mood.full = true; b.setEasy(false); assert.equal(b.easy(), false); assert.equal(a.easy(), true); mood.full = false; b.setEasy(false); assert.equal(a.easy(), false);
+  mood.off = true; const c = await tab(); assert.equal(c.easy(), false); c.setEasy(true); assert.equal(c.easy(), true);
+});
 test('the record is the best there’s been, whichever way is best', async () => {
   fresh();
   const a = await tab(), best = id => a.get().games[id].best, plays = (id, low, ...scores) => scores.map(score => { a.record(id, { won: score != null, score, low }); return best(id); });

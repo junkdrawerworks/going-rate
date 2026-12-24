@@ -63,6 +63,9 @@ function otherLine() {
   const t = store.get().other;
   return t && (t.over ? `${gone(t) || marks(t)} You took home ${whole(t.total)}. See how it went.` : sofar(t));
 }
+// The switch for somebody whose hands aren't as quick as they were, and what it does, once it's on.
+const unhurried = () => `Take your time: ${store.easy() ? 'on' : 'off'}`;
+const eased = () => (store.easy() ? 'The auction, the tape and the pump run at half speed. The prizes, the prices and what you win are the same.' : '');
 // `note` is a line for the top, when something has gone wrong.
 function floor(note = '') {
   if (store.get().other?.bowed) clear();
@@ -73,11 +76,12 @@ function floor(note = '') {
     <main>${note && `<p class="warn" role="alert">${note}</p>`}<section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
       <div class="ticket other"><a href="#show"><h2>Another show</h2><p>${other || 'A new one every time. Play as many as you like.'}</p></a>${other ? '<button type="button" class="btn plain" id="new">Start a new one</button>' : ''}</div></section>
     <a class="haul" href="#garage"><span><b>${whole(d.haul)}</b> won so far</span><span>The garage: ${own} of ${ITEMS.length} ›</span></a>
-    ${store.keeps() ? '' : '<p class="warn">This browser isn’t saving anything, so your winnings go when you close the page.</p>'}<div class="aisle"><h2>Or play one by itself</h2><button type="button" class="btn plain" id="sound">Sound: ${sound.enabled() ? 'on' : 'off'}</button></div>
+    ${store.keeps() ? '' : '<p class="warn">This browser isn’t saving anything, so your winnings go when you close the page.</p>'}<div class="aisle"><h2>Or play one by itself</h2><div class="switches"><button type="button" class="btn plain" id="sound">Sound: ${sound.enabled() ? 'on' : 'off'}</button><button type="button" class="btn plain" id="easy">${unhurried()}</button></div><p class="easy" role="status">${eased()}</p></div>
     <nav class="games" aria-label="The games">${GAMES.map(g => `<a href="#${g.id}" class="g-${g.id}" style="--hue:var(--${g.hue})"><span class="art">${icon(g)}</span><b>${g.name}</b><span class="line">${g.line}</span>${d.games[g.id] ? `<i>${g.record(d.games[g.id])}</i>` : ''}</a>`).join('')}</nav></main>
     <footer class="jd-foot"><p class="note">The brands are made up. The prices are about what things like these cost in the US in late 2026, and they move a little from one show to the next. Nothing here costs money or pays any.</p>
       <p><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> <span aria-hidden="true">·</span> <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></footer>`, 'floor');
   document.getElementById('sound').onclick = ev => { sound.setEnabled(!sound.enabled()); ev.target.textContent = `Sound: ${sound.enabled() ? 'on' : 'off'}`; };
+  document.getElementById('easy').onclick = ev => { store.setEasy(!store.easy()); sound.tap(); ev.target.textContent = unhurried(); app.querySelector('.easy').textContent = eased(); };
   if (other) document.getElementById('new').onclick = () => { clear(); go('#show'); };
   again = () => floor(note);
 }
@@ -117,7 +121,7 @@ function garage(on = '') {
 const rules = g => `<ol class="rules">${g.rules.map(r => `<li>${r}</li>`).join('')}</ol>`;
 function titleCard(g, { over = '', action = 'Play', then, head = '', foot = '' }) {
   const seen = store.get().games[g.id];
-  screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})"><div class="who">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}</div><div class="how">${rules(g)}${foot}<button type="button" class="btn big main" id="play">${action}</button></div></main>`, 'card');
+  screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})"><div class="who">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}</div><div class="how">${rules(g)}${g.timed && store.easy() ? '<p class="note">You’re taking your time, so this one runs at half speed.</p>' : ''}${foot}<button type="button" class="btn big main" id="play">${action}</button></div></main>`, 'card');
   document.getElementById('play').onclick = async ev => { const b = ev.currentTarget; sound.tap(); if (renewing) { b.onclick = null; stay(); await new Promise(done => setTimeout(done, 50)); if (!b.isConnected) return; } then(); };
 }
 // Plays a game. settle(r) is told what came of it as soon as that's known, before the last button (Stage.finish), and

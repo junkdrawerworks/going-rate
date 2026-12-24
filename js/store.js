@@ -30,6 +30,12 @@ export const update = fn => { seen = null; read(); seen = null; const out = fn(d
 export const onChange = fn => addEventListener('storage', ev => { if (ev.key === KEY || ev.key === null) fn(); });
 export const worth = r => Math.round(((r.items || []).reduce((a, i) => a + i.price, 0) + (r.cash || 0)) * 100) / 100;
 
+// Whether somebody's asked to take their time, which stage.js goes by. It's kept beside the rest rather than with it, since it
+// has nothing to do with what's been won, and it's read again every time, as another tab may have changed it.
+const EASY = 'going-rate.easy'; let unkept = null; // what it was last set to, if that couldn't be saved
+export const easy = () => { try { return unkept ?? localStorage.getItem(EASY) === 'on'; } catch { return false; } };
+export const setEasy = v => { try { localStorage.setItem(EASY, v ? 'on' : 'off'); unkept = null; } catch { unkept = v; } };
+
 // Adds a finished game to d: its record, the money and the prizes. Returns the ids of the ones the garage didn't have.
 export function count(d, id, r) {
   const g = d.games[id] ||= { plays: 0, wins: 0, best: null };

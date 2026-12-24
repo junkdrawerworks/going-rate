@@ -6,6 +6,7 @@
 import { mulberry } from './rng.js';
 import { picture, draw } from './items.js';
 import * as sound from './sound.js';
+import { easy } from './store.js';
 
 export const money = v => '$' + v.toLocaleString('en-US', Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const cents = v => '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -32,6 +33,7 @@ globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...las
 globalThis.addEventListener?.('click', ev => { if (!ev.detail && !last.key) last = { ...last, key: true, go: false, on: ev.target, again: false }; }, true);
 // Whether the last press was one of those. Then the focus follows what comes up. After a finger or a mouse it's left alone.
 export const byKey = () => last.key;
+const EASY = .5; // how fast a clock the player's up against runs, once they've asked to take their time
 const NEW = 350, SHORT = 200, LONG = 350; // ms: how long a control is new for, the shortest hold that was meant, and the longest tap
 export const clock = () => performance.now() * FAST();
 // When a finger or a key went down or came up, on the clock the frames go by. A phone that's busy says so late. (After a
@@ -65,6 +67,9 @@ export class Stage {
   constructor(root, id, seed, opts = {}) {
     this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.up = this.back = this.marked = -1e9;
     this.moves = [...(opts.moves || [])]; this.draft = opts.draft ?? null; this.step = 0; this.redoing = this.moves.length > 0; sound.mute(this.redoing);
+    // What a game multiplies the seconds by when there's no stopping to think: a price that climbs, a hook, a pump. It's the same for as long
+    // as the game's up. What's kept of a move never goes by it, so a part can be left at one pace and gone on with at the other.
+    this.pace = easy() ? EASY : 1;
     this.root = h(`<div class="stage g-${id}"><div class="set"></div><p class="say" role="status"></p><p class="sr" role="status"></p><div class="ctl"></div></div>`);
     root.replaceChildren(this.root);
     [this.set, this.line, this.aside, this.ctl] = this.root.children;

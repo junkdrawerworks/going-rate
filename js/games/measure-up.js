@@ -19,7 +19,7 @@ export default {
   art: r(6, 30, 50, 52, PAL.M, 12) + c(31, 56, 17, PAL.K) + c(31, 56, 11, PAL.O) + r(50, 68, 46, 14, '#f7d774', 1) + l('M60 68 v7 M68 68 v5 M76 68 v7 M84 68 v5', PAL.K, 2) + r(92, 62, 5, 26, PAL.S, 1),
   rules: ['One prize, and a tape measure marked in dollars instead of inches.', 'The hook slides up the tape and back. Press Lock when you think the price is between its jaws.', 'You get two locks. Miss the first and you’ll hear which way the price is. Catch it with either and the prize is yours.'],
   leaving: 'Leave before you lock it, and the hook sets off again.',
-  layout, swing, tiers, not,
+  layout, swing, tiers, not, timed: true,
   async play(s) {
     const it = s.draw(1, tiers, { not })[0], { lo, hi, jaw } = layout(it.price, s.rnd);
     const X = v => 14 + (v - lo) / (hi - lo) * 312, wide = X(lo + jaw) - X(lo), ticks = [];
@@ -43,7 +43,7 @@ export default {
       s.listen(window, 'keydown', ev => { if (ev.key === ' ' && b.isConnected && (control(ev) || b) === b) lock(ev); });
       if (!go) s.say('Out it goes. Lock it when the price is between the jaws.');
       await s.loop(dt => {
-        t += dt / (4.2 - go * .4); put();
+        t += dt * s.pace / (4.2 - go * .4); put();
         const k = Math.floor(t * 30); if (k > clicks) { clicks = k; sound.tick(.05); }
       }, () => locked);
       return t;

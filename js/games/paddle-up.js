@@ -36,7 +36,7 @@ export default {
   art: r(45, 58, 10, 34, PAL.B, 5) + c(50, 38, 32, PAL.K) + c(50, 38, 28, PAL.O) + `<text x="50" y="51" font-size="36" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">7</text>` + l('M10 20 L18 26 M90 20 L82 26 M8 44 H15 M92 44 H85', PAL.M, 4),
   rules: ['Hold the button to put your paddle up. The bidding climbs until you let go, and that’s your bid.', 'The highest bid that isn’t over the going rate takes the lot. Everyone over it gets nothing.', 'Three lots, and another rival joins for each one. Watch when they drop out: they’re guessing too. Take a lot within 1% of its price and there’s $500 on top.'],
   leaving: 'Leave with your paddle up, and that’s your bid.',
-  nerve, hammer, tiers,
+  nerve, hammer, tiers, timed: true,
   async play(s) {
     const lots = s.draw(3, tiers);
     const crowd = shuffle(s.rnd, CROWD).slice(0, 3), won = [];
@@ -72,7 +72,7 @@ export default {
           await new Promise(f => { go = f; });
           await s.loop(dt => {
             if (slipped) return true;
-            at = start * Math.exp(climb(rate * (held += dt)));
+            at = start * Math.exp(climb(rate * (held += dt * s.pace)));
             ask.textContent = money(Math.floor(at));
             // It climbs with the price: how far that is from where it opened, not how near the going rate.
             if ((chant += dt) > .22) { chant = 0; sound.tick(.08, 1900 + 900 * Math.log(at / start)); }

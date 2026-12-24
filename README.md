@@ -48,6 +48,8 @@ Once you've played a game three times, the show goes straight into it from the p
 - **Fill 'Er Up.** Hold to pump, let go to stop. Two squeezes to get as close to the sign as you can without a cent over.
 - **Moving Day.** Six prizes on the lawn, no prices, and a truck with a limit in dollars. Stay under and it's all yours. A gauge shows how full it is as it's added up. Get to 90% and the neighbors bring the rest of the lawn. About half the lawns can't do that, so the most that would have fit counts as the best there is too.
 
+Three of them go by a clock: the auction, the tape and the pump. **Take your time**, beside Sound on the front page, runs all three at half speed. The prizes, the prices and what you win stay the same, and so do your records.
+
 ## The prices
 
 The brands are invented. Each price is a judgment of what a thing like that costs in the US in late 2026, not any shop's price, and it moves by up to a tenth either way from show to show, so remembering last time's answer only gets you close. Within a show a thing has one price all the way through, so one you've been told is worth remembering. (Wrong Number stretches its prize's price a little further, to find four different digits.) They're all in `js/items.js`, one line each.

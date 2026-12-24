@@ -22,7 +22,7 @@ export default {
   rules: ['Hold the button to pump, and let go to stop. It starts slow and opens up.', 'Get as close to the number on the sign as you can without a cent over. The nozzle drips a bit after you let go.', 'You have two squeezes. Within ten cents fills the tank: $1,000. Within a dollar is $250.'],
   leaving: 'Leave with the pump running, and it stops there.',
   showRule: 'The closer you stop, the bigger the truck you get for the last part.',
-  flow, drip, grade, tiers: [], // it pays in cash, and a truck
+  flow, drip, grade, timed: true, tiers: [], // it pays in cash, and a truck
   async play(s) {
     // Both squeezes' drips are rolled now, so today's pump is the same pump for everyone.
     const goal = 20 + Math.floor(s.rnd() * 6) * 5, drips = [s.rnd(), s.rnd()];
@@ -55,7 +55,7 @@ export default {
       let pressed;
       do {
         pressed = await new Promise(done => { answer = done; });
-        if (pressed) await s.loop(dt => { if (slipped) return true; t += dt; v = had + pumped(t); s.mark(t); show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return v > goal + 6; }, () => off);
+        if (pressed) await s.loop(dt => { if (slipped) return true; t += dt * s.pace; v = had + pumped(t); s.mark(t); show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return v > goal + 6; }, () => off);
       } while (slipped);
       return pressed && t;
     };
