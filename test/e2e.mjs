@@ -1,19 +1,12 @@
 // Uses the app in Chromium through the real page:  node test/e2e.mjs  (needs Playwright)
-// Plays every game to its end and a whole show, on phones of two sizes at once, then checks it opens offline.
-import { createRequire } from 'node:module';
-import { execSync } from 'node:child_process';
+// Plays every game to its end and a whole show, on phones of two sizes, and checks that it opens offline.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { join, dirname, extname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { pw, root, TYPES, TALL, SHORT, site, saved, playOn } from './site.mjs';
 
-const require = createRequire(import.meta.url);
-let pw;
-try { pw = require('playwright'); } catch { pw = require(join(execSync('npm root -g').toString().trim(), 'playwright')); }
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 // The server answers the way GitHub Pages does: a browser may keep each file for ten minutes, and asks again by its
 // ETag. `net` is the connection: 'up', 'down' (the server drops every connection), 'stalled' (a train, a captive
 // wifi: it takes each request and holds on to it), 'files stalled' (it answers for a page, then holds on to the files
@@ -71,73 +64,54 @@ await page.goto(base);
 await page.evaluate(() => document.fonts.ready);
 
 
-// A player who presses whatever there is to press, until the game says how it went.
-async function playOn(p, stop) {
-  let digits = [], lo = 80, hi = 999, turns = 0;
-  for (const end = Date.now() + 45000; Date.now() < end;) {
-    if (await p.locator(stop).count()) return;
-    const now = await p.evaluate(() => {
-      const q = s => document.querySelector(s), live = [...document.querySelectorAll('.ctl button:not([disabled])')];
-      const over = [document.documentElement.scrollWidth - innerWidth, q('.stage') ? document.documentElement.scrollHeight - innerHeight : 0];
-      return { over, pad: !!q('.pad:not(.idle)'), three: !!q('.g-boiling-point'), hold: !!q('.hold'), pick: !!q('.pickme:not([disabled])'), phone: [...document.querySelectorAll('.hole:not(.dead)')].map(x => x.dataset.d), dialling: !!q('.calls .live'), lawn: !!q('.lawn') && !q('.lawn [aria-pressed=true]'), buttons: live.length, say: q('.say')?.textContent || '' };
-    });
-    assert.ok(now.over[0] <= 0 && now.over[1] <= 0, `it doesn't fit the screen: ${now.over} with "${now.say}"`);
-    const range = now.say.match(/Between \$(\d+) and \$(\d+)/); if (range) [lo, hi] = [+range[1], +range[2]];
-    if (now.say.startsWith('And this one')) [lo, hi] = [80, 999];
-    if (now.pad) { for (const d of String(now.three ? Math.round((lo + hi) / 2) : 30)) await p.keyboard.press(d); await p.keyboard.press('Enter'); await p.waitForTimeout(30); }
-    else if (now.hold) { const b = await p.locator('.hold').boundingBox().catch(() => null); if (!b) continue; await p.mouse.move(b.x + b.width / 2, b.y + 20); await p.mouse.down(); await p.waitForTimeout(90); await p.mouse.up(); await p.waitForTimeout(60); }
-    else if (now.pick) await p.locator('.pickme').first().click({ timeout: 2000 }).catch(() => {});
-    else if (now.dialling) { const d = now.phone[turns++ % 4]; await p.keyboard.press(d); await p.waitForTimeout(60); }
-    else if (now.lawn) await p.locator('.lawn button').nth(turns++ % 6).click();
-    else if (now.buttons) await p.locator('.ctl button').last().click({ timeout: 1000 }).catch(() => {});
-    else await p.waitForTimeout(25);
-  }
-  assert.fail(`never finished: ${await p.evaluate(() => location.hash + ' ' + document.querySelector('.say')?.textContent)}`);
-}
+// The games run beside the offline checks, from a server that's always up.
 const GAMES = await page.locator('.games a').evaluateAll(a => a.map(x => x.getAttribute('href').slice(1)));
 assert.equal(GAMES.length, 11);
-// Each game by itself, a page each, all at once: on a tall phone, and on a short one.
-const small = async (size, fn) => {
-  const c = await browser.newContext({ viewport: size, hasTouch: true, serviceWorkers: 'block' });
-  await c.addInitScript(() => { globalThis.GOING_RATE_FAST = 10; });
-  const p = await c.newPage(); p.on('pageerror', e => problems.push(e.stack));
-  try { return await fn(p, c); } finally { await c.close(); }
-};
-const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('going-rate.v1')));
-const solo = (id, size) => small(size, async p => {
-  await p.goto(`${base}#${id}`); await p.click('#play');
-  await playOn(p, '#again');
-  const s = await saved(p);
-  assert.equal(s.games[id].plays, 1, `${id} wasn't counted`);
-  const total = Number((await p.locator('.sum').textContent({ timeout: 200 }).catch(() => '$0')).replace(/[$,]/g, ''));
-  assert.ok(Math.abs(s.haul - total) < .01, `${id}: the total kept (${s.haul}) isn't what the card says (${total})`);
-  await p.click('#again'); assert.ok(await p.locator('.stage').count(), `${id} didn't start again`);
-  await p.goBack().catch(() => {}); 
-});
-for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) for (let i = 0; i < GAMES.length; i += 4) await Promise.all(GAMES.slice(i, i + 4).map(id => solo(id, size)));
+const games = playGames();
+games.catch(() => {}); // it's waited for at the end
 
-// Today's show: walking out of a game loses that part and no more, it ends with a total and a line to share, and there's
-// one a day. Two people get the same one.
-await small({ width: 390, height: 844 }, async (p, c) => {
-  await c.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await p.goto(base); await p.click('.ticket.today'); await p.click('#play');
-  await p.waitForSelector('.lot'); const first = await p.locator('.prize').getAttribute('data-id');
-  await small({ width: 390, height: 844 }, async q => { await q.goto(`${base}#today`); await q.click('#play'); await q.waitForSelector('.lot'); assert.equal(await q.locator('.prize').getAttribute('data-id'), first, 'two people got different shows'); });
-  await p.reload(); await p.waitForSelector('#play');
-  let s = await saved(p); assert.equal(s.today.at, 1); assert.deepEqual(s.today.marks, ['⬛']);
-  for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
-  assert.equal(await p.locator('.curtain h2').textContent(), 'That’s the show');
-  s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.equal(s.today.marks.length, 5);
-  await p.evaluate(() => { delete Navigator.prototype.share; }); await p.click('#share'); await p.waitForFunction(() => document.querySelector('.told').textContent);
-  assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^Going Rate, .*\n.+ \$[\d,]+ in prizes\nhttps:\/\/going-rate\.junkdrawer\.works\/$/);
-  await p.reload(); assert.equal(await p.locator('.curtain').count(), 1, 'today’s show could be played twice'); assert.equal((await saved(p)).shows, 1);
-  await p.click('.back'); await p.waitForSelector('.ticket.today'); assert.match(await p.locator('.ticket.today').textContent(), /See how it went/);
-  await p.click('.haul'); await p.waitForSelector('.shelf'); assert.equal(await p.locator('.shelf li').count(), 88);
-  // Another show, start to finish.
-  await p.goto(`${base}#show`);
-  for (let i = 0; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
-  assert.equal((await saved(p)).shows, 2); assert.ok(await p.locator('#more').count());
-});
+async function playGames() {
+  const { base, phone, problems, close } = await site();
+  try {
+    // Each game by itself, a page each: on a tall phone, and on a short one.
+    const solo = (id, size) => phone(async p => {
+      await p.goto(`${base}#${id}`); await p.click('#play');
+      await playOn(p, '#again');
+      const s = await saved(p);
+      assert.equal(s.games[id].plays, 1, `${id} wasn't counted`);
+      const total = Number((await p.locator('.sum').textContent({ timeout: 200 }).catch(() => '$0')).replace(/[$,]/g, ''));
+      assert.ok(Math.abs(s.haul - total) < .01, `${id}: the total kept (${s.haul}) isn't what the card says (${total})`);
+      await p.click('#again'); assert.ok(await p.locator('.stage').count(), `${id} didn't start again`);
+    }, { size });
+    const turns = [TALL, SHORT].flatMap(size => GAMES.map(id => () => solo(id, size)));
+    const lane = async () => { while (turns.length) await turns.shift()(); };
+
+    // Today's show: walking out of a game loses that part and no more, it ends with a total and a line to share, and
+    // there's one a day. Two people get the same one.
+    const show = phone(async (p, c) => {
+      await c.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await p.goto(base); await p.click('.ticket.today'); await p.click('#play');
+      await p.waitForSelector('.lot'); const first = await p.locator('.prize').getAttribute('data-id');
+      await phone(async q => { await q.goto(`${base}#today`); await q.click('#play'); await q.waitForSelector('.lot'); assert.equal(await q.locator('.prize').getAttribute('data-id'), first, 'two people got different shows'); });
+      await p.reload(); await p.waitForSelector('#play');
+      let s = await saved(p); assert.equal(s.today.at, 1); assert.deepEqual(s.today.marks, ['⬛']);
+      for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
+      assert.equal(await p.locator('.curtain h2').textContent(), 'That’s the show');
+      s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.equal(s.today.marks.length, 5);
+      await p.evaluate(() => { delete Navigator.prototype.share; }); await p.click('#share'); await p.waitForFunction(() => document.querySelector('.told').textContent);
+      assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^Going Rate, .*\n.+ \$[\d,]+ in prizes\nhttps:\/\/going-rate\.junkdrawer\.works\/$/);
+      await p.reload(); await p.waitForSelector('.curtain', { timeout: 5000 }); assert.equal((await saved(p)).shows, 1, 'today’s show could be played twice');
+      await p.click('.back'); await p.waitForSelector('.ticket.today'); assert.match(await p.locator('.ticket.today').textContent(), /See how it went/);
+      await p.click('.haul'); await p.waitForSelector('.shelf'); assert.equal(await p.locator('.shelf li').count(), 88);
+      // Another show, start to finish.
+      await p.goto(`${base}#show`);
+      for (let i = 0; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
+      assert.equal((await saved(p)).shows, 2); assert.ok(await p.locator('#more').count());
+    });
+    await Promise.all([show, lane(), lane(), lane()]);
+    assert.deepEqual(problems, [], 'problems while playing');
+  } finally { await close(); }
+}
 
 // Fits a phone: nothing scrolls sideways.
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the page scrolls sideways on a phone');
@@ -215,6 +189,7 @@ release = false;
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await browser.close();
 server.close();
+await games;
 
 // sw.js changes whenever a file it keeps does, so a release replaces the whole offline copy at once: FILES in sw.js is
 // a fingerprint of every file in SHELL (sha1 of each, in the list's order, an address like './' read as its

@@ -4,28 +4,30 @@ import { ITEMS, byId, picture, usual } from './items.js';
 import { Stage, h, money, tag } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, newShow, advance, part, shareText } from './show.js';
+import { lineup, current, moved, begin, settle, slotOf, part, shareText } from './show.js';
 
 const app = document.getElementById('app');
 const icon = g => `<svg viewBox="0 0 100 100" aria-hidden="true">${g.art}</svg>`;
 const whole = v => money(Math.round(v));
 const fresh = () => (Math.random() * 2 ** 32) >>> 0;
-let stage = null, show = null;
+// The game being played, the part of a show it is, and what draws this screen again, if another tab can change what's on it.
+let stage = null, going = null, again = null;
 
 const go = to => { if (location.hash === to) route(); else location.hash = to; };
 const bar = (title, right = '') => `<header class="bar"><a class="back" href="#" aria-label="Back to the floor">‹</a><h1>${title}</h1><span class="right">${right}</span></header>`;
 function screen(html, cls) {
-  stage?.close(); stage = null;
+  stage?.close(); stage = null; again = null;
   app.className = cls; app.replaceChildren(...h(`<div>${html}</div>`).childNodes);
   scrollTo(0, 0);
 }
+const redraw = () => { const y = scrollY; again?.(); scrollTo(0, y); };
 
 // ---- the floor
 function todayLine() {
   const t = store.get().today, d = store.day();
   if (t?.today !== d) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
   if (t.over) return ['Today’s show', `${t.marks.join('')} You took home ${whole(t.total)}. A new one at midnight.`, 'See how it went'];
-  return ['Today’s show', `You’re on part ${Math.min(5, t.at + 1)} of 5, with ${whole(t.total)} so far.`, 'Back to it'];
+  return ['Today’s show', `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''}, with ${whole(t.total)} so far.`, 'Back to it'];
 }
 function floor() {
   const d = store.get(), own = ITEMS.filter(i => d.garage[i.id]).length, [a, b, c] = todayLine();
@@ -41,6 +43,7 @@ function floor() {
       <p class="note">The brands are made up. The prices are about what things like these cost in the US in late 2026, and they move a little from one show to the next. Nothing here costs money or pays any.</p>
       <p><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> <span aria-hidden="true">·</span> <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></footer>`, 'floor');
   document.getElementById('sound').onclick = ev => { sound.setEnabled(!sound.enabled()); ev.target.textContent = `Sound: ${sound.enabled() ? 'on' : 'off'}`; };
+  again = floor;
 }
 
 // ---- the garage
@@ -48,6 +51,7 @@ function garage() {
   const d = store.get(), own = ITEMS.filter(i => d.garage[i.id]).length;
   screen(`${bar('The garage', `${own} of ${ITEMS.length}`)}<main><p class="intro">Everything you’ve ever won, ${whole(d.haul)} of it${d.cash ? `, ${whole(d.cash)} in cash` : ''}.${d.shows ? ` Best show: ${whole(d.bestShow)}.` : ''}</p>
     <ul class="shelf">${[...ITEMS].sort((a, b) => b.base - a.base).map(i => { const n = d.garage[i.id]; return `<li class="${n ? '' : 'none'}">${picture(i)}<b>${n ? i.name : 'Not yet'}</b>${n ? `<span>About ${money(usual(i))}${n > 1 ? ` · won ${n}×` : ''}</span>` : ''}</li>`; }).join('')}</ul></main>`, 'garage');
+  again = garage;
 }
 
 // ---- a game: its card, then the game, then how it went
@@ -57,19 +61,20 @@ function titleCard(g, { over = '', action = 'Play', then, head = '' }) {
   screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}${rules(g)}<button type="button" class="btn big main" id="play">${action}</button></main>`, 'card');
   document.getElementById('play').onclick = () => { sound.tap(); then(); };
 }
-function run(g, seed, right, opts) {
+// Plays a game. settle(r) is told what came of it, once, and not at all if the player leaves first.
+function run(g, seed, right, opts, settle) {
   screen(`${bar(g.name, right)}<main id="set"></main>`, 'playing');
   stage = new Stage(document.getElementById('set'), g.id, seed, opts);
   stage.root.style.setProperty('--hue', `var(--${g.hue})`);
   const mine = stage;
-  return g.play(mine).then(r => new Promise(done => { if (mine.on) { store.record(g.id, r); done(r); } }));
+  return g.play(mine).then(r => new Promise(done => { if (mine.on) { settle(r); done(r); } }));
 }
 const winnings = r => r.items?.length || r.cash ? `<ul class="won">${(r.items || []).map(({ item, price }) => `<li>${picture(item)}<b>${item.name}</b>${tag(money(price))}</li>`).join('')}${r.cash ? `<li class="cash"><b>In cash</b>${tag(money(r.cash))}</li>` : ''}</ul><p class="sum">${money(store.worth(r))}</p>` : '';
 const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : 'No sale');
 
 function solo(g) {
   const play = async () => {
-    const r = await run(g, fresh(), '', {});
+    const r = await run(g, fresh(), '', {}, r => store.record(g.id, r));
     screen(`${bar(g.name)}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<div class="row n2"><a class="btn plain" href="#">The floor</a><button type="button" class="btn main" id="again">Play again</button></div></main>`, 'card');
     document.getElementById('again').onclick = play;
   };
@@ -78,33 +83,51 @@ function solo(g) {
 
 // ---- the show
 const strip = s => `<ol class="strip" aria-label="Part ${Math.min(5, s.at + 1)} of 5">${lineup(s.seed).map((x, i) => `<li class="${i < s.at ? 'done' : i === s.at ? 'now' : ''}">${i < s.at ? s.marks[i] : icon(game(x.id))}</li>`).join('')}</ol>`;
-const keep = s => { if (s.today) store.update(d => { d.today = s; }); };
-function startToday() {
-  const d = store.get(), day = store.day();
-  if (d.today?.today !== day) return newShow(`day ${day}`, day);
-  // Walked out in the middle of a game: that part's gone, and the show goes on.
-  if (d.today.playing) { advance(d.today, null, 0); finish(d.today); keep(d.today); }
-  return d.today;
+// While a part is being played its tab holds a lock, which the browser drops when the tab goes, however it goes. So
+// another tab can tell a part that's still being played from one that's been walked out of.
+const lock = go => `going-rate ${go}`;
+function hold(go) {
+  let free; const held = new Promise(done => { free = done; });
+  navigator.locks?.request(lock(go), () => held).catch(() => {});
+  return free;
 }
-function finish(s) {
-  if (!s.over || s.filed) return;
-  s.filed = true;
-  store.update(d => {
-    d.shows++; d.bestShow = Math.max(d.bestShow, s.total);
-    if (s.today) { d.streak = d.lastDay === store.day(1) ? d.streak + 1 : 1; d.lastDay = s.today; }
-  });
+// Waits for whichever tab is playing part of a show to let go of it. If the part isn't settled by then, it's lost.
+const watched = new Set();
+function watch(slot) {
+  const s = store.get()[slot], go = s?.playing;
+  if (!go || go === going?.id || watched.has(go)) return null;
+  watched.add(go);
+  const gone = () => { if (settle({ slot, seed: s.seed, id: go }, null)) redraw(); };
+  return navigator.locks ? navigator.locks.request(lock(go), gone).catch(gone) : gone();
+}
+const look = () => Promise.all(['today', 'other'].map(watch));
+function walkOut() { if (going) { const go = going; going = null; settle(go, null); go.free(); } }
+
+const onward = (slot, s) => draw(current(slot, s));
+function draw(s) {
+  const slot = slotOf(s);
+  if (s.over) { curtain(s); return; }
+  if (s.playing) elsewhere(s); else nextPart(s);
+  again = () => { const t = current(slot, s); if (moved(s, t)) draw(t); };
+}
+function elsewhere(s) {
+  const { game: g } = part(s);
+  screen(`${bar(g.name, whole(s.total))}<main class="title" style="--hue:var(--${g.hue})">${strip(s)}<div class="art">${icon(g)}</div><h2>${g.name}</h2><p>You’re in the middle of this one in another tab. Go on from here and you lose that part.</p><button type="button" class="btn big main" id="take">Go on from here</button></main>`, 'card');
+  document.getElementById('take').onclick = () => { const slot = slotOf(s); settle({ slot, seed: s.seed, id: s.playing }, null); onward(slot, s); };
 }
 function nextPart(s) {
-  if (s.over) { curtain(s); return; }
-  const { game: g, seed } = part(s);
+  const { game: g, seed } = part(s), slot = slotOf(s);
   titleCard(g, {
     over: whole(s.total), action: s.at ? 'Next up' : 'Start the show', head: strip(s),
     then: async () => {
-      s.playing = true; keep(s);
-      const r = await run(g, seed, whole(s.total), { show: true, grade: g.id === 'moving-day' ? s.grade : undefined });
-      advance(s, r, store.worth(r)); finish(s); keep(s);
-      screen(`${bar(s.today ? 'Today’s show' : 'The show', whole(s.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(s)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${s.over ? 'Take a bow' : `On to ${part(s).game.name}`}</button></main>`, 'card');
-      document.getElementById('next').onclick = () => nextPart(s);
+      const now = current(slot, s);
+      if (moved(s, now)) { draw(now); return; }
+      const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), free };
+      let after = null;
+      const r = await run(g, seed, whole(s.total), { show: true, grade: g.id === 'moving-day' ? s.grade : undefined }, r => { going = null; after = settle(go, r); go.free(); });
+      if (!after) { onward(slot, s); return; }
+      screen(`${bar(s.today ? 'Today’s show' : 'The show', whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
+      document.getElementById('next').onclick = () => onward(slot, after);
     },
   });
 }
@@ -115,7 +138,7 @@ function curtain(s) {
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p></main>`, 'card');
   sound.win(true);
   const more = document.getElementById('more'), share = document.getElementById('share');
-  if (more) more.onclick = () => { show = newShow(fresh()); nextPart(show); };
+  if (more) more.onclick = () => { store.update(d => { d.other = null; }); onward('other'); };
   if (share) share.onclick = async () => {
     const text = shareText(s), told = document.querySelector('.told');
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (err) { if (err.name === 'AbortError') return; }
@@ -125,17 +148,20 @@ function curtain(s) {
 }
 
 function route() {
+  walkOut(); look();
   const to = location.hash.slice(1);
   if (to === 'garage') garage();
-  else if (to === 'today') nextPart(startToday());
-  else if (to === 'show') { if (!show || show.over || show.playing) show = newShow(fresh()); nextPart(show); }
+  else if (to === 'today') onward('today');
+  else if (to === 'show') onward('other');
   else if (game(to)) solo(game(to));
   else floor();
   document.title = game(to) ? `${game(to).name} · Going Rate` : 'Going Rate';
 }
 addEventListener('hashchange', route);
 // Past midnight with the floor showing: a new show is up.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && app.className === 'floor') route(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && app.className === 'floor') redraw(); });
 document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); go(a.getAttribute('href')); } });
-route();
+store.onChange(() => { look(); redraw(); });
+// A part left by a tab that's gone is settled before anything's drawn. If another tab still has it, that's not waited for.
+Promise.race([look(), new Promise(done => setTimeout(done, 200))]).then(route);
 if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
