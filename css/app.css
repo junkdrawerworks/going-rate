@@ -70,7 +70,7 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 .haul { display: flex; justify-content: space-between; gap: 10px; padding: 14px 4px; color: inherit; font-size: 15px; font-weight: 600; text-decoration: none; }
 .haul:hover { text-decoration: underline; }
 .warn { background: var(--K); color: var(--W); border-radius: 12px; padding: 10px 16px; font-size: 15px; font-weight: 700; margin-bottom: 14px; text-wrap: balance; }
-.aisle { font: 400 21px Shrikhand, serif; margin: 4px 4px 10px; }
+.aisle { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin: 0 0 10px 4px; } .aisle h2 { font: 400 clamp(19px, 5.4vw, 21px) Shrikhand, serif; } .aisle .btn { min-height: 44px; padding: 8px 14px; font-size: 15px; }
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .games a { display: flex; flex-direction: column; background: var(--W); color: inherit; border-radius: 14px; overflow: hidden; text-decoration: none; padding-bottom: 12px; }
 .games a:last-child { grid-column: span 2; }

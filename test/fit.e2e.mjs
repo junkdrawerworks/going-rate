@@ -49,6 +49,9 @@ async function cards(p, c, size) {
   const show = (seed, at, more) => ({ seed, today: '', at, total: 12000, marks: Array(at).fill('🟩'), prizes: [], grade: 1, playing: '', left: 'paper-or-plastic', over: at > 4, filed: true, ...more });
   await p.goto(base); await p.waitForSelector('.hero');
   assert.ok(await p.locator('.jd-foot a').evaluateAll(a => a.every(x => x.getBoundingClientRect().height >= 44)), `${size}: a footer link is too small`);
+  // Sound is on the row over the games, whole and big enough to press, or under the words where there's no room beside them.
+  const [snd, head, first] = await p.evaluate(() => ['#sound', '.aisle h2', '.games a'].map(s => { const b = document.querySelector(s)?.getBoundingClientRect(); return b && { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; }));
+  if (!snd || !head || snd.bottom - snd.top < 43.5 || snd.bottom > first.top || snd.right > p.viewportSize().width || snd.top < head.top - 20 || (snd.left < head.right && snd.top < head.bottom)) wrong.push(`${size}: Sound isn't on the row over the games`);
   // The front page's line is clear of the stripes, and on a phone on its side today's show can be started without scrolling.
   const [button, clear] = await p.evaluate(async () => {
     await document.fonts.ready; const all = document.createRange(), line = document.querySelector('.hero p'); all.selectNodeContents(line);
