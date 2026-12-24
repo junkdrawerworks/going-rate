@@ -1,5 +1,5 @@
 // Paddle Up: an auction. The price climbs while you hold your paddle up; let go before it passes the going rate.
-import { r, c, l, p, PAL } from '../items.js';
+import { draw, r, c, l, p, PAL } from '../items.js';
 import { exp, ln, normal, shuffle } from '../rng.js';
 import { card, reveal, money, sr, h, holdTo, wins } from '../stage.js';
 import * as sound from '../sound.js';
@@ -37,13 +37,16 @@ export default {
   rules: ['Hold the button to put your paddle up. The bidding climbs until you let go, and that’s your bid.', 'The highest bid that isn’t over the going rate takes the lot. Everyone over it gets nothing.', 'Three lots, and another rival joins for each one. Watch when they drop out: they’re guessing too. Take a lot within 1% of its price and there’s $500 on top.'],
   leaving: 'Leave with your paddle up, and that’s your bid.',
   nerve, hammer, tiers, timed: true,
+  // Three lots, who's in the room, and for each lot where its rivals let go, where it opens and how fast it climbs.
+  deal(rnd, price) {
+    const things = draw(rnd, 3, tiers, { price }), crowd = shuffle(rnd, CROWD).slice(0, 3);
+    return { things, crowd, lots: things.map((it, i) => ({ it, limits: Array.from({ length: rivals(i) }, () => nerve(it.price, rnd)), start: opening(it.price, rnd), rate: pace(rnd) })) };
+  },
   async play(s) {
-    const lots = s.draw(3, tiers);
-    const crowd = shuffle(s.rnd, CROWD).slice(0, 3), won = [];
+    const { crowd, lots } = this.deal(s.rnd, s.opts.price), won = [];
     let cash = 0, best = null;
     for (let i = 0; i < 3; i++) {
-      const it = lots[i], room = crowd.slice(0, rivals(i)), them = room.map((_, k) => k + 1), limits = room.map(() => nerve(it.price, s.rnd));
-      const start = opening(it.price, s.rnd), rate = pace(s.rnd);
+      const { it, limits, start, rate } = lots[i], room = crowd.slice(0, limits.length), them = room.map((_, k) => k + 1);
       s.set.replaceChildren(h(`<div class="lot"><p class="lot-n">Lot ${i + 1} of 3</p>${card(it)}<p class="whose">The bidding</p><p class="ask" aria-live="off">${money(start)}</p>
         <ol class="paddles" style="--seats: ${room.length + 1}">${['You', ...room].map((n, j) => `<li class="${j ? 'up' : ''}">${paddle(j ? 12 + j * 7 : 7, PAL[HUES[j]])}<b>${n}</b><i></i>${sr(j ? 'in' : 'not in yet')}</li>`).join('')}</ol></div>`));
       const ask = s.set.querySelector('.ask'), seats = [...s.set.querySelectorAll('.paddles li')], bids = [null, ...room.map(() => null)];

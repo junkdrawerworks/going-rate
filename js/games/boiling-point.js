@@ -1,6 +1,6 @@
 // Boiling Point: say prices until you hit it. Every miss heats the kettle, more the further off it is, and one kettle has to
 // do for both prizes.
-import { r, c, l, p, PAL } from '../items.js';
+import { draw, r, c, l, p, PAL } from '../items.js';
 import { card, reveal, money, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -20,8 +20,9 @@ export default {
   art: p('M26 44 L72 44 L80 86 L18 86Z', PAL.O) + p('M22 60 L4 44 L12 38 L26 52Z', PAL.O) + l('M32 44 Q50 14 68 44', PAL.K, 6) + r(18, 86, 62, 6, PAL.K) + r(44, 50, 10, 26, PAL.W, 5) + c(49, 75, 8, PAL.W) + c(49, 75, 5, PAL.R) + l('M49 75 L49 61', PAL.R, 4) + l('M8 32 q-6 -8 0 -14 M18 30 q-5 -8 1 -15', PAL.S, 4),
   rules: [`Two prizes, one kettle. Type a price between $${LEAST} and $${MOST}, and keep going until you hit it to the dollar.`, 'Miss and you’ll hear higher or lower, and the kettle gets hotter: 10° if you were within $25, 30° if you were within $100, 40° if you weren’t.', `It starts at ${COLD}° and whistles at ${BOIL}°. A prize you’ve priced by then is yours, but it takes both to win.`],
   tiers, not,
+  deal: (rnd, price) => ({ things: draw(rnd, 2, tiers, { not, price }) }),
   async play(s) {
-    const two = s.draw(2, tiers, { not });
+    const two = this.deal(s.rnd, s.opts.price).things;
     s.set.replaceChildren(h(`<div class="stove"><div class="thing"></div><div class="hob"><svg viewBox="0 0 120 130" aria-hidden="true"><g class="steam">${l('M10 40 q-8 -10 0 -18 t0 -18', PAL.D, 4)}${l('M22 36 q-8 -10 0 -18 t0 -18', PAL.D, 4)}</g>${p('M36 62 L92 62 L102 116 L26 116Z', PAL.O)}${p('M32 84 L10 62 L20 54 L37 72Z', PAL.O)}${l('M44 62 Q64 22 84 62', PAL.K, 7)}${r(48, 54, 32, 9, PAL.K, 4)}${r(20, 116, 88, 8, PAL.K)}<text class="deg" x="64" y="98" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}"></text></svg>
       <div class="gone-up" aria-hidden="true"><div class="mercury"><i></i></div><p class="ends"><span>${COLD}°</span><span>${BOIL}°</span></p><p class="heats"><em>Miss by</em>${HEATS.map(([most, add], k) => `<span>${k === 0 ? `$1–${most}` : k === 1 ? `$${HEATS[0][0] + 1}–${most}` : `$${HEATS[1][0] + 1}+`}<b>+${add}°</b></span>`).join('')}</p></div></div><ol class="tries"></ol></div>`));
     const thing = s.set.querySelector('.thing'), deg = s.set.querySelector('.deg'), bar = s.set.querySelector('.mercury i'), tries = s.set.querySelector('.tries'), steam = s.set.querySelector('.steam'), heats = [...s.set.querySelectorAll('.heats span')];

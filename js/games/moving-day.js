@@ -1,5 +1,5 @@
 // Moving Day: six prizes on the lawn and a truck with a limit in dollars. Everything you load is yours if it doesn't go over.
-import { r, c, l, p, PAL, picture } from '../items.js';
+import { draw, r, c, l, p, PAL, picture } from '../items.js';
 import { calm, money, tag, h, wins } from '../stage.js';
 import { TRUCKS } from './fill-er-up.js';
 import * as sound from '../sound.js';
@@ -30,9 +30,13 @@ export default {
   rules: ['Six prizes on the lawn, no prices, and a truck that can only take so many dollars’ worth.', 'Tap what you want loaded, then drive off. Stay under the limit and everything on the truck is yours.', 'Go over and the axle breaks: you lose the lot. Load at least 90% of the limit, if the lawn can do it, and the neighbors bring over whatever you left behind.'],
   showRule: 'A thing costs the same all through a show, so a price you’ve been told tonight still holds. The best load there is gets the green square, even under 90%.',
   limitFor, load, best, tiers: ['good', 'grand'],
+  // `grade` is how the pump went, which picks the truck. By itself it's any but the smallest.
+  deal(rnd, price, grade) {
+    const things = [...draw(rnd, 3, ['grand'], { gap: 1.1, price }), ...draw(rnd, 3, ['good'], { price })].sort((a, b) => a.item.name < b.item.name ? -1 : 1);
+    const g = grade ?? 1 + Math.floor(rnd() * 3); return { things, g, limit: limitFor(things.map(i => i.price), TRUCKS[g][1]) };
+  },
   async play(s) {
-    const six = [...s.draw(3, ['grand'], { gap: 1.1 }), ...s.draw(3, ['good'])].sort((a, b) => a.item.name < b.item.name ? -1 : 1);
-    const g = s.opts.grade ?? 1 + Math.floor(s.rnd() * 3), [name, share] = TRUCKS[g], limit = limitFor(six.map(i => i.price), share);
+    const { things: six, g, limit } = this.deal(s.rnd, s.opts.price, s.opts.grade), [name] = TRUCKS[g];
     s.set.replaceChildren(h(`<div class="move"><p class="goal ${g === 3 ? 'long' : ''}">${s.opts.show ? `You got the ${name.slice(name.indexOf(' ') + 1)}` : `Today it’s ${name}`}. Limit <b>${money(limit)}</b></p><div class="gauge" role="img"><i></i><b>90%</b></div><div class="lawn">${six.map(it => `<button type="button" aria-pressed="false">${picture(it.item)}<b>${it.item.name}</b>${tag('$ ?', 'blank')}</button>`).join('')}</div><div class="road">${truck(g)}</div></div>`));
     // How full the truck is, with a mark where the neighbors come. The mark's the same on every lawn, whether or not this one
     // can get there: knowing which would be a hint about the prices. That's owned up to once the count is over.

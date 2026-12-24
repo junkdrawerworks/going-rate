@@ -15,8 +15,9 @@ export default {
   art: `<g transform="translate(14 2) scale(1.2)">${hen(PAL.W).replace(/<\/?svg[^>]*>/g, '')}</g>` + r(6, 68, 88, 7, PAL.B) + r(14, 75, 6, 18, PAL.B) + r(80, 75, 6, 18, PAL.B),
   rules: ['Five hens, each minding a prize. Cheapest goes on the top perch, dearest on the bottom.', 'Tap one hen, then another, to swap them.', 'All five right the first time wins all five prizes. If not, you’re told how many are right and get one more go. Get it then and you win the dearest.'],
   flock, placed, tiers: ['handy', 'good'],
+  deal: (rnd, price) => ({ things: flock(rnd, price) }),
   async play(s) {
-    const five = flock(s.rnd, s.opts.price), prices = five.map(i => i.price);
+    const five = this.deal(s.rnd, s.opts.price).things, prices = five.map(i => i.price);
     let order = [0, 1, 2, 3, 4], picked = -1, tried = null, line = '', swapped = false;
     const say = text => { line = text; s.say(text); };
     s.set.replaceChildren(h('<div class="coop"><p class="end">Cheapest</p><ol class="perches"></ol><p class="end">Dearest</p></div>'));

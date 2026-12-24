@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { ITEMS, about, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed, exp, ln, cosine } from '../js/rng.js';
 import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
 import { hammer, nerve, rivals, opening, pace, climb, CLOSE, BONUS } from '../js/games/paddle-up.js';
-import { deal, dearer, drop, ball, going, landed, aimed, CUPS, WIN, BALLS } from '../js/games/gumdrop.js';
+import { pairs, dearer, drop, ball, going, landed, aimed, CUPS, WIN, BALLS } from '../js/games/gumdrop.js';
 import { rise, DEEP, PUMPED, PRIZE as DRY } from '../js/games/high-water.js';
 import { heat, narrowed, LEAST, MOST, COLD, BOIL } from '../js/games/boiling-point.js';
 import { where, WIDE, STOPS, PRIZE } from '../js/games/paper-or-plastic.js';
@@ -17,6 +18,7 @@ import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js'
 import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
 import { Stage, aloud, money } from '../js/stage.js';
 import { dayAfter } from '../js/store.js';
+import { regulars, totals, REGULARS } from '../js/regulars.js';
 import { players, tricks, heated, priced } from './players.mjs';
 
 const seeds = (n, f) => { for (let i = 0; i < n; i++) f(mulberry(i * 7919 + 1), i); };
@@ -74,7 +76,7 @@ test('Paddle Up: neither copying the first rival out nor multiplying the opening
   assert.ok(copying < fair + .005, `letting go just after the first paddle takes ${copying} of lots, and the fair player ${fair}`); assert.ok(opening < fair - .03, `a multiple of the opening takes ${opening}, and the fair player ${fair}`);
 });
 test('Gumdrop: no pair is a coin toss', () => seeds(3000, (rnd, i) => {
-  const eight = deal(rnd), p = eight.map(x => x.price); assert.equal(new Set(eight.map(x => x.item.id)).size, 8);
+  const eight = pairs(rnd), p = eight.map(x => x.price); assert.equal(new Set(eight.map(x => x.item.id)).size, 8);
   for (let k = 0; k < 8; k += 2) assert.ok(Math.max(p[k], p[k + 1]) / Math.min(p[k], p[k + 1]) > 1.1, `seed ${i}: ${p[k]} and ${p[k + 1]}`);
 }));
 test('Gumdrop: every ball gets down to a cup, and soon', () => seeds(1500, (rnd, i) => {
@@ -207,23 +209,14 @@ test('the fair player wins about as often as the README says', () => {
   for (const [k, want] of Object.entries(about)) { const got = p[k](); assert.ok(Math.abs(got - want) < .06, `${k}: ${got.toFixed(2)}, not about ${want}`); }
 });
 
-// What a part of a show has on its shelves: the game's own opening, up to where it needs a page to draw on.
-async function dealt({ id, seed }, price) {
-  if (id === 'gumdrop') return deal(mulberry(seed), price);
-  if (id === 'pecking-order') return flock(mulberry(seed), price);
-  if (id === 'going-up') return ride(mulberry(seed), price);
-  if (id === 'wrong-number') return [caller(mulberry(seed))];
-  const got = [];
-  const s = { rnd: mulberry(seed), opts: { show: true, price }, draw(...a) { const d = Stage.prototype.draw.apply(this, a); got.push(...d); return d; } };
-  await assert.rejects(game(id).play(s));
-  return got;
-}
-test('every prize can be won somewhere, and the garage knows where', async () => {
+// What a part of a show has on its shelves.
+const dealt = ({ id, seed }, price) => game(id).deal(mulberry(seed), price).things;
+test('every prize can be won somewhere, and the garage knows where', () => {
   // What each game gives away, going by what it deals. Going Up gives the dearest thing on the way, and Gumdrop the dearer of
   // each pair, not counting what turns out to be that in fewer than 1 game in 200.
   const gives = Object.fromEntries(GAMES.map(g => [g.id, new Set()])), dear = {};
   for (const g of GAMES) if (g.tiers.length) for (let seed = 0; seed < (g.id === 'going-up' ? 12000 : 900); seed++) {
-    const items = await dealt({ id: g.id, seed: seed * 7919 + 1 });
+    const items = dealt({ id: g.id, seed: seed * 7919 + 1 });
     if (g.id === 'gumdrop') for (let k = 0; k < 8; k += 2) { const { id } = dearer(items[k], items[k + 1]).item; dear[id] = (dear[id] || 0) + 1; if (dear[id] > 900 / 200) gives.gumdrop.add(id); }
     else if (g.id !== 'going-up') for (const x of items) gives[g.id].add(x.item.id);
     else for (const n of [TOP + 1, TOP + WRONG]) gives[g.id].add(items.slice(0, n).reduce((a, b) => (b.price > a.price ? b : a)).item.id);
@@ -235,12 +228,12 @@ test('every prize can be won somewhere, and the garage knows where', async () =>
   }
   assert.deepEqual(from(byId.eggs).map(g => g.name), ['Gumdrop', 'Paper or Plastic']);
 });
-test('a show has one price for each prize, from the first part to the last', async () => {
+test('a show has one price for each prize, from the first part to the last', () => {
   let again = 0; const seen = new Set();
   for (let i = 0; i < 500; i++) {
     const price = prices(`show ${i}`), told = {};
     for (const x of lineup(`show ${i}`)) {
-      const items = await dealt(x, price); seen.add(x.id); assert.ok(items.length || x.id === 'fill-er-up', x.id);
+      const items = dealt(x, price); seen.add(x.id); assert.ok(items.length || x.id === 'fill-er-up', x.id);
       for (const it of items) {
         assert.equal(it.price, price(it.item)); if (it.item.id in told) again++;
         assert.equal(told[it.item.id] ??= it.price, it.price, `show ${i}: ${it.item.id} is ${told[it.item.id]}, then ${it.price} in ${x.id}`);
@@ -248,18 +241,31 @@ test('a show has one price for each prize, from the first part to the last', asy
         if (x.id === 'wrong-number') assert.match(String(it.price), /^[1-9]{4}$/);
       }
       if (x.id === 'gumdrop') for (let k = 0; k < 8; k += 2) assert.ok(Math.max(items[k].price, items[k + 1].price) / Math.min(items[k].price, items[k + 1].price) > 1.1);
-      if (x.id === 'moving-day') { const g = items.slice(0, 3).map(v => v.price).sort((a, b) => a - b); assert.ok(g[1] / g[0] >= 1.1 && g[2] / g[1] >= 1.1); }
+      if (x.id === 'moving-day') { const g = items.filter(v => v.item.tier === 'grand').map(v => v.price).sort((a, b) => a - b); assert.ok(g[1] / g[0] >= 1.1 && g[2] / g[1] >= 1.1); }
     }
   }
   assert.equal(seen.size, GAMES.length); assert.ok(again > 300, `${again} prizes came up twice`);
   // And a price moves from one show to the next.
   assert.notEqual(prices('a')(byId.sofa), prices('b')(byId.sofa));
 });
+
+// ---- the regulars
+const DAYS = Array.from({ length: 1000 }, (_, i) => `day ${dayAfter('2026-12-23', i)}`), days = DAYS.map(regulars);
+test('the regulars: sharp, fair and years since they’ve been to a shop, and none of them a sure thing', () => {
+  assert.deepEqual(REGULARS.map(x => x.name), ['Marge', 'Walt', 'Gus']);
+  const beats = (a, b) => days.filter(d => d[a].total > d[b].total).length / days.length, [mw, wg, mg] = [beats(0, 1), beats(1, 2), beats(0, 2)];
+  assert.ok(mw > .57 && mw < .75 && wg > .55 && wg < .75 && mg > .68 && mg < .85, `Marge over Walt ${mw}, Walt over Gus ${wg}, Marge over Gus ${mg}`);
+  for (const d of days) for (const x of d) { assert.deepEqual(x.parts.map(p => p.id), lineup(DAYS[days.indexOf(d)]).map(p => p.id)); assert.ok(x.total >= 0 && x.parts.every(p => p.moves.length && WENT.includes(p.mark))); }
+});
+const WENT = ['🟩', '🟨', '🟥'];
+test('the regulars’ totals come to the same a part at a time', async () => assert.deepEqual(await Promise.all(DAYS.slice(0, 5).map(totals)), days.slice(0, 5).map(d => d.map(x => x.total))));
+test('a show and its regulars come out the same in every browser: none of it goes by what a browser may round its own way', async () => {
+  const loose = ['exp', 'expm1', 'log', 'log2', 'log10', 'log1p', 'pow', 'sin', 'cos', 'tan', 'atan', 'atan2', 'hypot', 'cbrt', 'sinh', 'cosh', 'tanh'], was = Object.fromEntries(loose.map(k => [k, Math[k]]));
+  try { for (const k of loose) Math[k] = () => { throw new Error(`it used Math.${k}`); }; assert.deepEqual(DAYS.slice(0, 200).map(regulars), days.slice(0, 200)); } finally { Object.assign(Math, was); }
+  // ** is the same thing by another name, and there's no catching that as it runs.
+  for (const f of ['rng', 'items', 'show', 'regulars', ...GAMES.map(g => `games/${g.id}`)]) assert.doesNotMatch((await readFile(new URL(`../js/${f}.js`, import.meta.url), 'utf8')).replace(/^ *\/\/.*|2 \*\* 32/gm, ''), /\*\*/, `js/${f}.js has a ** in it`);
+});
 test('the sums that are the same everywhere are the right ones', () => {
   const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 4e-15 * Math.max(1, Math.abs(b)), `${what}: ${a}, not ${b}`);
   for (let x = -20; x <= 20; x += .037) near(exp(x), Math.exp(x), `exp ${x}`); for (let x = 1e-10; x < 1e6; x *= 1.07) near(ln(x), Math.log(x), `ln ${x}`); for (let t = 0; t < 1; t += .0013) near(cosine(t), Math.cos(2 * Math.PI * t), `cosine ${t}`);
-});
-test('nothing that’s dealt goes by what a browser may round its own way', () => {
-  const loose = ['exp', 'log', 'pow', 'sin', 'cos', 'tan', 'hypot'], was = Object.fromEntries(loose.map(k => [k, Math[k]])), deals = () => { const rnd = mulberry(4), out = []; for (let i = 0; i < 300; i++) out.push(nerve(900 + i, rnd), opening(900 + i, rnd), pace(rnd), layout(900 + i, rnd), pumped(i / 30), drip(i / 30, rnd), drop(i, rnd).cup); return out; }, usual = deals();
-  try { for (const k of loose) Math[k] = () => { throw new Error(`it used Math.${k}`); }; assert.deepEqual(deals(), usual); } finally { Object.assign(Math, was); }
 });

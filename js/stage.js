@@ -4,7 +4,7 @@
 // the same game is played again up to there, all at once and in silence, and then it's the player's turn. What came of the
 // last move is shown again, in case they never saw it.
 import { mulberry } from './rng.js';
-import { picture, draw } from './items.js';
+import { picture } from './items.js';
 import * as sound from './sound.js';
 import { easy } from './store.js';
 
@@ -85,8 +85,6 @@ export class Stage {
       if (ev.repeat ? ours : this.early(ev) || (last.sent && ours && !on.matches('.key'))) { ev.preventDefault(); ev.stopImmediatePropagation(); }
     }, { capture: true });
   }
-  // Items off the shelves, at this show's prices if it's a show.
-  draw(n, tiers, more) { return draw(this.rnd, n, tiers, { price: this.opts.price, ...more }); }
   close() { this.on = false; this.off.abort(); sound.mute(false); }
   // The player's off. What's being held is let go of, so it counts for what it had got to.
   leave() { this.letGo?.(); this.keep(); this.close(); }

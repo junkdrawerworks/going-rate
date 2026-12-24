@@ -1,5 +1,5 @@
 // Paper or Plastic: groceries come down the belt one at a time. Bag none, one, two or three, and make the total come out right.
-import { r, c, l, p, PAL, picture } from '../items.js';
+import { draw, r, c, l, p, PAL, picture } from '../items.js';
 import { aloud, cents, tag, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -44,8 +44,9 @@ export default {
   art: p('M22 34 L30 28 L38 34 L46 28 L54 34 L62 28 L70 34 L78 28 L78 92 L22 92Z', '#c98645') + p('M30 30 Q26 10 38 12 Q44 18 42 34Z', PAL.G) + r(52, 6, 14, 28, PAL.R, 4) + r(54, 2, 10, 7, PAL.W) + l('M36 56 H64 M36 66 H64 M36 76 H54', PAL.B, 4),
   rules: ['Seven groceries come down the belt, one at a time, with no prices on them.', 'Bag up to three of each, or let it go by. The register rings each one up after you’ve bagged it.', 'The sign gives two prices, $2 apart. Land the total between them and you win $500 and the groceries. Go over and the bag gives out, paper or plastic.'],
   where, tiers,
+  deal: (rnd, price) => ({ things: draw(rnd, STOPS, tiers, { price }), lo: 24 + Math.floor(rnd() * 13) }),
   async play(s) {
-    const belt = s.draw(STOPS, tiers), lo = 24 + Math.floor(s.rnd() * 13);
+    const { things: belt, lo } = this.deal(s.rnd, s.opts.price);
     s.set.replaceChildren(h(`<div class="checkout"><p class="goal">Between <b>$${lo}</b> and <b>$${lo + WIDE}</b></p><div class="lane"><div class="on-belt"><div class="rolling"><b>First things first</b><span>They hold the same, so it’s up to you.</span><div class="look which">${KINDS.map(k => drawn(k)).join('')}</div></div></div><div class="belt"></div></div>
       <div class="till"><div class="bag"><svg viewBox="0 0 100 136" aria-hidden="true"></svg></div><div class="receipt"><ol></ol><p>Total <b>$0.00</b></p></div></div></div>`));
     const slot = s.set.querySelector('.on-belt'), list = s.set.querySelector('.receipt ol'), sum = s.set.querySelector('.receipt p b'), bag = s.set.querySelector('.bag');

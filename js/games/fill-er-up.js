@@ -23,9 +23,10 @@ export default {
   leaving: 'Leave with the pump running, and it stops there.',
   showRule: 'The closer you stop, the bigger the truck you get for the last part.',
   flow, drip, grade, timed: true, tiers: [], // it pays in cash, and a truck
+  // Both squeezes' drips are rolled at the start, so today's pump is the same pump for everyone.
+  deal: rnd => ({ things: [], goal: 20 + Math.floor(rnd() * 6) * 5, drips: [rnd(), rnd()] }),
   async play(s) {
-    // Both squeezes' drips are rolled now, so today's pump is the same pump for everyone.
-    const goal = 20 + Math.floor(s.rnd() * 6) * 5, drips = [s.rnd(), s.rnd()];
+    const { goal, drips } = this.deal(s.rnd);
     s.set.replaceChildren(h(`<div class="station"><div class="pump"><p class="sign">Stop at <b>${cents(goal)}</b></p><div class="wheels" aria-live="off"></div><p class="gal"><span>0.000</span> gallons<br>${GAS}</p><svg viewBox="0 20 200 108" aria-hidden="true">${c(70, 66, 42, PAL.M)}${c(70, 66, 35, PAL.W)}${p('M70 38 q-18 26 -18 38 a18 18 0 0 0 36 0 q0 -12 -18 -38Z', PAL.O)}${l('M134 128 V54 Q134 28 153 28 Q172 28 172 50', PAL.K, 9)}${r(122, 121, 24, 7, PAL.K, 1)}${l('M164 60 Q152 66 163 76', PAL.K, 3)}${p('M162 46 H182 L179 76 H165Z', PAL.D)}${r(168, 74, 8, 12, PAL.S, 1)}<g class="drops">${[0, 1, 2].map(i => p(`M172 ${88 + i * 13} q-7 11 0 11 q7 0 0 -11Z`, PAL.M)).join('')}</g></svg></div></div>`));
     const wheels = s.set.querySelector('.wheels'), gal = s.set.querySelector('.gal span'), pump = s.set.querySelector('.pump');
     let v = 0;

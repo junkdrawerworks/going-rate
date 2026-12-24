@@ -50,7 +50,7 @@ export function drop(x, rnd, pegs) { const b = ball(x, rnd); while (!landed(b)) 
 export const fall = (x, rnd) => drop(x, rnd).cup;
 
 // Eight groceries, a pair at a time. No pair's a coin toss: it's dealt again until one of each costs more than 1.1 times the other.
-export function deal(rnd, price) {
+export function pairs(rnd, price) {
   const near = (a, b) => Math.max(a.price, b.price) / Math.min(a.price, b.price) <= 1.1;
   let got; do got = draw(rnd, 8, ['shelf'], { price }); while ([0, 2, 4, 6].some(i => near(got[i], got[i + 1])));
   return got;
@@ -66,14 +66,14 @@ export default {
   art: r(26, 66, 48, 26, PAL.R, 4) + c(50, 42, 32, PAL.K) + c(50, 42, 28, PAL.L) + [[36, 50, 'R'], [50, 56, 'M'], [63, 49, 'T'], [44, 38, 'G'], [58, 34, 'O']].map(([x, y, f]) => c(x, y, 7.5, PAL[f])).join('') + r(38, 6, 24, 9, PAL.R, 3) + r(42, 74, 16, 12, PAL.K, 2),
   rules: ['You start with five gumballs. Four pairs come off the shelf. Pick the one that costs more and it’s yours. Pick wrong and a gumball rolls away.', 'Slide to aim, then let go. The ball bounces down the pegs into a cup, and the cup pays what it says.', 'Each time a cup pays, it’s worth double to the next ball. $500 or more from the cups is a win.'],
   leaving: 'Leave with a ball in the air, and it falls again the same way.',
-  step, fall, deal, tiers: ['shelf'], not: ['bananas', 'macaroni'], // which are all but never the dearer of two
+  step, fall, tiers: ['shelf'], not: ['bananas', 'macaroni'], // which are all but never the dearer of two
+  // Dice for all five balls, whether they're kept or not, so that nothing the player does changes another ball's.
+  deal: (rnd, price) => ({ things: pairs(rnd, price), dice: Array.from({ length: BALLS }, () => Math.floor(rnd() * 2 ** 32)) }),
   async play(s) {
-    const pairs = deal(s.rnd, s.opts.price); let balls = BALLS; const won = [];
-    // Dice for all five balls, whether they're kept or not, so that nothing the player does changes another ball's.
-    const dice = Array.from({ length: BALLS }, () => mulberry(Math.floor(s.rnd() * 2 ** 32)));
+    const { things, dice } = this.deal(s.rnd, s.opts.price), won = []; let balls = BALLS;
     const bowl = () => `${'●'.repeat(balls)}<span>${'●'.repeat(BALLS - balls)}</span>`;
     for (let i = 0; i < 4; i++) {
-      const [a, b] = pairs.slice(i * 2, i * 2 + 2);
+      const [a, b] = things.slice(i * 2, i * 2 + 2);
       s.set.replaceChildren(h(`<div class="pair"><p class="count" role="img" aria-label="${balls} of ${BALLS} gumballs">${bowl()}</p><div class="two">${[a, b].map(it => `<button type="button" class="pickme" aria-label="${it.item.name}. ${it.item.blurb}">${card(it)}</button>`).join('')}</div></div>`));
       s.ctl.replaceChildren(); s.say('Which one costs more?');
       const els = [...s.set.querySelectorAll('.pickme')];
@@ -120,7 +120,7 @@ export default {
         s.off.signal.addEventListener('abort', () => one.abort());
       }), Number.isFinite));
       s.ctl.replaceChildren(); aim.style.display = 'none'; s.say('');
-      const b = ball(x, dice[n]);
+      const b = ball(x, mulberry(dice[n]));
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       dot.setAttribute('r', R); dot.setAttribute('fill', f); layer.append(dot);
       await s.loop(dt => {

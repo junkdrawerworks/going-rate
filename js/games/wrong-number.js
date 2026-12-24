@@ -28,9 +28,12 @@ export default {
   art: p('M10 34 Q10 16 50 16 Q90 16 90 34 L90 42 L72 42 L68 32 L32 32 L28 42 L10 42Z', PAL.R) + p('M26 44 L74 44 L88 90 L12 90Z', PAL.R) + c(50, 66, 19, PAL.W) + Array.from({ length: 10 }, (_, i) => { const a = angle(i) * Math.PI / 180; return c(Math.round(500 + 130 * Math.sin(a)) / 10, Math.round(660 - 130 * Math.cos(a)) / 10, 2.6, PAL.K); }).join('') + c(50, 66, 5, PAL.O),
   rules: ['The price is four digits, and you’re given all four, scrambled.', 'Dial them in the order you think is right. The digits in the right place turn green.', 'You get two calls. Get through on the first and there’s $1,000 on top.'],
   extension, hits, sets: caller, tiers, not,
+  deal(rnd) {
+    const it = caller(rnd), mixed = shuffle(rnd, [...String(it.price)].map(Number));
+    return { things: [it], mixed: hits(mixed, it.price).every(Boolean) ? mixed.reverse() : mixed };
+  },
   async play(s) {
-    const it = caller(s.rnd);
-    let mixed = shuffle(s.rnd, [...String(it.price)].map(Number)); if (hits(mixed, it.price).every(Boolean)) mixed = mixed.reverse();
+    const { things: [it], mixed } = this.deal(s.rnd);
     const holes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => { const a = angle(d) * Math.PI / 180; return [d, 100 + 68 * Math.sin(a), 100 - 68 * Math.cos(a)]; });
     s.set.replaceChildren(h(`<div class="phone">${card(it, { cls: 'side' })}<ol class="calls">${Array.from({ length: CALLS }, () => `<li>${'<span></span>'.repeat(4)}</li>`).join('')}</ol>
       <svg class="dial" viewBox="0 0 200 200" role="group" aria-label="Dial">${c(100, 100, 98, PAL.R)}${c(100, 100, 90, PAL.W)}${holes.map(([d, x, y]) => `<text x="${x}" y="${y + 7}" font-size="20" font-weight="800" text-anchor="middle" aria-hidden="true" class="num" fill="${mixed.includes(d) ? PAL.K : '#d9cdb4'}">${d}</text>`).join('')}

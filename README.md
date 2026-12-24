@@ -56,7 +56,7 @@ Zoom in, or ask your browser for larger type, and the games rearrange themselves
 
 The brands are invented. Each price is a judgment of what a thing like that costs in the US in late 2026, not any shop's price, and it moves by up to a tenth either way from show to show, so remembering last time's answer only gets you close. Within a show a thing has one price all the way through, so one you've been told is worth remembering. (Wrong Number stretches its prize's price a little further, to find four different digits.) They're all in `js/items.js`, one line each.
 
-`node test/players.mjs` plays the games with simulated players who know prices well, fairly and badly, and says how often each wins. The fair one wins about three times in four at High Water, Pecking Order, Measure Up, Going Up and Boiling Point, and about two in five at Paper or Plastic. Then it tries the obvious tricks, like letting go just after the first rival drops out or loading all but the dearest thing, and marks the ones that do as well as knowing prices.
+`node test/players.mjs` plays the games with simulated players who know prices well, fairly and badly, the way the regulars do, and says how often each wins. The fair one wins about three times in four at High Water, Pecking Order, Measure Up, Going Up and Boiling Point, and about two in five at Paper or Plastic. Then it tries the obvious tricks, like letting go just after the first rival drops out or loading all but the dearest thing, and marks the ones that do as well as knowing prices.
 
 No account and no server. Your winnings stay in your browser. It works offline and installs to a phone's home screen.
 
@@ -83,6 +83,7 @@ GitHub Pages serves it from `main`, at the address in `CNAME`.
 - `js/games/`: one file for each game, and `index.js`, which puts them on the floor
 - `js/stage.js`: the set, the announcer's line and the controls that every game uses
 - `js/show.js`: the running order and the score of a whole show
+- `js/regulars.js`: Marge, Walt and Gus, and how they play each game
 - `js/app.js`: the floor, title cards, results and the garage
 - `js/store.js`, `js/sound.js`, `js/rng.js`: what's saved, the sounds, and dice that can be rolled again
 - `fonts/`: Shrikhand and Figtree, both SIL Open Font License, served from here so nothing loads from elsewhere

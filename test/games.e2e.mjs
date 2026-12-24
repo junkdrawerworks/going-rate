@@ -3,10 +3,11 @@
 import assert from 'node:assert/strict';
 import { site, saved, TALL, SHORT } from './site.mjs';
 import { mulberry } from '../js/rng.js';
-import { deal, dearer, drop } from '../js/games/gumdrop.js';
+import { pairs, dearer, drop } from '../js/games/gumdrop.js';
 import { best } from '../js/games/moving-day.js';
 import { heat, COLD, BOIL } from '../js/games/boiling-point.js';
 import { prices } from '../js/show.js';
+import { regulars } from '../js/regulars.js';
 
 const { base, phone, problems, close } = await site();
 const sum = a => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100, dollars = t => Number(t.match(/^\$([\d,]+)/)[1].replace(/,/g, ''));
@@ -19,7 +20,7 @@ const auction = x => ({ n: sold(x).length, cash: 500 * near(x), mark: ['🟥', '
 // What each gumball paid. The one that wins it is told by what's in the till.
 const drops = x => { let till = 0; return x.said.filter(t => /^\$/.test(t)).map(t => { const v = dollars(t), paid = t.includes('That’s a win') ? v - till : v; till += paid; return paid; }); };
 // What they should have: the same dice, let go over the middle, into the cups the machine has painted on it. Each one that pays is worth double after.
-const fell = (seed, balls, price) => { const rnd = mulberry(seed), cups = [100, 50, 250, 25, 250, 50, 100]; deal(rnd, price); return Array.from({ length: 5 }, () => mulberry(Math.floor(rnd() * 2 ** 32))).slice(0, balls).map(dice => { const { cup } = drop(160, dice), v = cups[cup]; cups[cup] *= 2; return v; }); };
+const fell = (seed, balls, price) => { const rnd = mulberry(seed), cups = [100, 50, 250, 25, 250, 50, 100]; pairs(rnd, price); return Array.from({ length: 5 }, () => mulberry(Math.floor(rnd() * 2 ** 32))).slice(0, balls).map(dice => { const { cup } = drop(160, dice), v = cups[cup]; cups[cup] *= 2; return v; }); };
 const machine = x => { const paid = fell(x.seed, { right: 5, 'miss one': 4, wrong: 1 }[x.how], x.inShow ? prices('a show') : undefined), cash = sum(paid); assert.deepEqual(drops(x), paid, `gumdrop, seed ${x.seed}`); return { n: { right: 4, 'miss one': 3, wrong: 0 }[x.how], cash, mark: cash >= 500 ? '🟩' : '🟨', won: cash >= 500 }; };
 // how to play, what's said when that comes off, and what it pays: n prizes, some cash, a mark. It's a win if it pays,
 // unless it says otherwise.
@@ -213,6 +214,22 @@ const parts = [
       const [five, four, one] = [await quick(p, 'play', 'gumdrop', seed, 'right'), await quick(p, 'play', 'gumdrop', seed, 'miss one'), await quick(p, 'play', 'gumdrop', seed, 'wrong')].map(drops);
       assert.equal(five.length, 5); assert.deepEqual(four, five.slice(0, 4)); assert.deepEqual(one, five.slice(0, 1));
     }
+  }],
+  // The regulars go by the real rules: what each of them did in each part of 30 days' shows, the game itself plays again from their
+  // moves, and it settles it for the same. And the page has them where Node does.
+  [async p => {
+    await open(p); const kept = r => ({ items: r.items.map(i => [i.id ?? i.item.id, i.price]), cash: r.cash || 0, mark: r.mark }), seen = {};
+    for (let d = 0; d < 30; d++) {
+      const day = `day ${new Date(Date.UTC(2027, 0, 1 + d)).toISOString().slice(0, 10)}`, here = regulars(day);
+      const [there, played] = await p.evaluate(async day => {
+        const [{ regulars }, { prices }, { again }] = await Promise.all(['/js/regulars.js', '/js/show.js', '/test/quick.mjs'].map(f => import(f))), all = regulars(day), price = prices(day), out = [];
+        for (const { parts } of all) { let grade; for (const { id, seed, moves } of parts) { const { result } = await again(id, seed, moves, moves.length, { show: true, price, grade }); grade = result.grade ?? grade; out.push(result); } }
+        return [JSON.stringify(all), out];
+      }, day);
+      assert.equal(there, JSON.stringify(here), `${day}: it isn’t the same three in the page`);
+      here.flatMap(x => x.parts.map(part => [x.name, part])).forEach(([name, part], i) => { assert.deepEqual(kept(part), kept(played[i]), `${day}: ${name} at ${part.id}, ${JSON.stringify(part.moves)}`); (seen[part.id] ||= new Set()).add(part.mark); });
+    }
+    assert.equal(Object.keys(seen).length, 11); for (const [id, marks] of Object.entries(seen)) assert.ok(marks.size > 1, `${id} only ever went one way`);
   }],
   // Twenty shows end to end without a reload, a few parts left and gone back to, and nothing is lost, doubled or left over.
   [async p => {

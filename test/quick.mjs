@@ -3,11 +3,7 @@
 import { Stage } from '../js/stage.js';
 import { mulberry } from '../js/rng.js';
 import { game } from '../js/games/index.js';
-import { deal } from '../js/games/gumdrop.js';
 import { narrowed, LEAST, MOST } from '../js/games/boiling-point.js';
-import { flock } from '../js/games/pecking-order.js';
-import { caller } from '../js/games/wrong-number.js';
-import { ride } from '../js/games/going-up.js';
 import { drip } from '../js/games/fill-er-up.js';
 import { load } from '../js/games/moving-day.js';
 import * as sound from '../js/sound.js';
@@ -19,8 +15,7 @@ globalThis.AudioContext = class { state = 'running'; currentTime = 0; sampleRate
 sound.setEnabled(true);
 const num = t => Number((t || '').replace(/[^\d.]/g, ''));
 class Quick extends Stage {
-  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.fresh = false; this.dt = dt; this.gone = 0; this.items = []; this.said = []; this.told = []; this.odd = new Set(); }
-  draw(...a) { const d = super.draw(...a); this.items.push(...d); return d; }
+  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.fresh = false; this.dt = dt; this.gone = 0; this.items = game(id).deal(mulberry(seed), opts.price, opts.grade).things; this.said = []; this.told = []; this.odd = new Set(); }
   say(text) { super.say(text); if (text) this.said.push(text); }
   tell(text) { super.tell(text); this.told.push(text); }
   one(ways) { return { first: ways[0], longest: [...ways].sort((a, b) => b.length - a.length)[0] }[this.opts.words] ?? super.one(ways); }
@@ -62,7 +57,7 @@ const players = {
     };
   },
   gumdrop(s, seed, how) {
-    const eight = deal(mulberry(seed), s.opts.price); let pair = 0;
+    const eight = s.items; let pair = 0;
     return () => {
       const two = [...s.root.querySelectorAll('.pickme:not([disabled])')];
       if (two.length) { const [a, b] = eight.slice(pair * 2, pair * 2 + 2), dear = a.price > b.price ? 0 : 1, right = how === 'right' || (how === 'miss one' && pair); pair++; two[right ? dear : 1 - dear].click(); return; }
@@ -106,7 +101,7 @@ const players = {
   },
   // Which go to get it right on, or neither.
   'pecking-order'(s, seed, how) {
-    const five = flock(mulberry(seed), s.opts.price), best = [...five].sort((a, b) => a.price - b.price).map(i => i.item.name);
+    const best = [...s.items].sort((a, b) => a.price - b.price).map(i => i.item.name);
     return () => {
       const b = s.ctl.querySelector('button'); if (!b) return; if (!/order|hen/.test(b.textContent)) { b.click(); return; }
       const go = s.said.some(t => t.includes('right perch')) ? 2 : 1, want = go === how ? best : go === 1 ? [best[1], best[0], ...best.slice(2)] : [best[2], ...best.slice(0, 2), ...best.slice(3)], rows = () => [...s.root.querySelectorAll('.perches button')];
@@ -115,7 +110,7 @@ const players = {
     };
   },
   'wrong-number'(s, seed, how) {
-    const d = [...String(caller(mulberry(seed)).price)], bad = [d[1], d[0], d[2], d[3]]; let put = 0, on = null;
+    const d = [...String(s.items[0].price)], bad = [d[1], d[0], d[2], d[3]]; let put = 0, on = null;
     return () => {
       const live = s.q('.calls .live'); if (!live) { s.button()?.click(); return; }
       if (on !== live) { on = live; put = 0; }
@@ -125,7 +120,7 @@ const players = {
   },
   // The floors to get wrong.
   'going-up'(s, seed, how) {
-    const line = ride(mulberry(seed), s.opts.price).map(i => i.price); let i = 0;
+    const line = s.items.map(i => i.price); let i = 0;
     return () => { if (s.ctl.querySelector('.n2')) { i++; const more = line[i] > line[i - 1]; s.button(how.includes(i) ? (more ? 'Less' : 'More') : (more ? 'More' : 'Less')).click(); } else s.button()?.click(); };
   },
   // full: within ten cents, in two squeezes. near: within a dollar. short: a long way off. over: over.
@@ -175,8 +170,7 @@ export async function play(id, seed, how, { dt = 1 / 60, eyes, ...opts } = {}) {
   for (let i = 0; !over; i++) { if (i > 5000) throw new Error(`${id} (${how}) never ended: ${s.said.at(-1)}`); s.look(); s.player(); await Promise.race([ran, breath()]); }
   s.close();
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
-  const rnd = mulberry(seed), dealt = { gumdrop: () => deal(rnd, opts.price), 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
-  return { ...r, settled, moves, said: s.said, told: s.told, start: s.start, shown: s.shown, tune: heard.at(-2), ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+  return { ...r, settled, moves, said: s.said, told: s.told, start: s.start, shown: s.shown, tune: heard.at(-2), ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: s.items.map(i => ({ id: i.item.id, price: i.price })) };
 }
 // What's wrong with the screen, by where everything on it has ended up. The page is as tall as the window, so what doesn't
 // fit isn't off the end of it: it's under the bar or the announcer, or on top of its neighbor. `still` is the picture that

@@ -1,5 +1,5 @@
 // Measure Up: a hook runs up and down a tape measure marked in dollars. Lock it when the price is between its jaws.
-import { r, c, l, p, PAL } from '../items.js';
+import { draw, r, c, l, p, PAL } from '../items.js';
 import { card, reveal, money, h, control, when, wins } from '../stage.js';
 import { exp, ln } from '../rng.js';
 import * as sound from '../sound.js';
@@ -13,6 +13,8 @@ export function layout(price, rnd) {
 }
 // Where the hook is, 0 to 1 and back, after t passes.
 export const swing = t => { const k = t % 2; return k < 1 ? k : 2 - k; };
+// And where its jaws open then, in dollars, to the nearest ten.
+export const hooked = ({ lo, hi, jaw }, t) => Math.round((lo + swing(t) * (hi - lo - jaw)) / 10) * 10;
 const LATE = 150; // ms: how far back a lock can reach
 const tiers = ['grand'], not = ['car', 'pickup', 'camper', 'boat'];
 export default {
@@ -21,8 +23,9 @@ export default {
   rules: ['One prize, and a tape measure marked in dollars instead of inches.', 'The hook slides up the tape and back. Press Lock when you think the price is between its jaws.', 'You get two locks. Miss the first and you’ll hear which way the price is. Catch it with either and the prize is yours.'],
   leaving: 'Leave before you lock it, and the hook sets off again.',
   layout, swing, tiers, not, timed: true,
+  deal(rnd, price) { const things = draw(rnd, 1, tiers, { not, price }); return { things, ...layout(things[0].price, rnd) }; },
   async play(s) {
-    const it = s.draw(1, tiers, { not })[0], { lo, hi, jaw } = layout(it.price, s.rnd);
+    const { things: [it], ...tape } = this.deal(s.rnd, s.opts.price), { lo, hi, jaw } = tape;
     const X = v => 14 + (v - lo) / (hi - lo) * 312, wide = X(lo + jaw) - X(lo), ticks = [];
     const big = [100, 200, 500, 1000, 2000].find(b => (hi - lo) / b <= 6) || 5000;
     for (let v = Math.ceil(lo / (big / 5)) * (big / 5); v <= hi; v += big / 5) ticks.push(v % big ? l(`M${X(v)} 40 v10`, PAL.K, 1.4) : l(`M${X(v)} 40 v18`, PAL.K, 2) + `<text x="${X(v)}" y="76" font-size="13" font-weight="800" text-anchor="middle" fill="${PAL.K}">${v >= 1000 ? `${v / 1000}K` : v}</text>`);
@@ -33,7 +36,7 @@ export default {
     const point = hue => { const x = X(it.price); marks.innerHTML = `<g class="here">${l(`M${x} 40 V86`, PAL.W, 6)}${l(`M${x} 40 V86`, hue, 3)}<path d="M${x} 44 l-14 -22 h8 v-14 h12 v14 h8Z" fill="${hue}" stroke="${PAL.W}" stroke-width="3" stroke-linejoin="round"/></g>`; };
     let t = 0, from = lo;
     // The hook, t passes along.
-    const put = () => { const at = lo + swing(t) * (hi - lo - jaw); from = Math.round(at / 10) * 10; hook.setAttribute('transform', `translate(${X(at)} 0)`); reading.textContent = `${money(from)} to ${money(from + jaw)}`; };
+    const put = () => { const at = lo + swing(t) * (hi - lo - jaw); from = hooked(tape, t); hook.setAttribute('transform', `translate(${X(at)} 0)`); reading.textContent = `${money(from)} to ${money(from + jaw)}`; };
     const run = async go => {
       let locked = Infinity, clicks = 0;
       const b = h('<button type="button" class="btn big main">Lock</button>'), lock = ev => { ev.preventDefault(); locked = Math.min(locked, Math.max(when(ev), performance.now() - LATE)); s.hurry?.(); };

@@ -11,6 +11,9 @@ import goingUp from './going-up.js';
 import fillErUp from './fill-er-up.js';
 import movingDay from './moving-day.js';
 
+// What each has: a name, a drawing and its rules, and
+//   deal(dice, prices, truck)   what's on its shelves (`things`) and everything else its dice settle, before anybody plays
+//   play(stage)                 the game itself
 export const GAMES = [paddleUp, gumdrop, highWater, boilingPoint, paperOrPlastic, measureUp, peckingOrder, wrongNumber, goingUp, fillErUp, movingDay];
 export const game = id => GAMES.find(g => g.id === id);
 // The games a prize can be won at, by the shelves each game gives prizes from (its tiers) and what it leaves on them (not).

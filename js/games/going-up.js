@@ -32,8 +32,9 @@ export default {
   rules: ['You’re in a department-store elevator, and the last price is showing.', 'Say if the next thing costs more or less than that. Right goes up a floor, and every floor is $50.', 'The cable takes one wrong answer. The second one and it goes. Reach the roof, ten floors up, and you keep the dearest thing you saw.'],
   // What the dearest thing on the way up can be. The rest are never that, or once in thousands of rides.
   ride, WRONG, tiers: ['handy', 'good', 'grand'], not: ['jigsaw', 'car', 'pickup', 'camper', 'boat'],
+  deal: (rnd, price) => ({ things: ride(rnd, price) }),
   async play(s) {
-    const line = ride(s.rnd, s.opts.price);
+    const line = this.deal(s.rnd, s.opts.price).things;
     s.set.replaceChildren(h(`<div class="lift"><div class="shaft"><ol>${NAMES.map((n, i) => `<li><i>${i || 'L'}</i>${n}</li>`).reverse().join('')}</ol><div class="cable"></div><div class="car"><span></span></div></div><div class="doors"><div class="was"></div><div class="next"></div></div></div>`));
     const [shaft, was, next] = ['.shaft', '.was', '.next'].map(q => s.set.querySelector(q)), car = s.set.querySelector('.car'), cable = s.set.querySelector('.cable');
     let floor = 0, wrong = 0, i = 1;
