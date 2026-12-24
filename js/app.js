@@ -14,7 +14,7 @@ const fresh = () => (Math.random() * 2 ** 32) >>> 0;
 let stage = null, going = null, again = null;
 
 const go = to => { if (location.hash === to) route(); else location.hash = to; };
-const bar = (title, right = '') => `<header class="bar"><a class="back" href="#" aria-label="Back to the floor">‹</a><h1>${title}</h1><span class="right">${right}</span></header>`;
+const bar = (title, right = '') => `<header class="bar"><a class="back" href="#" aria-label="Back to the floor">‹</a><h1${title.length > 16 ? ' class="long"' : ''}>${title}</h1><span class="right">${right}</span></header>`;
 function screen(html, cls) {
   stage?.close(); stage = null; again = null;
   app.className = cls; app.replaceChildren(...h(`<div>${html}</div>`).childNodes);
@@ -26,8 +26,8 @@ const redraw = () => { const y = scrollY; again?.(); scrollTo(0, y); };
 function todayLine() {
   const t = current('today'), d = store.day();
   if (!t.at && !t.playing) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
-  if (t.over) return ['Today’s show', `${t.marks.join('')} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
-  return ['Today’s show', `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''}, with ${whole(t.total)} so far.`, 'Back to it'];
+  if (t.over) return [title(t), `${t.marks.join('')} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
+  return [title(t), `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''}, with ${whole(t.total)} so far.`, 'Back to it'];
 }
 function floor() {
   const d = store.get(), own = ITEMS.filter(i => d.garage[i.id]).length, [a, b, c] = todayLine();
@@ -83,6 +83,8 @@ function solo(g) {
 }
 
 // ---- the show
+// Today's by name, or by its date once that has gone by.
+const title = s => (!s.today ? 'The show' : s.today === store.day() ? 'Today’s show' : `${store.dayName(s.today)}’s show`);
 const strip = s => `<ol class="strip" aria-label="Part ${Math.min(5, s.at + 1)} of 5">${lineup(s.seed).map((x, i) => `<li class="${i < s.at ? 'done' : i === s.at ? 'now' : ''}">${i < s.at ? s.marks[i] : icon(game(x.id))}</li>`).join('')}</ol>`;
 // While a part is being played its tab holds a lock, which the browser drops when the tab goes, however it goes. So
 // another tab can tell a part that's still being played from one that's been walked out of.
@@ -117,24 +119,25 @@ function elsewhere(s) {
   document.getElementById('take').onclick = () => { const slot = slotOf(s); settle({ slot, seed: s.seed, id: s.playing }, null); onward(slot, s); };
 }
 function nextPart(s) {
-  const { game: g, seed } = part(s), slot = slotOf(s);
+  const { game: g } = part(s), slot = slotOf(s);
   titleCard(g, {
     over: whole(s.total), action: s.at ? 'Next up' : 'Start the show', head: strip(s),
     then: async () => {
       const now = current(slot, s);
-      if (moved(s, now)) { draw(now); return; }
+      // Another tab has taken the show further. (If it's only that a new day's show is up, that's the one that starts.)
+      if (now.at || now.playing) { if (moved(s, now)) { draw(now); return; } } else s = now;
       const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), free };
       let after = null;
-      const r = await run(g, seed, whole(s.total), { show: true, grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
+      const r = await run(g, part(s).seed, whole(s.total), { show: true, grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
       if (!after) { onward(slot, s); return; }
-      screen(`${bar(s.today ? 'Today’s show' : 'The show', whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
+      screen(`${bar(title(s), whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
       document.getElementById('next').onclick = () => onward(slot, after);
     },
   });
 }
 function curtain(s) {
   const d = store.get();
-  screen(`${bar(s.today ? 'Today’s show' : 'The show')}<main class="result curtain good"><h2>That’s the show</h2><p class="marks">${s.marks.join(' ')}</p><p class="sum">${whole(s.total)}</p><p>${s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today && d.streak > 1 ? ` ${d.streak} days in a row.` : ''}</p>
+  screen(`${bar(title(s))}<main class="result curtain good"><h2>That’s the show</h2><p class="marks">${s.marks.join(' ')}</p><p class="sum">${whole(s.total)}</p><p>${s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today && d.streak > 1 ? ` ${d.streak} days in a row.` : ''}</p>
     ${s.prizes.length ? `<ul class="won small">${s.prizes.map(x => `<li>${picture(byId[x.id])}<b>${byId[x.id].name}</b>${tag(money(x.price))}</li>`).join('')}</ul>` : ''}
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p></main>`, 'card');
   sound.win(true);
@@ -159,8 +162,10 @@ function route() {
   document.title = game(to) ? `${game(to).name} · Going Rate` : 'Going Rate';
 }
 addEventListener('hashchange', route);
-// Past midnight with the floor showing: a new show is up.
-document.addEventListener('visibilitychange', () => { if (!document.hidden && app.className === 'floor') redraw(); });
+// Back after a while: past midnight a new show is up, on the floor and on the first card of today's.
+const back = () => { if (!document.hidden) { look(); redraw(); } };
+document.addEventListener('visibilitychange', back);
+addEventListener('pageshow', ev => { if (ev.persisted) back(); });
 document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); go(a.getAttribute('href')); } });
 store.onChange(() => { look(); redraw(); });
 // A part left by a tab that's gone is settled before anything's drawn. If another tab still has it, that's not waited for.

@@ -52,6 +52,33 @@ const parts = {
     await b.waitForFunction(() => !/another tab/.test(document.querySelector('.ticket.today').textContent));
     const t = (await saved(b)).today; assert.equal(t.at, 1); assert.deepEqual(t.marks, ['⬛']);
   },
+  async 'a first card left up overnight plays the new day'(p, c) {
+    const card = () => p.locator('.strip').innerHTML(), wake = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await c.clock.setFixedTime(new Date('2026-12-24T22:00')); await p.goto(`${base}#today`); await now(p, '#play'); const eve = await card();
+    // Back to it in the morning: the card has changed.
+    await c.clock.setFixedTime(new Date('2026-12-25T08:00')); await wake(); assert.notEqual(await card(), eve);
+    // Never away, and pressed after midnight.
+    await c.clock.setFixedTime(new Date('2026-12-26T00:01')); await p.click('#play'); await now(p, '.lot');
+    assert.equal((await saved(p)).today.today, '2026-12-26');
+  },
+  async 'a show that runs past midnight is finished, under its own date'(p, c) {
+    await c.clock.setFixedTime(new Date('2026-12-24T23:58')); await p.goto(`${base}#today`);
+    await p.click('#play'); await playOn(p, '#next'); assert.equal(await text(p, '.bar h1'), 'Today’s show'); await p.click('#next'); await now(p, '#play');
+    await c.clock.setFixedTime(new Date('2026-12-25T00:02')); await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
+    for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); assert.equal(await text(p, '.bar h1'), 'December 24’s show'); await p.click('#next'); }
+    assert.equal(await text(p, '.bar h1'), 'December 24’s show');
+    const s = await saved(p); assert.equal(s.lastDay, '2026-12-24'); assert.equal(s.shows, 1);
+    await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /^Five games/);
+  },
+  async 'a clock put back shows the day that’s been played'(p, c) {
+    await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
+    await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 2, streak: 2, lastDay: '2026-12-24', today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, total: 5200, marks: ['🟩', '🟩', '🟩', '🟩', '🟩'], prizes: [], grade: 1, playing: '', over: true, filed: true } })));
+    await p.reload(); assert.match(await text(p, '.ticket.today p'), /A new one at midnight/);
+    await c.clock.setFixedTime(new Date('2026-12-23T18:00')); await p.reload();
+    assert.match(await text(p, '.ticket.today'), /December 24’s show 2 days in a row.*\$5,200\. A new one on December 25\./);
+    await p.click('.ticket.today'); await now(p, '.curtain'); assert.equal((await saved(p)).shows, 2);
+  },
 };
 // Every game counts as soon as it's settled: at the last button it's on the record, and nothing after that changes it.
 const GAMES = ['paddle-up', 'gumdrop', 'high-water', 'boiling-point', 'paper-or-plastic', 'measure-up', 'pecking-order', 'wrong-number', 'going-up', 'fill-er-up', 'moving-day'];

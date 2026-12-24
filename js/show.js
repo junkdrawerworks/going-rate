@@ -36,9 +36,9 @@ const ahead = (a, day) => a > day && store.daysTo(day, a) <= 7;
 // that's been played isn't offered twice.
 export function current(slot, s) {
   const t = store.get()[slot];
-  if (slot === 'other') return t || s || newShow((Math.random() * 2 ** 32) >>> 0);
+  if (slot === 'other') return t || (s && !s.at ? s : newShow((Math.random() * 2 ** 32) >>> 0));
   const day = store.day();
-  return t && (t.today === day || ahead(t.today, day) || t.seed === s?.seed) ? t : s?.today === day ? s : newShow(`day ${day}`, day);
+  return t && (t.today === day || ahead(t.today, day) || t.seed === s?.seed) ? t : newShow(`day ${day}`, day);
 }
 export const moved = (s, t) => s.seed !== t.seed || s.at !== t.at || s.playing !== t.playing || s.over !== t.over;
 // The next part begins. `id` names this go at it.
