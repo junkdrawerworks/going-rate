@@ -125,7 +125,7 @@ export function outgoing(d, day, resting = '') {
 }
 const plain = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), list = x => (Array.isArray(x) ? x : []);
 const each = (x, fn) => { const out = {}; for (const [k, v] of Object.entries(plain(x))) { if (k in Object.prototype) continue; const y = fn(v, k); if (y) out[k] = y; } return out; };
-const sum = v => (typeof v === 'number' && v > 0 && v < 1e12 ? v : 0), count = v => Math.floor(sum(v)), score = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const sum = v => (typeof v === 'number' && v > 0 && v < 1e12 ? v : 0), count = v => Math.floor(sum(v)), time = v => (Number.isSafeInteger(v) && v > 0 ? v : 0), score = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const isDay = v => typeof v === 'string' && DAY.test(`day ${v}`) && Number.isFinite(nth(v)), isSeed = k => (DAY.test(k) ? isDay(k.slice(4)) : /^\d{1,10}$/.test(k) && +k < 2 ** 32 && String(+k) === k), isId = k => typeof k === 'string' && /^[\w-]{1,40}$/.test(k);
 const MARKS = ['🟩', '🟨', '🟥', '⬛'];
 function show(s, k) {
@@ -133,7 +133,7 @@ function show(s, k) {
   if (!isSeed(k) || s.players || String(s.seed) !== k || at > 5 || marks.length !== at) return null;
   return {
     seed: day ? k : +k, today: day, at, total: sum(s.total), marks, prizes: list(s.prizes).filter(x => isId(x?.id) && sum(x.price)).map(({ id, price, first }) => ({ id, price, ...(first && { first: true }) })), grade: count(s.grade),
-    playing: '', moves: at < 5 && Array.isArray(s.moves) ? s.moves : null, draft: at < 5 ? s.draft ?? null : null, left: isId(s.left) ? s.left : '', over: at === 5, n: count(s.n), redo: count(s.redo), when: count(s.when),
+    playing: '', moves: at < 5 && Array.isArray(s.moves) ? s.moves : null, draft: at < 5 ? s.draft ?? null : null, left: isId(s.left) ? s.left : '', over: at === 5, n: count(s.n), redo: count(s.redo), when: time(s.when),
     ...(score(s.beat) != null && { beat: s.beat }), ...(typeof s.print === 'string' && /^\w{7}$/.test(s.print) && { print: s.print }), ...(s.filed && { filed: true }), ...(s.again && { again: true }), ...(s.bowed && { bowed: true }),
     ...(list(s.regulars).length === 3 && s.regulars.every(v => score(v) != null) && { regulars: s.regulars }),
   };

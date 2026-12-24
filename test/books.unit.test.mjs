@@ -34,6 +34,12 @@ test('a show goes on from the device that’s furthest along, and its closing ta
   const x = put(empty(), 3, { seed: 7, today: '', when: 5 }), y = put(empty(), 1, { seed: 8, today: '', when: 6 }), both = merge(x, y, DAY); assert.equal(other(both).seed, 8);
   entry(both, 8).x = 1; delete both.on[8]; const after = merge(y, both, DAY); assert.deepEqual(Object.keys(after.on), ['7']); assert.equal(other(merge(after, put(empty(), 0, { seed: 8, today: '', n: 1, when: 7 }), DAY)).seed, 8);
 });
+test('which show was played last, and which copy of one is the later, gets through the file', () => {
+  const at = Date.parse('2026-12-24T12:00'), prize = id => ({ prizes: [{ id, price: 9 }] });
+  let a = put(put(empty(), 1, { seed: 7, today: '', when: at }), 1, { when: at, ...prize('tent') }), b = put(put(empty(), 1, { seed: 8, today: '', when: at + 6e4 }), 1, { when: at + 6e4, ...prize('eggs') }), drive;
+  for (let i = 0; i < 2; i++) { [a, drive] = sync(a, drive); [b, drive] = sync(b, drive); }
+  for (const d of [a, b]) { assert.equal(other(d).seed, 8); assert.equal(latest(d, DAY).prizes[0].id, 'eggs'); } assert.equal(settled(a), settled(b));
+});
 test('a part that’s being played is left alone here, and goes in the file as it was when it began', () => {
   const a = put(empty(), 1, { playing: 'me', moves: [4, 5, 37], from: 2, draft: [1] }), sent = file(a).on[seed]; assert.deepEqual([sent.moves, sent.draft, sent.playing], [[4, 5], null, '']);
   assert.deepEqual(outgoing(a, DAY, 'me').on[seed].moves, [4, 5, 37]); assert.equal(file(put(empty(), 1, { playing: 'me', moves: [], from: 0 })).on[seed].moves, null);
