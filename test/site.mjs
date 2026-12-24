@@ -38,6 +38,9 @@ export async function site() {
 export const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('going-rate.v1')));
 export const text = (p, sel) => p.locator(sel).first().textContent({ timeout: 3000 });
 
+// Enter, for a pad that's still waiting for a number. A game can end while one is being typed, and a real Enter would press
+// the button that turns up.
+const enter = () => { if (document.querySelector('.pad:not(.idle)')) dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); };
 // A player who presses whatever there is to press, until `stop` is on the screen.
 export async function playOn(p, stop) {
   let lo = 80, hi = 999, turns = 0;
@@ -51,7 +54,7 @@ export async function playOn(p, stop) {
     assert.ok(now.over[0] <= 0 && now.over[1] <= 0, `it doesn't fit the screen: ${now.over} with "${now.say}"`);
     const range = now.say.match(/Between \$(\d+) and \$(\d+)/); if (range) [lo, hi] = [+range[1], +range[2]];
     if (now.say.startsWith('And this one')) [lo, hi] = [80, 999];
-    if (now.pad) { for (const d of String(now.three ? Math.round((lo + hi) / 2) : 30)) await p.keyboard.press(d); await p.keyboard.press('Enter'); await p.waitForTimeout(30); }
+    if (now.pad) { for (const d of String(now.three ? Math.round((lo + hi) / 2) : 30)) await p.keyboard.press(d); await p.evaluate(enter); await p.waitForTimeout(30); }
     else if (now.hold) { const b = await p.locator('.hold').boundingBox().catch(() => null); if (!b) continue; await p.mouse.move(b.x + b.width / 2, b.y + 20); await p.mouse.down(); await p.waitForTimeout(90); await p.mouse.up(); await p.waitForTimeout(60); }
     else if (now.pick) await p.locator('.pickme').first().click({ timeout: 2000 }).catch(() => {});
     else if (now.dialling) { const d = now.phone[turns++ % 4]; await p.keyboard.press(d); await p.waitForTimeout(60); }
