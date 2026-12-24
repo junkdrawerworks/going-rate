@@ -1,6 +1,8 @@
 // What's kept, and when, in Chromium:  node test/keeping.e2e.mjs [part of a name]  (needs Playwright)
 import assert from 'node:assert/strict';
-import { site, saved, text, playOn, press } from './site.mjs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { root, site, saved, text, playOn, press } from './site.mjs';
 
 const { base, phone, problems, close } = await site();
 const now = (p, sel) => p.waitForSelector(sel, { timeout: 5000 });
@@ -281,6 +283,27 @@ parts['the way back walks out of a part once, and the show starts the floor from
 };
 parts['an address that isn’t a page is the floor, and says so'] = async p => {
   for (const to of ['__proto__', 'constructor', 'nope']) { await p.goto(`${base}#${to}`); await now(p, '.hero'); await p.waitForFunction(() => document.title === 'Going Rate', null, { timeout: 3000 }); }
+};
+parts['the shortcuts on the icon open what they say'] = async p => {
+  const { shortcuts } = JSON.parse(await readFile(join(root, 'manifest.webmanifest'), 'utf8'));
+  for (const { name, url } of shortcuts) { await p.goto('about:blank'); await p.goto(new URL(url, base).href); await p.waitForFunction(name => document.title === `${name} · Going Rate`, name, { timeout: 3000 }).catch(() => assert.fail(`"${name}" opens ${p.url()}`)); assert.equal(await p.locator('.hero').count(), 0); }
+};
+parts['Back out of a game and Forward into it is its card, with nothing left running'] = async p => {
+  // Frames asked for since the last time of asking, and what a game still has listening to the window.
+  await p.addInitScript(() => {
+    globalThis.frames = 0; const ask = requestAnimationFrame; globalThis.requestAnimationFrame = f => { globalThis.frames++; return ask(f); };
+    globalThis.heard = new Set(); const add = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (type, fn, o) { if ((this === window || this === document) && o?.signal && !o.signal.aborted) { const it = [type]; globalThis.heard.add(it); add.call(o.signal, 'abort', () => globalThis.heard.delete(it)); } return add.call(this, type, fn, o); };
+  });
+  const still = async what => { await p.waitForTimeout(60); await p.evaluate(() => { globalThis.frames = 0; }); await p.waitForTimeout(250); assert.deepEqual(await p.evaluate(() => [globalThis.frames, [...globalThis.heard].join()]), [0, ''], `${what}: something's still running`); };
+  await p.goto(base); await now(p, '.hero');
+  const middle = { 'measure-up': () => now(p, '.reading:not(:empty)'), 'boiling-point': async () => { await p.keyboard.type('85'); await p.keyboard.press('Enter'); await now(p, '.tries li'); }, 'paddle-up': async () => { const b = await p.locator('.hold').boundingBox(); await p.mouse.move(b.x + 50, b.y + 20); await p.mouse.down(); await now(p, '.paddles .down'); }, 'wrong-number': async () => { await p.locator('.spot:not(.dead)').first().click(); } };
+  for (const [id, play] of Object.entries(middle)) {
+    await p.locator(`.g-${id}`).click(); await press(p, '#play'); await now(p, '.stage'); await play(); assert.ok(await p.evaluate(() => globalThis.heard.size));
+    await p.goBack(); await now(p, '.hero'); await still(`${id}, back on the floor`); await p.mouse.up();
+    await p.goForward(); await now(p, '#play'); assert.equal(await text(p, '.bar h1'), await text(p, '.title h2')); assert.equal(await p.locator('.stage').count(), 0); await still(`${id}, on its card again`);
+    await press(p, '#play'); await now(p, '.stage'); await p.click('.back'); await now(p, '.hero');
+  }
+  assert.deepEqual((await saved(p))?.games ?? {}, {}); // and nobody was charged with a go they didn't finish
 };
 parts['the garage keeps its way out in sight, and nothing tabbed to is behind it'] = async p => {
   for (const [width, height] of [[390, 844], [844, 390]]) {

@@ -154,6 +154,16 @@ const floor = async (p, what) => { await p.waitForFunction(() => document.queryS
   await f.locator('.g-gumdrop').click(); await f.locator('#play').click(); await f.locator('.stage .pickme').first().waitFor(); await f.locator('.back').click(); await f.locator('.hero').waitFor();
   assert.deepEqual(errors, []); await c.close();
 }
+// A release that comes in the middle of a lot leaves the lot where it was, and it plays on to the end.
+const takes = p => p.waitForFunction(async () => (await (await caches.match('js/app.js'))?.text())?.includes('the next release'), null, { timeout: 10000, polling: 200 });
+{
+  const c = await browser.newContext({ viewport: TALL, hasTouch: true }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message)); await p.addInitScript(() => { globalThis.GOING_RATE_FAST = 10; });
+  await p.goto(base); await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
+  await p.click('.ticket.today'); await press(p, '#play'); await p.waitForSelector('.lot'); await p.evaluate(() => { document.querySelector('.lot').dataset.mine = 1; });
+  release = true; await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); }); await takes(p);
+  assert.equal(await p.locator('.lot[data-mine]').count(), 1, 'the lot went when the release came'); await playOn(p, '#next');
+  assert.deepEqual([(await saved(p)).today.at, (await saved(p)).today.marks.includes('⬛')], [1, false]); assert.deepEqual(errors, []); release = false; await c.close();
+}
 // The page opened from a link with a query string (a shared link's ?fbclid=…) is kept in the copy under its plain
 // address: see the release below.
 await page.goto(base + '?x=1');
