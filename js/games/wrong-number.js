@@ -33,17 +33,50 @@ export default {
       <svg class="dial" viewBox="0 0 200 200" role="group" aria-label="Dial">${c(100, 100, 98, PAL.R)}${c(100, 100, 90, PAL.W)}${holes.map(([d, x, y]) => `<text x="${x}" y="${y + 7}" font-size="20" font-weight="800" text-anchor="middle" class="num" fill="${mixed.includes(d) ? PAL.K : '#d9cdb4'}">${d}</text>`).join('')}
       <g class="wheel"><path fill-rule="evenodd" fill="#2b171026" d="M100 10 a90 90 0 1 0 .01 0Z ${holes.map(([, x, y]) => `M${x} ${y - 16} a16 16 0 1 0 .01 0Z`).join(' ')}"/>${holes.map(([d, x, y]) => `<circle class="hole ${mixed.includes(d) ? '' : 'dead'}" cx="${x}" cy="${y}" r="16.500"/>`).join('')}</g>${c(100, 100, 34, PAL.O)}<text x="100" y="107" font-size="19" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">$?</text>${l('M184 153 Q170 153 164 143', PAL.K, 9)}${l('M184 153 Q170 153 164 143', PAL.S, 5)}
       ${holes.map(([d, x, y]) => `<circle class="spot ${mixed.includes(d) ? '' : 'dead'}" data-d="${d}" cx="${x}" cy="${y}" r="15.800" ${mixed.includes(d) ? `tabindex="0" role="button" aria-label="${d}"` : ''}/>`).join('')}</svg></div>`));
-    const wheel = s.set.querySelector('.wheel'), calls = [...s.set.querySelectorAll('.calls li')];
+    const dial = s.set.querySelector('.dial'), wheel = s.set.querySelector('.wheel'), calls = [...s.set.querySelectorAll('.calls li')];
     // The wheel turns under the fingers, so what's tapped is a ring of spots that stay where they are. A call's digits are
     // taken as fast as they come, each once, and dialed one after another. Between calls there's nothing to take them.
     const nums = [...s.set.querySelectorAll('.num')], spots = [...s.set.querySelectorAll('.spot:not(.dead)')];
-    let taken = null, ring = null;
+    let taken = null, ring = null, at = 0, busy = false; // where the wheel is, and whether it's turning by itself
     const fade = () => { for (const o of spots) o.setAttribute('aria-disabled', taken.includes(+o.dataset.d)); for (const x of nums) x.classList.toggle('used', taken.includes(+x.textContent)); };
-    const tell = d => { if (!taken || taken.length > 3 || taken.includes(d)) return; taken.push(d); fade(); ring(); };
-    spots.forEach(o => { s.press(o, () => tell(+o.dataset.d)); s.listen(o, 'keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tell(+o.dataset.d); } }); });
+    const tell = d => { if (!taken || taken.length > 3 || taken.includes(d)) return false; taken.push(d); if (s.line.textContent !== line) s.say(line); fade(); ring(); return true; };
+    const turned = v => { at = v; wheel.setAttribute('transform', `rotate(${v} 100 100)`); };
+    const run = async (to, secs, heard, ease) => { busy = true; await s.glide(at, to, secs, v => { turned(v); heard?.(v); }, ease); busy = false; };
+    // Or turn it: from a digit clockwise to the stop, and let go. The wheel follows one finger, once that has gone far enough
+    // not to be a tap, and only while it isn't turning by itself.
+    const NEAR = 25, spin = { by: null }; let back = Promise.resolve(), line = '', stray = false;
+    const say = text => { line = text; s.say(text); };
+    // Where a finger is round the dial's middle, in degrees from the top, and how far out.
+    const round = ev => { const m = dial.getScreenCTM(), x = ev.clientX - m.a * 100 - m.e, y = ev.clientY - m.d * 100 - m.f; return { deg: Math.atan2(x, -y) * 180 / Math.PI, r: Math.hypot(x, y), hub: 20 * m.a }; };
+    const px = () => spin.went * Math.PI / 180 * spin.r;
+    const grab = (o, ev) => {
+      const d = +o.dataset.d; if (ev.button > 0 || (spin.by != null && !ev.isPrimary)) return;
+      spin.by = null; stray = false; if (!taken || taken.length > 3 || taken.includes(d) || s.early()) return;
+      const { deg, r } = round(ev); Object.assign(spin, { by: ev.pointerId, o, d, was: deg, r, went: 0, turning: false });
+    };
+    const follow = ev => {
+      if (spin.by !== ev.pointerId) return;
+      const { deg, r, hub } = round(ev); if (r < hub) return; // too near the middle to say which way
+      spin.went += (deg - spin.was + 540) % 360 - 180; spin.was = deg;
+      if (!spin.turning && Math.abs(px()) > 8) { spin.turning = true; try { spin.o.setPointerCapture(spin.by); } catch { /* a made-up pointer */ } }
+      if (spin.turning && !busy) turned(Math.max(0, Math.min(turn(spin.d), spin.went)));
+    };
+    const loose = (ev, meant) => {
+      if (spin.by !== ev.pointerId) return;
+      // A tap counts as the finger lifts, because after a turn a phone can swallow the next click. One that only slipped is a tap.
+      const far = spin.turning && Math.abs(px()) >= 16, tap = spin.turning ? !far : document.elementFromPoint(ev.clientX, ev.clientY) === spin.o;
+      spin.by = null; stray = true; // the click that follows isn't another
+      if (meant && (tap || (far && spin.went >= turn(spin.d) - NEAR)) && tell(spin.d)) return;
+      if (at && !busy) back = run(0, .2);
+      if (meant && far && taken?.length < 4) s.say(spin.went < 0 ? 'It turns the other way, round to the stop.' : 'Take it all the way round to the stop.');
+    };
+    s.listen(window, 'pointermove', follow); s.listen(window, 'pointerup', ev => loose(ev, true)); s.listen(window, 'pointercancel', ev => loose(ev, false));
+    spots.forEach(o => {
+      s.listen(o, 'pointerdown', ev => grab(o, ev)); s.press(o, ev => { if (!ev.detail || !stray) tell(+o.dataset.d); });
+      s.listen(o, 'keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tell(+o.dataset.d); } });
+    });
     s.listen(window, 'keydown', ev => { if (/^\d$/.test(ev.key) && mixed.includes(+ev.key)) tell(+ev.key); });
-    const turned = v => wheel.setAttribute('transform', `rotate(${v} 100 100)`);
-    s.say(`Your digits are ${mixed.join(',\u00a0')}. Tap them on the dial.`);
+    say(`Your digits are ${mixed.join(',\u00a0')}. Tap them on the dial, or turn it.`);
     for (let n = 0; n < CALLS; n++) {
       const cells = [...calls[n].children]; calls[n].classList.add('live');
       let got = taken = [], put = 0; fade();
@@ -59,9 +92,9 @@ export default {
           const b = h('<button type="button" class="btn plain">Hang up and start over</button>'), row = h('<div class="row n1"></div>');
           row.append(b); s.ctl.append(row); s.press(b, again);
         }
-        const d = call[put], far = turn(d); let heard = 0;
-        await s.glide(0, far, .16 + far / 1500, turned);
-        await s.glide(far, 0, .1 + far / 600, v => { turned(v); const k = clicks(d, v); if (k !== heard) { heard = k; sound.tick(.18, 2200); } }, k => k);
+        const d = call[put], all = turn(d); let heard = 0; await back;
+        await run(all, .16 + Math.abs(all - at) / 1500); // a wheel that was turned by hand is there already, or nearly
+        await run(0, .1 + all / 600, v => { const k = clicks(d, v); if (k !== heard) { heard = k; sound.tick(.18, 2200); } }, k => k);
         if (call !== got) continue; // hung up on it
         cells[put].textContent = d; cells[put].classList.add('in'); put++; mark();
       }
@@ -73,7 +106,7 @@ export default {
         return s.finish('Hang up', { won: true, items: [it], score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: `Through on call ${n + 1}.` });
       }
       const k = ok.filter(Boolean).length;
-      if (!n) s.say(`${k ? `${k} in the right place` : 'None in the right place'}. One more call.`);
+      if (!n) say(`${k ? `${k} in the right place` : 'None in the right place'}. One more call.`);
     }
     reveal(s.set, it.price, false); sound.lose(); s.say(`Wrong number. It was ${money(it.price)}.`);
     return s.finish('Hang up', { won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` });

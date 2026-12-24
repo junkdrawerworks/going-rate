@@ -76,6 +76,14 @@ async function play({ id, habit, fps, n, seed }) {
       const o = habit === 'two fingers' && R() < .5 && any(all('.ctl button:not([disabled], .idle *), .pickme, .spot:not(.dead), .lawn button').filter(seen));
       if (o) { const [a, b] = somewhere(o); down(a, b, 2); later(30 + R() * 120, () => up(a, b, 2)); }
     };
+    // Round the dial with a finger from a digit: the right way or not, to the stop, past it or not that far.
+    const turn = o => {
+      const b = q('.dial').getBoundingClientRect(), [mx, my, r] = [b.left + b.width / 2, b.top + b.height / 2, b.width * .34], from = 60 - 30 * (o.dataset.d - 1), far = (120 - from) * (R() * 1.6 - .3), ms = 150 + R() * 600;
+      const at = k => { const v = (from + far * k) * Math.PI / 180; return [mx + r * Math.sin(v), my - r * Math.cos(v)]; }, move = k => { if (downs[1]) fire(downs[1], 'pointermove', ...at(k), 1); };
+      down(...at(0), 1); for (let k = 1; k <= 8; k++) later(ms * k / 9, () => move(k / 8));
+      later(ms, () => { if (downs[1] && R() < .1) { fire(downs[1], 'pointercancel', ...at(1), 1); delete downs[1]; } else up(...at(1), 1); }); next = V.t + ms + R() * 300;
+    };
+    let held = V.t;
     while (true) {
       await V.frame(1000 / fps);
       if (q('#again')) { out.played++; break; }
@@ -86,6 +94,7 @@ async function play({ id, habit, fps, n, seed }) {
       out.quietest = Math.max(out.quietest, V.t - last);
       if (V.t - last > 4000) { wrong('nothing to press and nothing happening for 4 seconds'); break; }
       if (V.t - start > 900000) { wrong('still going after 15 minutes'); break; }
+      if (Object.keys(downs).length || !q('.last')) held = V.t; else if (V.t - held > 500 && q('.wheel') && !/^rotate\(0 /.test(q('.wheel').getAttribute('transform'))) { wrong('the dial never came back'); break; }
       if (V.t > quit) {
         await go('#garage'); for (let k = 0; k < 90; k++) await V.frame(33);
         changed(); for (let k = 0; k < 30; k++) await V.frame(33);
@@ -115,7 +124,7 @@ async function play({ id, habit, fps, n, seed }) {
         if (keys) { key('ArrowLeft'); key(' '); key(' ', 'keyup'); continue; }
         down(x, y, 1); if (habit === 'two fingers') { later(20, () => down(b.left + 40, y, 2)); later(60, () => up(b.left + 40, y, 2)); }
         later(100 + R() * 500, () => { const el = downs[1]; if (el && R() < .1) { fire(el, 'pointercancel', x, y, 1); delete downs[1]; } else up(x, y, 1); });
-      } else if (q('.calls .live')) { const o = any(all('.spot:not(.dead)')); if (buttons.length && R() < .03) tap(buttons[0]); else if (keys) key(o.dataset.d); else tap(o); }
+      } else if (q('.calls .live')) { const o = any(all('.spot:not(.dead)')); if (buttons.length && R() < .03) tap(buttons[0]); else if (keys) key(o.dataset.d); else if (!downs[1] && R() < .3) turn(o); else tap(o); }
       else {
         const things = all('.pickme:not([disabled])').concat(q('.lawn, .perches') && q('.ctl button') && !q('.last') && (!buttons.length || R() < .6) ? all('.lawn button, .perches button') : []);
         if (things.length) tap(any(things)); else if (buttons.length) { if (keys && buttons.includes(document.activeElement)) { key('Enter'); key('Enter', 'keyup'); } else tap(any(buttons)); }

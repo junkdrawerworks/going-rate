@@ -181,6 +181,30 @@ const parts = {
       for (const k of [3, 2, 1, 0]) await f.tap(...at[d[k]]); await p.waitForSelector('.last', { timeout: 9000 }); assert.equal(await cells(1), [...d].reverse().join('')); return;
     }
   },
+  async 'the dial turns under a finger, too'(p, c) {
+    const f = await hand(p, c), cells = () => p.locator('.calls li').first().locator('span').allTextContents().then(a => a.join('')), wheel = async () => num(((await p.locator('.wheel').getAttribute('transform')) || 'rotate(0').split(' ')[0]);
+    for (;;) {
+      await open(p, 'wrong-number'); const [a, b, c, d] = (await say(p)).match(/\d/g), first = await say(p), box = await p.locator('.dial').boundingBox(), mx = box.x + box.width / 2, my = box.y + box.height / 2, r = box.width * .34;
+      const far = k => 60 + 30 * (k - 1), at = (k, on = 0) => { const v = (120 - far(k) + on) * Math.PI / 180; return [mx + r * Math.sin(v), my - r * Math.cos(v)]; };
+      // From digit k, `share` of the way to the stop, stopping there for `then`.
+      const drag = async (k, share, then) => { const n = Math.max(3, Math.ceil(far(k) * Math.abs(share) / 20)); await f.down(1, ...at(k)); for (let i = 1; i <= n; i++) await f.move(1, ...at(k, far(k) * share * i / n)); await then?.(); await f.up(1); };
+      // Part of the way isn't a digit, and nor is the wrong way. The wheel goes back, and the line says why.
+      await drag(a, .5, async () => { await pause(p, 60); const v = await wheel(); assert.ok(Math.abs(v - far(a) / 2) < 6, `the wheel's at ${v}`); }); await pause(p, 500);
+      assert.equal(await cells(), ''); assert.equal(await wheel(), 0); assert.equal(await say(p), 'Take it all the way round to the stop.'); assert.equal(await p.locator('.num.used').count(), 0);
+      await drag(b, -.4); await pause(p, 400); assert.equal(await cells(), ''); assert.match(await say(p), /the other way/);
+      // All the way is one digit, whatever a second finger does, and the line's back. A little short will do, and so will a tap that slips.
+      await drag(a, 1, async () => { const [x, y] = at(b); await f.down(2, x, y); await f.up(2); }); await p.waitForFunction(() => document.querySelectorAll('.calls .in').length === 1); await pause(p, 300); assert.equal(await cells(), a); assert.equal(await say(p), first);
+      await drag(b, 1 - 15 / far(b)); await p.waitForFunction(() => document.querySelectorAll('.calls .in').length === 2); assert.equal(await cells(), a + b);
+      await f.tap(...at(c)); await f.down(1, ...at(d)); await f.move(1, ...at(d, 7)); await f.up(1);
+      await p.waitForSelector('.calls .good, .calls .bad', { timeout: 9000 }); assert.equal(await cells(), a + b + c + d);
+      await said(p, /One more call|got through/); if (/through/.test(await say(p))) continue;
+      // With a mouse, let go of anywhere, and it isn't also a click. One that wanders off a digit leaves nothing behind.
+      const line = await say(p), second = () => p.locator('.calls li').nth(1).locator('span').allTextContents().then(a => a.join('')); await pause(p, 400);
+      await p.mouse.move(...at(a)); await p.mouse.down(); await p.mouse.move(mx + r * 1.7, my - r * 1.7); await p.mouse.move(mx, my); await p.mouse.up(); await pause(p, 400);
+      await p.mouse.move(...at(a)); await p.mouse.down(); for (let i = 1; i <= 6; i++) await p.mouse.move(...at(a, far(a) * i / 12)); await p.mouse.up(); await pause(p, 600); assert.equal(await second(), ''); assert.equal(await wheel(), 0);
+      await p.mouse.move(...at(b)); await p.mouse.down(); for (let i = 1; i <= 12; i++) await p.mouse.move(...at(b, far(b) * i / 11)); await p.mouse.up(); await p.waitForFunction(() => document.querySelectorAll('.calls .live .in').length === 1); await pause(p, 300); assert.equal(await second(), b); assert.equal(await say(p), line); return;
+    }
+  },
   async 'the kettle whistles at 50 seconds on a slow phone'(p) {
     await open(p, 'boiling-point');
     // A frame every 100 ms, on a clock that's moved on by hand.

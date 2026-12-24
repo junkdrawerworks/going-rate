@@ -191,7 +191,7 @@ button { font: inherit; color: inherit; }
 .calls li { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; background: #fff6e266; padding: 6px; border-radius: 10px; } .calls li.live { background: var(--W); }
 .calls span { height: 32px; border-radius: 6px; background: #0000000f; display: grid; place-items: center; font: 400 19px Shrikhand, serif; } .calls .live .next { box-shadow: inset 0 -4px 0 var(--O); } .calls .good { background: #b9d06b; } .calls .bad { background: #eeb19c; }
 .phone .dial { flex: 0 1 min(100cqw, 320px); min-height: 0; } .hole { fill: transparent; stroke: var(--K); stroke-width: 2; } .hole.dead { stroke: #0002; } .dial text { pointer-events: none; } .num { transition: opacity .15s; } .num.used { opacity: .25; }
-.spot { fill: transparent; cursor: pointer; } .spot.dead, .spot[aria-disabled='true'] { cursor: default; } .spot:not([aria-disabled='true'], .dead):active { fill: #f0ac2e99; }
+.dial { touch-action: none; } .spot { fill: transparent; cursor: pointer; } .spot.dead, .spot[aria-disabled='true'] { cursor: default; } .spot:not([aria-disabled='true'], .dead):active { fill: #f0ac2e99; }
 .spot:focus { outline: none; } .spot:focus-visible { stroke: var(--N); stroke-width: 4; }
 @media (hover: hover) { .spot:not([aria-disabled='true'], .dead):hover { fill: #f0ac2e66; } }
 
