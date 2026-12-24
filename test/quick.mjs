@@ -190,6 +190,8 @@ export function eyes() {
       if (Math.min(b.width, b.height) < low - .5) out.push(`${name(x)} "${x.textContent}" is ${px(b.width)} x ${px(b.height)}`);
       for (const y of [b.top + 6, b.bottom - 6]) if (!x.disabled && !x.contains(document.elementFromPoint(b.left + b.width / 2, y))) out.push(`${name(x)} "${x.textContent}" is under something`);
     }
+    // No button has its last word on a line of its own under the rest.
+    for (const x of s.root.querySelectorAll('.ctl .btn')) { const r = document.createRange(); r.selectNodeContents(x); const lines = {}; for (const b of r.getClientRects()) lines[px(b.top / 8)] = (lines[px(b.top / 8)] || 0) + b.width; const [first, ...rest] = Object.values(lines); if (rest.length && rest.at(-1) < first * .4) out.push(`"${x.textContent}" ends on a line of ${px(rest.at(-1))} px, under ${px(first)}`); }
     for (const x of s.set.querySelectorAll('.receipt span')) if (x.scrollWidth > x.clientWidth) out.push(`"${x.textContent}" is cut off the receipt`);
     // Words over words.
     const words = [...s.set.querySelectorAll('p, figcaption b, figcaption span, .tag, .goal, li > b, button > b')].filter(x => box(x).height && !x.closest('.paddles, .out .prize')).map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), trim = b.height * .15; return [x, { left: b.left, right: b.right, top: b.top + trim, bottom: b.bottom - trim }]; });

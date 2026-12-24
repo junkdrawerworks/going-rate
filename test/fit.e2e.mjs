@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { site } from './site.mjs';
 
-const SIZES = ['390x844', '360x640', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed', '640x360', '640x304', '568x320', '667x331', '844x340 cards']; // only the cards on the last one
+const SIZES = ['390x844', '360x640', '344x700', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed', '640x360', '640x304', '568x320', '667x331', '844x340 cards']; // only the cards on the last one
 // The notch and the bar at the bottom of an iPhone, on the home screen: top, right, bottom, left.
 const EDGES = { 390: [47, 0, 34, 0], 375: [50, 0, 34, 0], 844: [0, 47, 21, 47] };
 // A phone set to very big print is as good as this narrow. The hens fit it.
@@ -25,6 +25,19 @@ async function look(p, c, size) {
     const odd = await p.evaluate(async ([id, seed, how]) => { const { play, eyes } = await import('/test/quick.mjs'); return (await play(id, seed, how, { eyes: eyes(), words: 'longest', show: seed % 2 > 0, grade: id === 'moving-day' ? seed % 4 : undefined, dt: 1 / 20, price: how === 'each' ? () => 3.29 : undefined })).odd; }, [id, seed, how]);
     wrong.push(...odd.map(x => `${size}, ${id}, ${how}: ${x}`));
   }
+}
+// Going Up's last price: every name there is beside its tag, neither on the other, over the floors or off the screen.
+async function last(p, size) {
+  await p.goto(`${base}#going-up`); await p.waitForSelector('#play'); await p.locator('#play').evaluate(b => b.click()); await p.waitForSelector('.was .prize');
+  wrong.push(...(await p.evaluate(async () => {
+    const { ITEMS } = await import('/js/items.js'), { card } = await import('/js/stage.js'), was = document.querySelector('.was'), out = []; await document.fonts.ready;
+    for (const item of ITEMS) {
+      was.innerHTML = card({ item, price: item.base }, { price: item.base, blurb: false, cls: 'side' }); const r = document.createRange(); r.selectNodeContents(was.querySelector('figcaption b'));
+      const n = r.getBoundingClientRect(), t = was.querySelector('.tag').getBoundingClientRect(), floors = document.querySelector('.shaft').getBoundingClientRect(), side = was.getBoundingClientRect();
+      if (t.right > n.left && t.bottom > n.top && t.top < n.bottom) out.push(`the tag is ${(t.right - n.left).toFixed(1)} px into "${item.name}"`); if (n.right > side.right + .5) out.push(`"${item.name}" is ${(n.right - side.right).toFixed(1)} px off the side`); if (t.left < floors.right) out.push(`${item.name}’s tag is ${(floors.right - t.left).toFixed(1)} px over the floors`);
+    }
+    return out;
+  })).map(x => `${size}, going-up: ${x}`));
 }
 // The cards: Play is on the screen without scrolling, on a game's own card and on one in a show, and so are the buttons
 // on the closing card, however much was won.
@@ -63,7 +76,7 @@ async function cards(p, c, size) {
   }
 }
 try {
-  const turns = [...sizes, ...(process.argv[3] ? [] : Object.keys(NARROW).filter(s => !only || NARROW[s] === only))], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { if (!size.includes('cards')) await look(p, c, size); if (!only && !NARROW[size]) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
+  const turns = [...sizes, ...(process.argv[3] ? [] : Object.keys(NARROW).filter(s => !only || NARROW[s] === only))], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { if (!size.includes('cards')) await look(p, c, size); if (!NARROW[size] && (!only || only === 'going-up')) await last(p, size); if (!only && !NARROW[size]) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
   await Promise.all([lane(), lane(), lane(), lane()]);
   if (process.env.ALL) { console.log(wrong.join('\n')); wrong.length = 0; } assert.deepEqual(wrong, []); assert.deepEqual(problems, []);
 } finally { await close(); }
