@@ -128,7 +128,9 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 .shelf span { display: block; color: #5e4635; } .shelf .none svg { filter: brightness(0); opacity: .13; } .shelf .none b { font-weight: 500; color: #6b5a48; }
 /* One line at the foot of the screen says what the place that was tapped is. */
 .tell { position: sticky; bottom: 0; margin-top: auto; background: var(--K); color: var(--W); padding: 11px max(18px, env(safe-area-inset-right)) calc(11px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left)); min-height: calc(84px + env(safe-area-inset-bottom)); display: grid; place-items: center; text-align: center; text-wrap: balance; font-size: 15px; font-weight: 600; line-height: 1.35; }
-html:has(.garage) { scroll-padding-bottom: 130px; }
+/* And the bar stays at the top, with the way out and how many there are. */
+.garage .bar { position: sticky; top: 0; z-index: 2; }
+html:has(.garage) { scroll-padding: calc(64px + env(safe-area-inset-top)) 0 130px; }
 
 /* playing: the set, the announcer, the controls. They fill the screen exactly, whatever its height. The controls and the
    announcer take what they need and the set gets the rest, and in each game one picture gives way: it's the size it

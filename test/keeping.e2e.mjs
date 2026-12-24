@@ -221,6 +221,15 @@ parts['the way back walks out of a part once, and the show starts the floor from
 parts['an address that isn’t a page is the floor, and says so'] = async p => {
   for (const to of ['__proto__', 'constructor', 'nope']) { await p.goto(`${base}#${to}`); await now(p, '.hero'); await p.waitForFunction(() => document.title === 'Going Rate', null, { timeout: 3000 }); }
 };
+parts['the garage keeps its way out in sight, and nothing tabbed to is behind it'] = async p => {
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    await p.setViewportSize({ width, height }); await p.goto(`${base}#garage`); await now(p, '.shelf'); await p.evaluate(() => scrollTo(0, 1e6));
+    const top = await p.locator('.back').boundingBox(); assert.ok(top.y >= 0 && top.y < 20, `it's at ${top.y}`); assert.equal(await text(p, '.bar .right'), '0 of 88');
+    // Down the shelf by Tab, and back up it.
+    const seen = async key => { for (let n = 0; n < 40; n++) { await p.keyboard.press(key); const r = await p.evaluate(() => { const box = e => e.getBoundingClientRect(), a = document.activeElement; return a.closest('.shelf') && [box(a).top - box(document.querySelector('.bar')).bottom, box(document.querySelector('.tell')).top - box(a).bottom]; }); if (r) assert.ok(r[0] >= 0 && r[1] >= 0, `${width} x ${height}, ${key} ${n}: ${r}`); } };
+    await p.evaluate(() => scrollTo(0, 0)); await p.focus('.back'); await seen('Tab'); await p.focus('.shelf li:last-child button'); await seen('Shift+Tab');
+  }
+};
 const only = process.argv[2];
 try {
   const turns = Object.entries(parts).filter(([name]) => !only || name.includes(only));
