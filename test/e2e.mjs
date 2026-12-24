@@ -200,6 +200,12 @@ await left(async (p, { later, mine, took, isNew }) => {
   await press(p, '#next'); await p.waitForSelector('#play'); await settled(p); assert.ok(await mine(), 'it was loaded again in the middle of a show');
   await p.click('.back'); await took(); assert.ok(await isNew()); assert.deepEqual((await saved(p)).today, today); await p.click('.ticket.today'); assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
 });
+// Nor does it take back how many are playing, once that's been said: the first card would come up again for one.
+await left(async (p, { later, mine, took, isNew }) => {
+  await working(p); await p.click('.ticket.other a'); await p.waitForSelector('.players'); release = true; await later(p); await arrives(p);
+  await press(p, '#n3'); await settled(p); assert.ok(await mine(), 'it was loaded again once they’d said how many they are'); assert.equal(await p.locator('.players [aria-pressed=true]').textContent(), '3');
+  await press(p, '#n1'); await took(); assert.ok(await isNew());
+});
 // A game's first card takes it too, unless Play's pressed before the server answers: then the game goes on. (Pressed from in the
 // page, because Playwright waits for a page that's on its way before it presses anything.)
 for (const quick of [false, true]) await left(async (p, { later, mine, took, isNew }) => {

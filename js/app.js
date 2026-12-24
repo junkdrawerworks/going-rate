@@ -397,8 +397,9 @@ let worker = null, asked = opened, stale = false, renewing = false;
 const ask = () => { if (worker && since(asked) >= 36e5) { asked = Date.now(); worker.update().catch(() => {}); } };
 function renew() {
   if (!stale || renewing || going || stage || !store.keeps() || !navigator.onLine) return;
-  // Nothing's lost from here: not in the middle of a show, on how a game went, or with something to say about what went wrong.
-  if (!(app.matches('.floor') ? !app.querySelector('[role=alert]') : app.querySelector('#play') && !app.querySelector('.strip .done, .strip.begun'))) return;
+  // Nothing's lost from here: not in the middle of a show, on how a game went, or with something to say about what went wrong. Nor
+  // once they've said there's more than one of them, which isn't kept until they start.
+  if (!(app.matches('.floor') ? !app.querySelector('[role=alert]') : app.querySelector('#play') && !app.querySelector('.strip .done, .strip.begun, #n1[aria-pressed=false]'))) return;
   // Not twice in ten minutes, whatever the server says: it can't go round and round.
   try { if (since(+sessionStorage.getItem(RENEWED)) < 6e5) return; sessionStorage.setItem(RENEWED, Date.now()); history.replaceState({ ...history.state, down: app.matches('.floor') ? scrollY : place }, ''); } catch { return; }
   renewing = true; location.reload();
