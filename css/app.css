@@ -3,6 +3,7 @@
 @font-face { font-family: Figtree; src: url(../fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
 :root { --K: #2b1710; --W: #fff6e2; --O: #e2622b; --M: #f0ac2e; --T: #1f7f78; --G: #7c8f33; --B: #8a4b2a; --R: #c23b2a; --N: #2d4a6b; --sand: #f3dcb0; --good: #4d7a1f; --bad: #b3301f; color-scheme: light; }
 * { box-sizing: border-box; margin: 0; }
+html:has(.playing) { overscroll-behavior: none; } /* a pull on the set doesn't reload the page */
 html { overscroll-behavior-x: none; -webkit-text-size-adjust: 100%; }
 body { background: var(--sand); color: var(--K); font: 500 16px/1.45 Figtree, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
 ul, ol { list-style: none; padding: 0; }
@@ -106,6 +107,7 @@ button { font: inherit; color: inherit; }
 .shelf span { display: block; color: #5e4635; } .shelf .none svg { filter: brightness(0); opacity: .13; } .shelf .none b { font-weight: 500; color: #80684f; }
 
 /* playing: the set, the announcer, the controls. It fills the screen and the controls stay at the bottom. */
+.playing { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* quick taps don't zoom, and a long press selects nothing. Two fingers still zoom. */
 .playing main { flex: 1; display: flex; }
 .stage { flex: 1; display: flex; flex-direction: column; min-width: 0; background: linear-gradient(var(--sand) 0 58%, color-mix(in srgb, var(--hue) 30%, var(--sand)) 58%); }
 .set { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 14px 16px 8px; min-width: 0; }

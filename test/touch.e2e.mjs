@@ -44,6 +44,13 @@ const parts = {
     });
     assert.ok(after - before < .3, `it jumped ${after - before} s`);
   },
+  async 'the set doesn’t zoom, select or pull to reload, and what’s for copying still selects'(p) {
+    const styles = sel => p.evaluate(sel => { const s = getComputedStyle(document.querySelector(sel)), up = e => { const a = []; for (; e; e = e.parentElement) a.push(getComputedStyle(e).touchAction); return a; }; return [getComputedStyle(document.documentElement).overscrollBehaviorY, s.userSelect, up(document.querySelector(sel)).filter(x => x !== 'auto').at(-1) || 'auto', s.touchAction]; }, sel);
+    await p.goto(base); assert.deepEqual(await styles('.hero'), ['auto', 'auto', 'auto', 'auto']);
+    await open(p, 'wrong-number'); assert.deepEqual((await styles('.hole:not(.dead)')).slice(0, 3), ['none', 'none', 'manipulation']);
+    await open(p, 'paddle-up'); assert.deepEqual(await styles('.hold'), ['none', 'none', 'manipulation', 'none']);
+    await open(p, 'gumdrop'); assert.deepEqual((await styles('.pickme')).slice(0, 3), ['none', 'none', 'manipulation']);
+  },
   async 'sound stops when it’s off or out of sight, and comes back'(p) {
     await p.addInitScript(() => {
       const A = AudioContext; globalThis.made = [];
