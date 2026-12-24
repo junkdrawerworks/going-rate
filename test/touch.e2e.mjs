@@ -109,8 +109,8 @@ const parts = {
     await p.evaluate(show => localStorage.setItem('going-rate.v1', JSON.stringify({ other: show })), show); await p.goto(`${base}#show`); await p.click('#play');
     for (let i = 0; i < 3; i++) { await hold(p, f, 700); await p.waitForSelector(i < 2 ? '.ctl .main' : '.last'); await pause(p, 800); if (i < 2) { await p.tap('.ctl .main'); await pause(p, 800); } }
     await f.double('.last'); await pause(p, 300); assert.ok(await p.locator('#next').count(), 'the result went by unseen');
-    const [x, y] = await middle(p, '#next'); await f.tap(x, y); await pause(p, 60); const play = await p.locator('#play').boundingBox(); await f.tap(x, y); await pause(p, 300);
-    assert.ok(y > play.y && y < play.y + play.height, 'Play isn’t where the button was, so this shows nothing'); assert.equal(await p.locator('.stage').count(), 0, 'the next part started by itself');
+    const [x, y] = await middle(p, '#next'); await f.tap(x, y); await pause(p, 60); await f.tap(x, y); await pause(p, 300);
+    assert.equal(await p.locator('.stage').count(), 0, 'the next part started by itself'); const play = await p.locator('#play').boundingBox(); assert.ok(y > play.y && y < play.y + play.height, 'Play isn’t where the button was, so this shows nothing');
     await pause(p, 500); await f.tap(x, y); await p.waitForSelector('.stage');
   },
   async 'a second finger doesn’t end a hold'(p, c) {
