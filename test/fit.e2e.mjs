@@ -21,7 +21,8 @@ async function look(p, c, size) {
     wrong.push(...odd.map(x => `${size}, ${id}, ${how}: ${x}`));
   }
 }
-// The cards: Play is on the screen without scrolling, on a game's own card and on one in a show.
+// The cards: Play is on the screen without scrolling, on a game's own card and on one in a show, and so are the buttons
+// on the closing card, however much was won.
 async function cards(p, c, size) {
   const kept = d => p.evaluate(d => localStorage.setItem('going-rate.v1', JSON.stringify(d)), d), low = async (what, sel) => {
     const [over, wide, small] = await p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].map(x => x.getBoundingClientRect()); return [Math.max(...b.map(x => x.bottom)) - innerHeight, document.documentElement.scrollWidth - innerWidth, Math.min(...b.map(x => x.height))]; }, sel);
@@ -35,6 +36,10 @@ async function cards(p, c, size) {
   await kept({ games: Object.fromEntries(Object.keys(HOWS).map(id => [id, { plays: 9, wins: 4, best: 3 }])) });
   for (const id of Object.keys(HOWS)) { await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await low(id, '#play'); }
   for (const [i, seed] of ['a', 'b', 'c', 'd', 'd'].entries()) { await p.goto(`${base}#garage`); await kept({ other: show(seed, i) }); await p.goto(`${base}#show`); await p.waitForSelector('.strip'); await low(`part ${i + 1} of a show`, '#play'); }
+  for (const [n, slot] of [[0, 'other'], [3, 'other'], [11, 'today']]) {
+    await p.goto(`${base}#garage`); await kept({ shows: 2, bestShow: 99, [slot]: show('a', 5, { today: slot === 'today' ? await p.evaluate(async () => (await import('/js/store.js')).day()) : '', prizes: ['sofa', 'tent', 'piano', 'lamp', 'kayak', 'toaster', 'eggs', 'scooter', 'jigsaw', 'blender', 'backpack'].slice(0, n).map(id => ({ id, price: 800 })) }) });
+    await p.goto(`${base}#${slot === 'today' ? slot : 'show'}`); await p.waitForSelector('.curtain'); await low(`the closing card with ${n} prizes`, '.curtain .btn'); assert.equal(await p.locator('.won li').count(), n + 1);
+  }
 }
 try {
   const turns = [...sizes], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { await look(p, c, size); if (!only) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };

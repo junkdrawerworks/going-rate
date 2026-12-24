@@ -98,16 +98,18 @@ async function playGames() {
       let s = await saved(p); assert.equal(s.today.at, 1); assert.deepEqual(s.today.marks, ['⬛']);
       for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
       assert.equal(await p.locator('.curtain h2').textContent(), 'That’s the show');
+      const adds = async () => { const all = (await p.locator('.curtain .sum, .won .tag').allTextContents()).map(t => Number(t.replace(/[$,]/g, ''))); assert.ok(Math.abs(all[0] - all.slice(1).reduce((a, b) => a + b, 0)) <= .5, `the closing card lists ${all.slice(1)} under ${all[0]}`); };
+      await adds(); assert.match(await p.locator('.curtain').textContent(), /Your first show\. That’s the one to beat\. There’s a new one at midnight\./);
       s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.equal(s.today.marks.length, 5);
       await p.evaluate(() => { delete Navigator.prototype.share; }); await p.click('#share'); await p.waitForFunction(() => document.querySelector('.told').textContent);
-      assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^Going Rate, .*\n.+ \$[\d,]+ in prizes\nhttps:\/\/going-rate\.junkdrawer\.works\/$/);
+      assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^Going Rate, .*\n.+ \$[\d,]+ won\nhttps:\/\/going-rate\.junkdrawer\.works\/$/);
       await p.reload(); await p.waitForSelector('.curtain', { timeout: 5000 }); assert.equal((await saved(p)).shows, 1, 'today’s show could be played twice');
       await p.click('.back'); await p.waitForSelector('.ticket.today'); assert.match(await p.locator('.ticket.today').textContent(), /See how it went/);
       await p.click('.haul'); await p.waitForSelector('.shelf'); assert.equal(await p.locator('.shelf li').count(), 88);
-      // Another show, start to finish.
-      await p.goto(`${base}#show`);
+      // Another show, start to finish, from the closing card of today's.
+      await p.goto(`${base}#today`); await p.click('.curtain a[href="#show"]'); assert.equal(await p.title(), 'Another show · Going Rate');
       for (let i = 0; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
-      assert.equal((await saved(p)).shows, 2); assert.ok(await p.locator('#more').count());
+      assert.equal((await saved(p)).shows, 2); assert.ok(await p.locator('#more').count()); await adds();
     });
     await Promise.all([show, lane(), lane(), lane()]);
     assert.deepEqual(problems, [], 'problems while playing');

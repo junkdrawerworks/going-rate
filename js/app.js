@@ -153,11 +153,20 @@ function nextPart(s) {
     },
   });
 }
+// When the next one is, on the closing card of a day's show.
+function tomorrow(s, d) {
+  const day = store.day(), next = s.today === day ? 'at midnight' : s.today > day ? `on ${store.dayName(store.dayAfter(s.today))}` : '';
+  if (!next) return 'There’s a new one up already.';
+  return d.streak > 1 && d.lastDay === s.today ? `${d.streak} days in a row. The next one’s ${next}.` : `There’s a new one ${next}.`;
+}
 function curtain(s) {
   const d = store.get(), prizes = s.prizes.filter(x => byId[x.id]); // one may have gone from the shelves since
-  screen(`${bar(title(s))}<main class="result curtain good"><h2>That’s the show</h2><p class="marks">${s.marks.join(' ')}</p>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum">${whole(s.total)}</p><p>${s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today && d.streak > 1 ? ` ${d.streak} days in a row.` : ''}</p>
-    ${prizes.length ? `<ul class="won small">${prizes.map(x => `<li>${picture(byId[x.id])}<b>${byId[x.id].name}</b>${tag(money(x.price))}</li>`).join('')}</ul>` : ''}
-    <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p></main>`, 'card');
+  // What isn't prizes was cash. The parts' own cards have said so one by one.
+  const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2;
+  const row = (x, much, pic = '') => `<li${pic ? '' : ' class="cash"'}>${pic}<b>${x}</b>${tag(money(much))}</li>`, rows = [...prizes.map(x => row(byId[x.id].name, x.price, picture(byId[x.id]))), ...(cash > 0 ? [row('In cash', cash)] : [])];
+  screen(`${bar(title(s))}<main class="result curtain good"><h2>That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span>${s.marks[i]}</span></li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum">${whole(s.total)}</p><p>${first ? 'Your first show. That’s the one to beat.' : s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
+    <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
+    ${rows.length ? `<h3>What you took home</h3><ul class="won small">${rows.join('')}</ul>` : ''}</main>`, 'card');
   sound.win(true); bow(s);
   const more = document.getElementById('more'), share = document.getElementById('share');
   if (more) more.onclick = () => { clear(); onward('other'); };
@@ -165,7 +174,7 @@ function curtain(s) {
     const text = shareText(s), told = document.querySelector('.told');
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (err) { if (err.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); told.textContent = 'Copied. Paste it to somebody.'; }
-    catch { told.innerHTML = '<textarea readonly rows="3"></textarea>'; told.firstChild.value = text; told.firstChild.select(); }
+    catch { told.innerHTML = '<textarea readonly rows="4" aria-label="Your show, to copy"></textarea>'; told.firstChild.value = text; told.firstChild.select(); told.scrollIntoView({ block: 'nearest' }); }
   };
 }
 
@@ -177,7 +186,8 @@ const route = safely(() => {
   else if (to === 'show') onward('other');
   else if (game(to)) solo(game(to));
   else floor();
-  document.title = game(to) ? `${game(to).name} · Going Rate` : 'Going Rate';
+  const name = game(to)?.name || { garage: 'The garage', today: 'Today’s show', show: 'Another show' }[to];
+  document.title = name ? `${name} · Going Rate` : 'Going Rate';
 });
 addEventListener('hashchange', route);
 // Back after a while: past midnight a new show is up, on the floor and on the first card of today's.

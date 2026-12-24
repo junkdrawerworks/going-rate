@@ -87,7 +87,7 @@ test('a show: same seed, same show; five parts; the pump picks the truck', () =>
   assert.equal(s.grade, 3); assert.equal(s.over, false);
   advance(s, { mark: '🟨' }, 0);
   assert.ok(s.over); assert.equal(s.total, 2300);
-  assert.equal(shareText(s), 'Going Rate, December 24\n🟩⬛🟥🟩🟨 $2,300 in prizes\nhttps://going-rate.junkdrawer.works/');
+  assert.equal(shareText(s), 'Going Rate, December 24\n🟩⬛🟥🟩🟨 $2,300 won\nhttps://going-rate.junkdrawer.works/');
 });
 test('every game says how to play and has a record line', () => { for (const g of GAMES) { assert.ok(g.rules.length === 3 && g.art && g.hue && g.line, g.id); assert.equal(typeof g.record({ plays: 1, wins: 0, best: null }), 'string'); } assert.ok(hashSeed('a') !== hashSeed('b') && tagged(ITEMS[0], mulberry(1)).price > 0); });
 

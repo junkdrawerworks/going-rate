@@ -31,7 +31,7 @@ export function advance(show, r, worth) {
   return show;
 }
 export const shareText = show => {
-  return `Going Rate, ${store.dayName(show.today)}\n${show.marks.join('')} $${Math.round(show.total).toLocaleString('en-US')} in prizes\nhttps://going-rate.junkdrawer.works/`;
+  return `Going Rate, ${store.dayName(show.today)}\n${show.marks.join('')} $${Math.round(show.total).toLocaleString('en-US')} won\nhttps://going-rate.junkdrawer.works/`;
 };
 export const part = (show, i = show.at) => ({ ...lineup(show.seed)[i], game: game(lineup(show.seed)[i].id) });
 
