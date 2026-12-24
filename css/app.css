@@ -322,12 +322,14 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
 /* The smallest phones on their side: the buttons get more of the width, the dial less, and the bag goes over its receipt. */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) and (max-width: 699px) {
   .stage { grid-template-columns: minmax(0, 1fr) clamp(236px, 40%, 330px); } .set { padding-right: 8px; } .say, .ctl { padding-inline: 12px max(12px, env(safe-area-inset-right)); } .say { font-size: 14px; } .ctl .row { gap: 6px; }
-  .lot { column-gap: 12px; } .paddles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lot { column-gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } .paddles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .paddles i { font-size: min(13px, 3.5cqw); letter-spacing: -.03em; }
   .phone { column-gap: 10px; } .phone .dial { height: min(100cqh, 58cqw); } .calls li { padding: 4px; } .phone .disc .tag, .lot .disc .tag { right: -8%; } .next .disc .tag { right: 0; } .key.go { font-size: 15px; }
   .checkout { grid-template-columns: minmax(0, 1fr) 166px; column-gap: 12px; } .till { grid-template-columns: none; gap: 2px; } .bag { width: 48px; margin: 0 auto; } .bag b { font-size: 22px; }
   .lawn .tag { font-size: 12.5px; padding: 1px 5px; } .lawn .tag:not(.good, .bad)::before { display: none; }
   .look { place-items: center; } .look .pic { width: min(100cqw - 34px, 100cqh); } .look .tag { left: auto; right: 0; top: auto; bottom: 0; }
 }
+/* Between those and the next, an auction has room for what a thing's called but not for the line about it. */
+@media (orientation: landscape) and (max-height: 359px) and (min-width: 560px) and (max-width: 699px), (orientation: landscape) and (max-height: 374px) and (min-width: 560px) and (max-width: 639px) { .lot .prize figcaption span { display: none; } }
 /* And with the browser's bars showing too: what a thing's called, without the line about it. */
 @media (orientation: landscape) and (max-height: 335px) and (min-width: 560px) {
   .stage { --entry: 32px; --above: 6px; --below: 6px; } .say { padding-block: 4px; line-height: 1.28; } .prize figcaption span, .rolling > span { display: none; }

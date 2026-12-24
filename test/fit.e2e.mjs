@@ -7,10 +7,11 @@ import { site } from './site.mjs';
 const SIZES = ['390x844', '360x640', '344x700', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed', '640x360', '640x304', '568x320', '667x331', '844x340 cards']; // only the cards on the last one
 // The notch and the bar at the bottom of an iPhone, on the home screen: top, right, bottom, left.
 const EDGES = { 390: [47, 0, 34, 0], 375: [50, 0, 34, 0], 844: [0, 47, 21, 47] };
-// A phone set to very big print is as good as this narrow. The hens fit it.
-const NARROW = { '260x600': 'pecking-order' };
-// Deals that take the most room: long names in the coop, and a cup that pays $1,000.
-const HARD = { 'pecking-order': [[0, 0], [1, 0]], gumdrop: [[14, 'right']] };
+// A phone set to very big print is as good as this narrow. The hens fit it. And between a small phone on its side with the
+// browser's bars and without, an auction's words are what's tight.
+const NARROW = { '260x600': 'pecking-order', '568x345': 'paddle-up' };
+// Deals that take the most room: long names in the coop, a cup that pays $1,000, and four bids on a pickup truck.
+const HARD = { 'pecking-order': [[0, 0], [1, 0]], gumdrop: [[14, 'right']], 'paddle-up': [[2, 'sharp']] };
 // 'each' is one of everything at a price that never gets there, so the receipt has all seven lines.
 const HOWS = {
   'paddle-up': ['sharp', 'greedy'], gumdrop: ['right', 'wrong'], 'high-water': ['damp', 'wet'], 'boiling-point': [2, 0], 'paper-or-plastic': ['in', 'over', 'short', 'each'], 'measure-up': [1, 0],
