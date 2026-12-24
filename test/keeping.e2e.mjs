@@ -188,6 +188,39 @@ parts['a show that won nothing says so, and what there is to beat'] = async p =>
     await p.goto(`${base}#show`); await now(p, '.curtain'); assert.equal(await text(p, '#how'), line); assert.equal(await p.locator('.curtain h3, .to-garage').count(), 0);
   }
 };
+parts['the floor is where you left it, and one Back from there leaves'] = async p => {
+  const at = () => p.evaluate(() => scrollY), hero = () => now(p, '.hero'), home = async y => { await hero(); assert.equal(await at(), y); }, leaves = async () => { await p.goBack(); assert.equal(p.url(), 'about:blank'); };
+  const down = async sel => { await p.locator(sel).evaluate(a => a.scrollIntoView({ block: 'center' })); const y = await at(); assert.ok(y > 100, `the floor only scrolls ${y}`); await p.click(sel); await p.waitForFunction(() => !document.querySelector('.hero')); assert.equal(await at(), 0); return y; };
+  await p.goto('about:blank'); await p.goto(base); await home(0);
+  let y = await down('.g-moving-day'); await p.click('.back'); await home(y); assert.equal(await p.title(), 'Going Rate');
+  y = await down('.g-high-water'); await p.goBack(); await home(y);
+  // From the middle of a game, and from how it went.
+  y = await down('.g-fill-er-up'); await press(p, '#play'); await now(p, '.stage'); await p.click('.back'); await home(y);
+  y = await down('.g-fill-er-up'); await press(p, '#play'); await playOn(p, '#again'); await p.click('.on .plain'); await home(y);
+  // From a page that was come to from another, and after a reload, which starts the floor from the top.
+  y = await down('.g-high-water'); await press(p, '#play'); await playOn(p, '.last'); await p.evaluate(() => { document.querySelector('.bar .right').innerHTML = '<a href="#garage" class="in">in</a>'; }); await p.click('.in'); await now(p, '.shelf'); await p.click('.back'); await home(y);
+  await down('.g-moving-day'); await p.reload(); await now(p, '#play'); await p.click('.back'); await home(0);
+  // By keyboard it still starts from the heading.
+  y = await down('.g-moving-day'); await p.focus('.back'); await p.keyboard.press('Enter'); await home(y); assert.equal(await p.evaluate(() => document.activeElement.className), 'logo');
+  await leaves();
+  // Opened by a shortcut, the floor takes the page's place.
+  await p.goto(`${base}#garage`); await now(p, '.shelf'); await p.click('.back'); await home(0); await p.click('.haul'); await now(p, '.shelf'); await p.click('.back'); await hero(); await leaves();
+};
+parts['the way back walks out of a part once, and the show starts the floor from the top'] = async (p, c) => {
+  await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto('about:blank'); await p.goto(base); await p.click('.ticket.today'); await press(p, '#play'); await now(p, '.lot');
+  // Two presses are one step.
+  await p.evaluate(() => { const b = document.querySelector('.back'); b.click(); b.click(); }); await now(p, '.hero'); await p.waitForTimeout(100); assert.ok(p.url().startsWith(base));
+  assert.match(await text(p, '.ticket.today p'), /^You walked out of Paddle Up/); assert.deepEqual((await saved(p)).today.marks, ['⬛']); await p.goForward(); await now(p, '#play'); assert.deepEqual((await saved(p)).today.marks, ['⬛']); assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
+  // The phone's Back is the same.
+  await press(p, '#play'); await now(p, '.stage'); await p.goBack(); await now(p, '.hero'); assert.deepEqual((await saved(p)).today.marks, ['⬛', '⬛']);
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('going-rate.v1')); Object.assign(d.today, { at: 5, marks: ['🟩', '🟩', '🟩', '🟩', '🟩'], total: 900, over: true, filed: true, left: '' }); localStorage.setItem('going-rate.v1', JSON.stringify(d)); scrollTo(0, 1e4); });
+  await p.locator('.ticket.today').evaluate(a => a.click()); await now(p, '.curtain'); await p.click('.back'); await now(p, '.hero'); assert.equal(await p.evaluate(() => scrollY), 0);
+  // Another show takes the place of the one that closed.
+  await p.click('.ticket.today'); await now(p, '.curtain'); await p.click('.curtain a[href="#show"]'); await now(p, '#play'); assert.ok(p.url().endsWith('#show')); await p.click('.back'); await now(p, '.hero'); await p.goBack(); assert.equal(p.url(), 'about:blank');
+};
+parts['an address that isn’t a page is the floor, and says so'] = async p => {
+  for (const to of ['__proto__', 'constructor', 'nope']) { await p.goto(`${base}#${to}`); await now(p, '.hero'); await p.waitForFunction(() => document.title === 'Going Rate', null, { timeout: 3000 }); }
+};
 const only = process.argv[2];
 try {
   const turns = Object.entries(parts).filter(([name]) => !only || name.includes(only));

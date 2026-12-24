@@ -14,7 +14,22 @@ const fresh = () => (Math.random() * 2 ** 32) >>> 0;
 // The game being played, the part of a show it is, and what draws this screen again, if another tab can change what's on it.
 let stage = null, going = null, again = null, came = 0; // and when it came up
 
-const go = to => { if (location.hash === to) route(); else location.hash = to; };
+// The pages there are. Any other address is the floor.
+const NAMES = new Map([...GAMES.map(g => [g.id, g.name]), ['garage', 'The garage'], ['today', 'Today’s show'], ['show', 'Another show']]);
+const here = () => location.hash.slice(1);
+// Going to the floor is going back to it, so the phone's own Back leaves from there instead of walking through every page
+// that's been opened. Each page keeps how many steps back the floor is, through a reload too. One that was opened by a link
+// or a shortcut has no floor behind it, and gives its place up to it. So does today's show to another one.
+let place = 0, leaving = 0; // how far down the floor you were, and whether you're on the way back to it
+history.scrollRestoration = 'manual';
+function step(how, up, to) { try { history[how]({ up }, '', to); } catch { location.hash = to; return; } route(); }
+function go(to) {
+  const up = NAMES.has(here()) ? history.state?.up : 0, home = () => step('replaceState', 0, to);
+  if (to === location.hash) route();
+  else if (to !== '#') { if (here() === 'today' && to === '#show') step('replaceState', up, to); else step('pushState', up == null ? up : up + 1, to); }
+  else if (!up) home();
+  else if (!leaving) { leaving = setTimeout(home, 1000); history.go(-up); } // in case it's not allowed to
+}
 const bar = (title, right = '') => `<header class="bar"><a class="back" href="#" aria-label="Back to the floor">‹</a><h1${title.length > 16 ? ' class="long"' : ''}>${title}</h1><span class="right">${right}</span></header>`;
 function screen(html, cls) {
   stage?.close(); stage = null; again = null;
@@ -233,15 +248,16 @@ function curtain(s, just) {
 }
 
 const route = safely(() => {
-  walkOut(); look();
-  const to = location.hash.slice(1);
+  clearTimeout(leaving); leaving = 0; walkOut(); look();
+  // The floor is where you left it, but after a show has closed it starts from the top, where the shows are.
+  if (app.matches('.floor')) place = scrollY; else if (app.querySelector('.curtain')) place = 0;
+  const to = here();
   if (to === 'garage') garage();
   else if (to === 'today') onward('today');
   else if (to === 'show') onward('other');
   else if (game(to)) solo(game(to));
-  else floor();
-  const name = game(to)?.name || { garage: 'The garage', today: 'Today’s show', show: 'Another show' }[to];
-  document.title = name ? `${name} · Going Rate` : 'Going Rate';
+  else { floor(); scrollTo(0, place); }
+  document.title = NAMES.has(to) ? `${NAMES.get(to)} · Going Rate` : 'Going Rate';
 });
 addEventListener('hashchange', route);
 // Back after a while: past midnight a new show is up, on the floor and on the first card of today's.
