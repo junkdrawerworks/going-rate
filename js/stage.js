@@ -84,9 +84,9 @@ export class Stage {
       requestAnimationFrame(frame);
     });
   }
-  glide(from, to, secs, fn) {
+  glide(from, to, secs, fn, ease = k => 1 - (1 - k) ** 3) {
     if (calm()) secs = Math.min(secs, .2);
-    return this.loop((dt, sum) => { const k = Math.min(1, sum / secs); fn(from + (to - from) * (1 - (1 - k) ** 3)); return k >= 1; });
+    return this.loop((dt, sum) => { const k = Math.min(1, sum / secs); fn(from + (to - from) * ease(k)); return k >= 1; });
   }
   listen(el, type, fn, more = {}) { el.addEventListener(type, fn, { signal: this.off.signal, ...more }); }
   // Puts up a control or a row of them. After a key, the focus goes to the main one, or the first.

@@ -9,7 +9,7 @@ import { rise } from '../js/games/high-water.js';
 import { where } from '../js/games/paper-or-plastic.js';
 import { layout, swing } from '../js/games/measure-up.js';
 import { placed, flock } from '../js/games/pecking-order.js';
-import { extension, hits, caller } from '../js/games/wrong-number.js';
+import { extension, hits, caller, angle, turn, clicks } from '../js/games/wrong-number.js';
 import { ride, TOP, WRONG } from '../js/games/going-up.js';
 import { flow, pumped, drip, grade } from '../js/games/fill-er-up.js';
 import { limitFor, load, best } from '../js/games/moving-day.js';
@@ -66,6 +66,15 @@ test('Pecking Order', () => { assert.deepEqual(placed([2, 0, 1], [20, 30, 10]), 
 test('Wrong Number: four different digits, no zero', () => {
   for (const i of ITEMS.filter(x => x.base >= 1100 && x.base < 9000)) seeds(100, rnd => { const v = extension(i.base, rnd); assert.match(String(v), /^[1-9]{4}$/); assert.equal(new Set(String(v)).size, 4); assert.ok(v / i.base > .84 && v / i.base < 1.16, `${i.id} ${v}`); });
   assert.deepEqual(hits([1, 9, 4, 8], 1849), [true, false, true, false]);
+});
+test('Wrong Number: the dial is a real one', () => {
+  const ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0], at = d => (angle(d) + 360) % 360;
+  assert.deepEqual([1, 4, 7, 0].map(at), [60, 330, 240, 150]); // upper right, and counterclockwise from there
+  ten.forEach((d, i) => {
+    if (i) assert.ok(turn(d) > turn(ten[i - 1]), `${d} turns no further than ${ten[i - 1]}`);
+    let heard = 0, n = 0; for (let v = turn(d); v > -1; v--) { const k = clicks(d, Math.max(0, v)); if (k > heard) n++; assert.ok(k - heard <= 1); heard = k; }
+    assert.equal(n, i + 1); assert.equal(heard, i + 1); assert.equal(at(d) + turn(d) - 360 * Math.floor((at(d) + turn(d)) / 360), 120);
+  });
 });
 test('Going Up: enough floors, nothing twice, never a coin toss', () => seeds(200, rnd => {
   const l = ride(rnd); assert.ok(l.length >= TOP + WRONG); assert.equal(new Set(l.map(i => i.item.id)).size, l.length);

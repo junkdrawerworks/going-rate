@@ -13,10 +13,16 @@ export function extension(base, rnd) {
 // The prize behind the number.
 export const caller = rnd => { const item = pick(rnd, ITEMS.filter(i => i.base >= 1100 && i.base < 9000)); return { item, price: extension(item.base, rnd) }; };
 export const hits = (dialled, price) => [...String(price)].map((d, i) => +d === dialled[i]);
-const angle = d => (d === 0 ? 10 : d) * 27 - 87; // where each hole sits, in degrees round from the top
+// The dial is laid out as a real one is: 1 at upper right, the rest counterclockwise from there to 0, and the finger stop in
+// the gap. Where each hole sits, in degrees round from the top, how far it's turned to the stop, and the clicks heard by the
+// time the wheel is back to v degrees: one for 1, two for 2.
+const STOP = 120, nth = d => d || 10;
+export const angle = d => 60 - 30 * (nth(d) - 1);
+export const turn = d => STOP - angle(d);
+export const clicks = (d, v) => Math.max(0, nth(d) - Math.floor(v / 30));
 export default {
   id: 'wrong-number', name: 'Wrong Number', hue: 'K', line: 'Dial the price',
-  art: p('M10 34 Q10 16 50 16 Q90 16 90 34 L90 42 L72 42 L68 32 L32 32 L28 42 L10 42Z', PAL.R) + p('M26 44 L74 44 L88 90 L12 90Z', PAL.R) + c(50, 66, 19, PAL.W) + Array.from({ length: 8 }, (_, i) => c(50 + 13 * Math.cos(i * .7 - 1), 66 + 13 * Math.sin(i * .7 - 1), 3, PAL.K)).join('') + c(50, 66, 5, PAL.O),
+  art: p('M10 34 Q10 16 50 16 Q90 16 90 34 L90 42 L72 42 L68 32 L32 32 L28 42 L10 42Z', PAL.R) + p('M26 44 L74 44 L88 90 L12 90Z', PAL.R) + c(50, 66, 19, PAL.W) + Array.from({ length: 10 }, (_, i) => { const a = angle(i) * Math.PI / 180; return c(Math.round(500 + 130 * Math.sin(a)) / 10, Math.round(660 - 130 * Math.cos(a)) / 10, 2.6, PAL.K); }).join('') + c(50, 66, 5, PAL.O),
   rules: ['The price is four digits, and you’re given all four, scrambled.', 'Dial them in the order you think is right. The digits in the right place turn green.', 'You get two calls. Get through on either and the prize is yours.'],
   extension, hits, sets: caller,
   async play(s) {
@@ -25,7 +31,7 @@ export default {
     const holes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => { const a = angle(d) * Math.PI / 180; return [d, 100 + 68 * Math.sin(a), 100 - 68 * Math.cos(a)]; });
     s.set.replaceChildren(h(`<div class="phone">${card(it, { cls: 'side' })}<ol class="calls">${Array.from({ length: CALLS }, () => `<li>${'<span></span>'.repeat(4)}</li>`).join('')}</ol>
       <svg class="dial" viewBox="0 0 200 200" role="group" aria-label="Dial">${c(100, 100, 98, PAL.R)}${c(100, 100, 90, PAL.W)}${holes.map(([d, x, y]) => `<text x="${x}" y="${y + 7}" font-size="20" font-weight="800" text-anchor="middle" class="num" fill="${mixed.includes(d) ? PAL.K : '#d9cdb4'}">${d}</text>`).join('')}
-      <g class="wheel"><path fill-rule="evenodd" fill="#2b171026" d="M100 10 a90 90 0 1 0 .01 0Z ${holes.map(([, x, y]) => `M${x} ${y - 16} a16 16 0 1 0 .01 0Z`).join(' ')}"/>${holes.map(([d, x, y]) => `<circle class="hole ${mixed.includes(d) ? '' : 'dead'}" cx="${x}" cy="${y}" r="16.500"/>`).join('')}</g>${c(100, 100, 34, PAL.O)}<text x="100" y="107" font-size="19" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">$?</text>${p('M170 146 l18 6 l-16 14Z', PAL.D)}
+      <g class="wheel"><path fill-rule="evenodd" fill="#2b171026" d="M100 10 a90 90 0 1 0 .01 0Z ${holes.map(([, x, y]) => `M${x} ${y - 16} a16 16 0 1 0 .01 0Z`).join(' ')}"/>${holes.map(([d, x, y]) => `<circle class="hole ${mixed.includes(d) ? '' : 'dead'}" cx="${x}" cy="${y}" r="16.500"/>`).join('')}</g>${c(100, 100, 34, PAL.O)}<text x="100" y="107" font-size="19" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">$?</text>${l('M184 153 Q170 153 164 143', PAL.K, 9)}${l('M184 153 Q170 153 164 143', PAL.S, 5)}
       ${holes.map(([d, x, y]) => `<circle class="spot ${mixed.includes(d) ? '' : 'dead'}" data-d="${d}" cx="${x}" cy="${y}" r="15.800" ${mixed.includes(d) ? `tabindex="0" role="button" aria-label="${d}"` : ''}/>`).join('')}</svg></div>`));
     const wheel = s.set.querySelector('.wheel'), calls = [...s.set.querySelectorAll('.calls li')];
     // The wheel turns under the fingers, so what's tapped is a ring of spots that stay where they are. A call's digits are
@@ -53,9 +59,9 @@ export default {
           const b = h('<button type="button" class="btn plain">Hang up and start over</button>'), row = h('<div class="row n1"></div>');
           row.append(b); s.ctl.append(row); s.press(b, again);
         }
-        const d = call[put], turn = 128 - angle(d) + (angle(d) > 128 ? 360 : 0); let clicks = 0;
-        await s.glide(0, turn, .16 + turn / 1500, turned);
-        await s.glide(turn, 0, .2 + turn / 1100, v => { turned(v); const k = Math.floor(v / 27); if (k !== clicks) { clicks = k; sound.tick(.18, 2200); } });
+        const d = call[put], far = turn(d); let heard = 0;
+        await s.glide(0, far, .16 + far / 1500, turned);
+        await s.glide(far, 0, .1 + far / 600, v => { turned(v); const k = clicks(d, v); if (k !== heard) { heard = k; sound.tick(.18, 2200); } }, k => k);
         if (call !== got) continue; // hung up on it
         cells[put].textContent = d; cells[put].classList.add('in'); put++; mark();
       }
