@@ -21,6 +21,10 @@ let last = { x: -99, y: -99, key: false, go: false, on: null, again: false, numb
 const goes = ev => ev.key === 'Enter' || ev.key === ' ';
 globalThis.addEventListener?.('pointerdown', ev => { last = { ...last, x: ev.clientX, y: ev.clientY, key: false, go: false, on: ev.target, again: !last.key && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 24 }; }, true);
 globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev), number: /^\d$/.test(ev.key) ? clock() : -1e9, sent: ev.key === 'Enter' && clock() - last.number < 1500 }; }, true);
+// A click with no finger behind it is as good as a key: a screen reader's, say.
+globalThis.addEventListener?.('click', ev => { if (!ev.detail && !last.key) last = { ...last, key: true, go: false, on: ev.target, again: false }; }, true);
+// Whether the last press was one of those. Then the focus follows what comes up. After a finger or a mouse it's left alone.
+export const byKey = () => last.key;
 const NEW = 350, SHORT = 200, LONG = 350; // ms: how long a control is new for, the shortest hold that was meant, and the longest tap
 export const clock = () => performance.now() * FAST();
 // When a press was let go, on the clock the frames go by. A phone that's busy says so late. (After a sleep the two clocks
@@ -49,6 +53,8 @@ export class Stage {
     this.root = h(`<div class="stage g-${id}"><div class="set"></div><p class="say" role="status"></p><div class="ctl"></div></div>`);
     root.replaceChildren(this.root);
     [this.set, this.line, this.ctl] = this.root.children;
+    // The first line goes in a frame after the announcer does, or a screen reader has nothing to notice the change in.
+    this.fresh = true; requestAnimationFrame(() => requestAnimationFrame(() => { if (this.fresh && this.on) { this.fresh = false; this.say(this.text); } }));
     this.listen(document, 'visibilitychange', () => { this.back = performance.now(); });
     // A key held down isn't pressed again by the next control to come up, and nor is one pressed twice in a hurry. (A
     // button that's held looks after itself.) An Enter that was sending a number isn't for a button that took the pad's
@@ -62,7 +68,7 @@ export class Stage {
   // Items off the shelves, at this show's prices if it's a show.
   draw(n, tiers, more) { return draw(this.rnd, n, tiers, { price: this.opts.price, ...more }); }
   close() { this.on = false; this.off.abort(); }
-  say(text) { this.line.textContent = text; }
+  say(text) { this.text = text; if (!this.fresh) this.line.textContent = text; }
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
   clock() { return clock(); }
   // Calls fn(seconds since last time, seconds so far) every frame until it returns true. A slow phone gets all the time

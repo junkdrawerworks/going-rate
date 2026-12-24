@@ -6,7 +6,7 @@ import { site, text } from './site.mjs';
 
 const { base, phone, problems, close } = await site();
 const pause = (p, ms) => p.waitForTimeout(ms), say = p => text(p, '.say'), num = t => Number(t.replace(/[^\d.]/g, ''));
-const open = async (p, id) => { await p.goto('about:blank'); await p.goto(`${base}#${id}`); await p.click('#play'); await p.waitForSelector('.stage'); };
+const open = async (p, id) => { await p.goto('about:blank'); await p.goto(`${base}#${id}`); await p.click('#play'); await p.waitForFunction(() => document.querySelector('.say')?.textContent); };
 const said = (p, re, ms = 6000) => p.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector('.say').textContent), [re.source, re.flags], { timeout: ms });
 const middle = async (p, sel) => { const b = await p.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 // Fingers, by number: down(1, x, y), move and up. The others stay where they are.
@@ -248,6 +248,29 @@ const parts = {
     await p.waitForSelector('.ctl button:not(.key)', { timeout: 8000 }); await pause(p, 360); assert.match(await focus(), /Next thing|Fetch a towel/); await key('Enter');
     while (!await p.locator('.last, #again').count()) { if (await p.locator('.pad').count()) { await p.keyboard.type('38'); await key('Enter'); } else if (await p.locator('.ctl button').count()) { await pause(p, 360); await key('Enter'); } await pause(p, 100); }
     await pause(p, 360); if (await p.locator('.last').count()) await key('Enter'); await p.waitForSelector('#again');
+  },
+  async 'by keyboard, each screen starts from its heading'(p) {
+    const key = k => p.keyboard.press(k), on = () => p.evaluate(() => { const e = document.activeElement; return [e.tagName, e.textContent]; });
+    await p.goto(base); assert.equal((await on())[0], 'BODY', 'the first page took the focus');
+    await p.focus('.g-high-water'); await p.keyboard.down('Enter'); await p.waitForSelector('#play'); await pause(p, 100); assert.deepEqual(await on(), ['H2', 'High Water']);
+    assert.equal(await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none');
+    // A key that's still held presses nothing here, even on the button.
+    await p.focus('#play'); for (let i = 0; i < 3; i++) await p.keyboard.down('Enter'); await pause(p, 100); assert.ok(await p.locator('#play').count(), 'Play went by itself'); await p.keyboard.up('Enter');
+    await key('Enter'); await p.waitForSelector('.pad'); assert.deepEqual(await on(), ['H1', 'High Water']);
+    await p.keyboard.type('99'); await key('Enter'); await p.waitForSelector('.last', { timeout: 15000 }); await pause(p, 1600); await key('Enter'); await p.waitForSelector('#again');
+    const said = () => p.evaluate(() => { const e = document.activeElement; return [e.tagName, e.textContent, ...(e.getAttribute('aria-describedby') || '').split(' ').map(i => document.getElementById(i)?.textContent)]; });
+    const [tag, head, line] = await said(); assert.deepEqual([tag, head], ['H2', 'No sale']); assert.match(line, /^The water got to \d+ inches\.$/);
+    // Drawn again, as when another tab saves something, it's left where it was.
+    await p.goto(`${base}#garage`); await p.goto(base); await p.focus('.g-gumdrop'); await key('Shift'); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await pause(p, 60); assert.match((await on())[1], /^Gumdrop/);
+    // After a screen reader's press too, with the total. After a mouse's, nothing moves.
+    await p.goto('about:blank'); await p.goto(`${base}#gumdrop`); const press = sel => p.locator(sel).first().evaluate(b => b.click()); await press('#play');
+    for (;;) { await p.waitForSelector('.pickme:not([disabled]), .ctl button', { timeout: 15000 }); if (await p.locator('.last').count()) break; await press('.pickme:not([disabled]), .ctl button'); await pause(p, 30); }
+    await press('.last'); await p.waitForSelector('#again'); assert.match((await said()).join('|'), /^H2\|(You win|Not a total loss)\|\d gumballs?, \$[\d,]+\.\|\$[\d,]+$/);
+    await p.click('.back'); await p.waitForSelector('.hero'); assert.equal((await on())[0], 'BODY'); await p.click('.g-gumdrop'); await p.waitForSelector('#play'); assert.equal((await on())[0], 'BODY');
+  },
+  async 'the first line goes in after the place it goes in'(p) {
+    await p.goto(`${base}#high-water`); await p.evaluate(() => { const seen = globalThis.seen = []; new MutationObserver(() => { const s = document.querySelector('.say'); if (s) seen.push(s.textContent); }).observe(document.getElementById('app'), { childList: true, subtree: true }); });
+    await p.click('#play'); await said(p, /What does it cost/); assert.equal(await p.evaluate(() => globalThis.seen[0]), ''); assert.equal(await p.locator('.say').getAttribute('role'), 'status');
   },
   async 'a number sent just too late doesn’t press the button that ends the game'(p) {
     await open(p, 'high-water'); await p.keyboard.type('99'); await p.keyboard.press('Enter'); await p.waitForSelector('.last', { timeout: 8000 }); await pause(p, 400);

@@ -1,7 +1,7 @@
 // Gets you round the studio: the floor, a game's card, the game, the show and the garage. Each is a #address, so Back works.
 import { GAMES, game } from './games/index.js';
 import { ITEMS, byId, picture, usual } from './items.js';
-import { Stage, clock, hurried, h, money, tag } from './stage.js';
+import { Stage, byKey, clock, control, hurried, h, money, tag } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
 import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
@@ -19,8 +19,17 @@ function screen(html, cls) {
   stage?.close(); stage = null; again = null;
   app.className = cls; app.replaceChildren(...h(`<div>${html}</div>`).childNodes);
   scrollTo(0, 0); came = clock();
+  // By keyboard or with a screen reader you start from the screen's own heading, and hear it. (On its side, a phone's
+  // closing card doesn't show one.)
+  if (byKey()) focus([...app.querySelectorAll(cls === 'card' ? 'main h2, h1' : 'h1')].findLast(x => x.offsetParent));
 }
-const redraw = () => { const y = scrollY; again?.(); scrollTo(0, y); };
+function focus(el) { if (!el) return; if (/^H/.test(el.tagName)) el.tabIndex = -1; el.focus({ preventScroll: true }); }
+// Draws the screen again, with the focus on the same thing as before.
+const redraw = () => {
+  const y = scrollY, on = document.activeElement, sel = on.id ? `#${on.id}` : on.matches('a') ? `a[href="${on.getAttribute('href')}"]` : on.matches('h1, h2') ? on.localName : '';
+  if (!again) return;
+  again(); if (sel) focus(app.querySelector(sel)); scrollTo(0, y);
+};
 
 // ---- the floor
 const gone = s => (game(s.left) ? `You walked out of ${game(s.left).name}, so that part’s gone.` : '');
@@ -87,13 +96,13 @@ function run(g, seed, right, opts) {
   const mine = stage;
   return new Promise(done => { g.play(mine).then(r => { if (mine.on) done(r); }).catch(err => { if (mine.on) stumble(err); }); });
 }
-const winnings = r => r.items?.length || r.cash ? `<ul class="won">${(r.items || []).map(({ item, price }) => `<li>${picture(item)}<b>${item.name}</b>${tag(money(price))}</li>`).join('')}${r.cash ? `<li class="cash"><b>In cash</b>${tag(money(r.cash))}</li>` : ''}</ul><p class="sum">${money(store.worth(r))}</p>` : '';
+const winnings = r => r.items?.length || r.cash ? `<ul class="won">${(r.items || []).map(({ item, price }) => `<li>${picture(item)}<b>${item.name}</b>${tag(money(price))}</li>`).join('')}${r.cash ? `<li class="cash"><b>In cash</b>${tag(money(r.cash))}</li>` : ''}</ul><p class="sum" id="sum">${money(store.worth(r))}</p>` : '';
 const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : r.head || 'No sale'); // the pump's head is the truck it got you
 
 function solo(g) {
   const play = async () => {
     const r = await run(g, fresh(), '', { settle: r => store.record(g.id, r) });
-    screen(`${bar(g.name)}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<div class="row n2"><a class="btn plain" href="#">The floor</a><button type="button" class="btn main" id="again">Play again</button></div></main>`, 'card');
+    screen(`${bar(g.name)}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r)}<div class="row n2"><a class="btn plain" href="#">The floor</a><button type="button" class="btn main" id="again">Play again</button></div></main>`, 'card');
     document.getElementById('again').onclick = play;
   };
   titleCard(g, { then: play });
@@ -148,7 +157,7 @@ function nextPart(s) {
       let after = null;
       const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
       if (!after) { onward(slot, s); return; }
-      screen(`${bar(title(s), whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
+      screen(`${bar(title(s), whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
       document.getElementById('next').onclick = () => onward(slot, after);
     },
   });
@@ -164,7 +173,7 @@ function curtain(s) {
   // What isn't prizes was cash. The parts' own cards have said so one by one.
   const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2;
   const row = (x, much, pic = '') => `<li${pic ? '' : ' class="cash"'}>${pic}<b>${x}</b>${tag(money(much))}</li>`, rows = [...prizes.map(x => row(byId[x.id].name, x.price, picture(byId[x.id]))), ...(cash > 0 ? [row('In cash', cash)] : [])];
-  screen(`${bar(title(s))}<main class="result curtain good"><h2>That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span>${s.marks[i]}</span></li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum">${whole(s.total)}</p><p>${first ? 'Your first show. That’s the one to beat.' : s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
+  screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span>${s.marks[i]}</span></li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
     ${rows.length ? `<h3>What you took home</h3><ul class="won small">${rows.join('')}</ul>` : ''}</main>`, 'card');
   sound.win(true); bow(s);
@@ -194,6 +203,8 @@ addEventListener('hashchange', route);
 const back = () => { if (!document.hidden) { look(); redraw(); } };
 document.addEventListener('visibilitychange', back);
 addEventListener('pageshow', ev => { if (ev.persisted) back(); });
+// A key held down doesn't press a button over and over. (A game looks after its own.)
+app.addEventListener('keydown', ev => { if (ev.repeat && (ev.key === 'Enter' || ev.key === ' ') && control(ev) && !stage) ev.preventDefault(); }, true);
 // The second half of a double tap doesn't press what's on the screen that came up with the first. (Keys have a detail of 0.)
 app.addEventListener('click', ev => { if (ev.detail && hurried(came)) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); go(a.getAttribute('href')); } });

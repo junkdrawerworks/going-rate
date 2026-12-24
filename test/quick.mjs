@@ -12,7 +12,7 @@ import { lineup, prices, current, begin, settle, part, bow, clear } from '../js/
 
 const num = t => Number((t || '').replace(/[^\d.]/g, ''));
 class Quick extends Stage {
-  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.dt = dt; this.gone = 0; this.items = []; this.said = []; this.odd = new Set(); }
+  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.fresh = false; this.dt = dt; this.gone = 0; this.items = []; this.said = []; this.odd = new Set(); }
   draw(...a) { const d = super.draw(...a); if (this.items.length + d.length > 8) this.items = []; this.items.push(...d); return d; }
   say(text) { super.say(text); if (text) this.said.push(text); }
   finish(...a) {
