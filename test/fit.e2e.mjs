@@ -7,6 +7,8 @@ import { site } from './site.mjs';
 const SIZES = ['390x844', '360x640', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed'];
 // The notch and the bar at the bottom of an iPhone, on the home screen: top, right, bottom, left.
 const EDGES = { 390: [47, 0, 34, 0], 375: [50, 0, 34, 0], 844: [0, 47, 21, 47] };
+// A phone set to very big print is as good as this narrow. The hens fit it.
+const NARROW = { '260x600': 'pecking-order' };
 // 'each' is one of everything at a price that never gets there, so the receipt has all seven lines.
 const HOWS = {
   'paddle-up': ['sharp', 'greedy'], gumdrop: ['right', 'wrong'], 'high-water': ['damp', 'wet'], 'boiling-point': [2, 0], 'paper-or-plastic': ['in', 'over', 'short', 'each'], 'measure-up': [1, 0],
@@ -17,7 +19,7 @@ async function look(p, c, size) {
   const [width, height] = size.match(/\d+/g).map(Number);
   if (size.includes('installed')) { const [top, right, bottom, left] = EDGES[width]; await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } }); }
   await p.goto(base); await p.waitForSelector('.hero'); await p.evaluate(() => document.fonts.ready);
-  for (const [id, hows] of Object.entries(HOWS)) if (!only || id === only) for (const [i, how] of hows.entries()) {
+  for (const [id, hows] of Object.entries(HOWS)) if (!(only || NARROW[size]) || id === (only || NARROW[size])) for (const [i, how] of hows.entries()) {
     const odd = await p.evaluate(async ([id, seed, how]) => { const { play, eyes } = await import('/test/quick.mjs'); return (await play(id, seed, how, { eyes: eyes(), show: seed % 2 > 0, grade: id === 'moving-day' ? seed % 4 : undefined, dt: 1 / 20, price: how === 'each' ? () => 3.29 : undefined })).odd; }, [id, i + 3 + (+process.env.SEED || 0), how]);
     wrong.push(...odd.map(x => `${size}, ${id}, ${how}: ${x}`));
   }
@@ -43,7 +45,7 @@ async function cards(p, c, size) {
   }
 }
 try {
-  const turns = [...sizes], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { await look(p, c, size); if (!only) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
+  const turns = [...sizes, ...(process.argv[3] ? [] : Object.keys(NARROW).filter(s => !only || NARROW[s] === only))], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { await look(p, c, size); if (!only && !NARROW[size]) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
   await Promise.all([lane(), lane(), lane(), lane()]);
   if (process.env.ALL) { console.log(wrong.join('\n')); wrong.length = 0; } assert.deepEqual(wrong, []); assert.deepEqual(problems, []);
 } finally { await close(); }

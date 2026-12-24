@@ -199,8 +199,12 @@ html:has(.garage) { scroll-padding-bottom: 130px; }
 /* Pecking Order */
 .coop { --hen: 56px; --thing: 52px; } .coop .end { font-weight: 800; font-size: 14px; }
 .perches { display: grid; } .perches button { width: 100%; min-height: 44px; display: grid; grid-template-columns: var(--hen) var(--thing) 1fr auto; gap: 10px; align-items: end; text-align: left; background: none; border: 0; border-bottom: 9px solid var(--B); padding: 7px 4px 0; cursor: pointer; touch-action: manipulation; }
+.perches li { position: relative; } .perches .tag.was { font: 800 12px/22px Figtree, sans-serif; padding-inline: 21px 8px; } .perches .tag.was::before { left: 8px; } .perches .moved .tag.was { color: var(--K); }
+.perches.told { counter-reset: perch; } .told li { counter-increment: perch; } .told li::before { content: counter(perch); position: absolute; left: 1px; bottom: 9px; font: 800 13px/15px Figtree, sans-serif; color: #4a3426; }
 .perches .hen { width: var(--hen); margin-bottom: -5px; } .perches .pic { width: var(--thing); } .perches b { font-size: 16px; line-height: 1.2; align-self: center; } .perches .tag { align-self: center; font-size: 16px; min-width: 84px; text-align: center; } /* as wide before the price as after, so the name beside it stays put */
 .perches .picked button { background: var(--M); border-radius: 10px 10px 0 0; } .perches .picked .hen { animation: hop .4s infinite alternate; } @keyframes hop { to { transform: translateY(-6px); } }
+.perches .laid .hen { animation: hop .16s 4 alternate; } .egg { position: absolute; left: calc(var(--hen) * .82); bottom: 7px; width: 15px; animation: lay .3s ease-out; } @keyframes lay { from { transform: translateY(-12px) scale(.3); } }
+@container (max-width: 270px) { .coop { --hen: 32px; --thing: 32px; } .perches button { grid-template: auto auto / var(--hen) var(--thing) 1fr auto; gap: 0 6px; padding-top: 2px; } .perches b { font-size: 14px; } .perches button > b { grid-area: 1 / 1 / 2 / 5; } .perches .hen { grid-area: 2 / 1; } .perches .pic { grid-area: 2 / 2; } .perches .tag { grid-area: 2 / 4; } }
 
 /* Wrong Number */
 .phone { display: flex; flex-direction: column; gap: 12px; } .phone > * { flex: none; } .calls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }

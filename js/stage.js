@@ -10,6 +10,7 @@ export const cents = v => '$' + v.toLocaleString('en-US', { minimumFractionDigit
 export const wins = g => `Won ${g.wins} of ${g.plays}`;
 // The way it's said: '19 cents', not '$0.19'.
 export const aloud = v => { const c = Math.round(v * 100); return c < 100 ? `${c} cent${c === 1 ? '' : 's'}` : money(c / 100); };
+export const nth = i => ['1st', '2nd', '3rd', '4th', '5th'][i];
 export function h(html) { const d = document.createElement('template'); d.innerHTML = html.trim(); return d.content.firstElementChild; }
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // What a game says about a button that's held, the first time: there's a keyboard where there's a mouse.

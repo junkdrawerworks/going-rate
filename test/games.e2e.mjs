@@ -60,6 +60,8 @@ const parts = [
         if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);
         // Hens that were in the wrong order end up in the right one, and the prizes come cheapest first.
         if (id === 'pecking-order') for (const a of [[...x.shown.matchAll(/<b>\$([\d,]+)<\/b>/g)].map(m => num(m[1])), x.items.map(i => i.price)]) assert.deepEqual(a, [...a].sort((p, q) => p - q), what);
+        // An egg for each hen on the right perch, and nobody's told what's under them before it's looked at.
+        if (id === 'pecking-order') { assert.equal(x.shown.split('class="egg"').length - 1, how === 0 ? +x.line[0] : 5, what); assert.equal(x.said.at(-2), 'Let’s see what they’re sitting on.'); }
         // Both ends of what's still to go, on every line there's a choice to make by.
         if (id === 'paper-or-plastic') for (const t of x.said.filter(t => t.includes('How many'))) { const [, a, b] = t.match(/^You need \$?([\d.]+(?: cents?)?) to \$([\d.]+) more/), low = a.includes('cent') ? parseFloat(a) / 100 : +a; assert.ok(Math.abs(b - low - 2) < .001, t); }
         // How full the truck was, and never 90% of the limit without the neighbors.

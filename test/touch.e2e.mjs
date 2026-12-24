@@ -33,8 +33,13 @@ const parts = {
     assert.equal(await b.textContent(), 'Move a hen first'); assert.ok(await b.isDisabled());
     // A swap turns it on, and swapping back turns it off.
     const swap = async () => { await p.locator('.perches button').nth(0).tap(); await p.locator('.perches button').nth(1).tap(); };
+    // Each hen has the number of the perch she was on, and it goes with her. A swap's said aloud, and so is one that's picked.
+    const chips = () => p.locator('.perches .tag').allTextContents().then(a => a.join()), names = () => p.locator('.perches b').evaluateAll(a => a.filter(b => b.parentElement.matches('button')).map(b => b.textContent)), was = await names();
+    assert.equal(await chips(), '1st go: 1,1st go: 2,1st go: 3,1st go: 4,1st go: 5'); assert.match(await say(p), /^(None|1|2|3) of them (was|were) on the right perch\./);
+    await p.locator('.perches button').nth(0).tap(); assert.equal(await say(p), 'Now tap the one she trades with.'); assert.equal(await p.locator('.perches [aria-pressed=true]').count(), 1); await p.locator('.perches button').nth(1).tap(); assert.match(await say(p), /Swap some, and have one more go/);
+    assert.equal(await chips(), '1st go: 2,1st go: 1,1st go: 3,1st go: 4,1st go: 5'); assert.equal(await p.locator('.moved').count(), 2); assert.equal(await p.locator('.stage > .sr').textContent(), `1st: ${was[1]}. 2nd: ${was[0]}.`); assert.equal(await p.locator('.perches [aria-pressed=true]').count(), 0); await swap(); assert.equal(await p.locator('.moved').count(), 0);
     await swap(); assert.equal(await b.textContent(), 'Final order'); assert.ok(await b.isEnabled());
-    await swap(); assert.ok(await b.isDisabled()); await swap(); await b.tap(); await said(p, /not impressed|is yours/);
+    await swap(); assert.ok(await b.isDisabled()); await swap(); await b.tap(); await said(p, /not impressed|is yours/, 20000);
   },
   async 'a price turns over without a jerk, and the name beside it stays put'(p) {
     await open(p, 'measure-up'); const at = () => p.locator('.disc .tag').evaluate(t => { const b = t.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
