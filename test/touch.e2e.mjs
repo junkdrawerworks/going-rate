@@ -36,6 +36,16 @@ const parts = {
     await swap(); assert.equal(await b.textContent(), 'Final order'); assert.ok(await b.isEnabled());
     await swap(); assert.ok(await b.isDisabled()); await swap(); await b.tap(); await said(p, /not impressed|is yours/);
   },
+  async 'a price turns over without a jerk, and the name beside it stays put'(p) {
+    await open(p, 'measure-up'); const at = () => p.locator('.disc .tag').evaluate(t => { const b = t.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
+    const flat = await p.evaluate(async () => { const { reveal } = await import('/js/stage.js'); reveal(document.querySelector('.bench'), 1234, true); const a = document.querySelector('.disc .tag').getAnimations()[0]; a.pause(); a.currentTime = 399.9; return true; });
+    assert.ok(flat); const turning = await at(); await p.evaluate(() => document.querySelector('.disc .tag').getAnimations()[0].finish()); const still = await at();
+    turning.forEach((v, i) => assert.ok(Math.abs(v - still[i]) < 1, `it jumps from ${turning} to ${still}`));
+    await open(p, 'pecking-order'); const names = () => p.locator('.perches b').evaluateAll(a => Object.fromEntries(a.filter(b => b.parentElement.matches('button')).map(b => { const r = b.getBoundingClientRect(); return [b.textContent, [r.width, r.height]]; }))), was = await names();
+    await p.tap('.ctl button'); await p.waitForSelector('.ctl button'); await pause(p, 700);
+    if (!await p.locator('.last').count()) { await p.locator('.perches button').nth(0).tap(); await p.locator('.perches button').nth(1).tap(); await p.tap('.ctl button'); }
+    await p.waitForSelector('.last', { timeout: 15000 }); assert.deepEqual(await names(), was);
+  },
   async 'a double tap in Measure Up leaves the last lock'(p, c) {
     const f = await hand(p, c);
     for (;;) { await open(p, 'measure-up'); await p.tap('.ctl button'); await said(p, /measures up|One more lock/); if (/One more/.test(await say(p))) break; }

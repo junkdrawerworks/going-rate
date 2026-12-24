@@ -43,7 +43,7 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 .disc { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1; }
 .disc::before { content: ''; position: absolute; inset: 6% 6% 2%; border-radius: 50%; background: color-mix(in srgb, var(--hue, var(--O)) 26%, var(--W)); }
 .disc .pic { position: relative; width: 100%; }
-.disc .tag { position: absolute; right: -14%; bottom: 0; transform: rotate(-5deg); }
+.disc .tag { position: absolute; right: -14%; bottom: 0; rotate: -5deg; } /* not a transform: that's what turns it over */
 .prize figcaption b { display: block; font-size: 18px; line-height: 1.25; }
 .prize figcaption span { display: block; font-size: 14px; color: #5e4635; max-width: 34ch; margin: 2px auto 0; text-wrap: balance; }
 .prize.side { display: grid; grid-template-columns: var(--small, 108px) 1fr; gap: 22px; align-items: center; text-align: left; }
@@ -191,7 +191,7 @@ html:has(.garage) { scroll-padding-bottom: 130px; }
 /* Pecking Order */
 .coop { --hen: 56px; --thing: 52px; } .coop .end { font-weight: 800; color: var(--B); font-size: 14px; }
 .perches { display: grid; } .perches button { width: 100%; min-height: 44px; display: grid; grid-template-columns: var(--hen) var(--thing) 1fr auto; gap: 10px; align-items: end; text-align: left; background: none; border: 0; border-bottom: 9px solid var(--B); padding: 7px 4px 0; cursor: pointer; touch-action: manipulation; }
-.perches .hen { width: var(--hen); margin-bottom: -5px; } .perches .pic { width: var(--thing); } .perches b { font-size: 16px; line-height: 1.2; align-self: center; } .perches .tag { align-self: center; font-size: 16px; }
+.perches .hen { width: var(--hen); margin-bottom: -5px; } .perches .pic { width: var(--thing); } .perches b { font-size: 16px; line-height: 1.2; align-self: center; } .perches .tag { align-self: center; font-size: 16px; min-width: 84px; text-align: center; } /* as wide before the price as after, so the name beside it stays put */
 .perches .picked button { background: var(--M); border-radius: 10px 10px 0 0; } .perches .picked .hen { animation: hop .4s infinite alternate; } @keyframes hop { to { transform: translateY(-6px); } }
 
 /* Wrong Number */
