@@ -87,7 +87,7 @@ export default {
       sound.gavel();
       reveal(s.set, it.price, w === 0);
       seats.forEach((el, j) => { const how = bids[j] > it.price ? 'over' : j === w ? 'took' : 'short'; el.classList.add(how); is(j, how === 'took' ? 'took it' : how); });
-      if (w === 0) { sound.win(); s.say(close ? `Sold to you, ${off1 ? `within ${money(off1)}` : 'right on the nose'}. That’s $500 on top.` : `Sold to you for ${money(bids[0])}. It goes for ${money(it.price)}, ${money(off1)} more.`); }
+      if (w === 0) { sound.win(); s.say(close ? `Sold to you, ${off1 ? `within ${money(off1)}` : 'right on the nose'}. That’s $500 on top.` : `Sold to you for ${money(bids[0])}. The going rate is ${money(it.price)}, ${money(off1)} more.`); }
       else {
         sound.lose(); const rate = `The going rate is ${money(it.price)}.`;
         s.say(!over ? `${crowd[w - 1]} was closer, by ${money(bids[w] - bids[0])}. ${rate}` : w > 0 ? `Over by ${money(off1)}. ${rate} ${crowd[w - 1]} takes it.` : `Over by ${money(off1)}, and everybody else was over too. ${rate}`);

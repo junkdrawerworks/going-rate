@@ -93,7 +93,7 @@ const parts = [
         // By ear, every lot: the price as it climbs, who's out at what, and how far off you were.
         if (id === 'paddle-up') {
           const ends = x.said.filter(t => /The going rate is|^Sold/.test(t)), bids = x.said.filter(t => t.startsWith('You’re out at')).map(t => num(t.match(/\$([\d,]+)/)[1])); assert.equal(ends.length, 3, what); assert.equal(bids.length, 3, what);
-          ends.forEach((t, k) => { const price = x.dealt[k].price, off = Math.abs(price - bids[k]).toLocaleString('en-US'); if (/^Over|^Sold to you for/.test(t)) assert.ok(t.startsWith('Over') ? bids[k] > price && t.startsWith(`Over by $${off}`) : bids[k] <= price && t.endsWith(`, $${off} more.`), `${t} after ${bids[k]}`); });
+          ends.forEach((t, k) => { const price = x.dealt[k].price, off = Math.abs(price - bids[k]).toLocaleString('en-US'); if (/^Over|^Sold to you for/.test(t)) assert.ok(t.startsWith('Over') ? bids[k] > price && t.startsWith(`Over by $${off}`) : bids[k] <= price && t.endsWith(`. The going rate is $${price.toLocaleString('en-US')}, $${off} more.`), `${t} after ${bids[k]}`); });
           assert.ok(x.told.every(t => /^\$[\d,]+$/.test(t)), x.told.join()); if (how === 'greedy') assert.ok(x.told.length, what), assert.equal(x.said.filter(t => t.endsWith('You’re the last one up.')).length, 3, what);
         }
         // The cat has the last word, and a loss says what each thing was off by: together, that's how deep it got.
