@@ -6,7 +6,7 @@ import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
 import { hammer, nerve, rivals, opening, pace, climb, CLOSE, BONUS } from '../js/games/paddle-up.js';
 import { deal, dearer, drop, ball, going, landed, aimed, CUPS, WIN, BALLS } from '../js/games/gumdrop.js';
 import { rise, DEEP, PUMPED, PRIZE as DRY } from '../js/games/high-water.js';
-import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
+import { heat, narrowed, LEAST, MOST, COLD, BOIL } from '../js/games/boiling-point.js';
 import { where, WIDE, STOPS, PRIZE } from '../js/games/paper-or-plastic.js';
 import { layout, swing } from '../js/games/measure-up.js';
 import { placed, flock } from '../js/games/pecking-order.js';
@@ -17,7 +17,7 @@ import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js'
 import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
 import { Stage, aloud, money } from '../js/stage.js';
 import { dayAfter } from '../js/store.js';
-import { players, tricks } from './players.mjs';
+import { players, tricks, heated, priced } from './players.mjs';
 
 const seeds = (n, f) => { for (let i = 0; i < n; i++) f(mulberry(i * 7919 + 1), i); };
 
@@ -101,6 +101,15 @@ test('Gumdrop: no spot to aim at is a sure thing', () => {
   const wins = (cups, balls, cash = 0, pay = CUPS) => (cash >= WIN ? 1 : balls ? cups.reduce((a, p, i) => a + (p && p * wins(cups, balls - 1, cash + pay[i], pay.map((v, k) => (k === i ? v * 2 : v)))), 0) : 0);
   for (let x = aimed(0); x <= 162; x += 9) { const n = landing(x, 300).map(v => v / 300); assert.ok(Math.max(...n) < .6, `dropped at ${x}: ${n}`); const w = wins(n, BALLS); assert.ok(w < .95, `every ball at ${x} wins ${w}`); }
 });
+test('Boiling Point: a miss is hotter the further off, and says no more than that', () => {
+  assert.deepEqual([1, 25, 26, 100, 101, 919].map(off => heat(off).add), [10, 10, 30, 30, 40, 40]);
+  assert.deepEqual([narrowed([80, 999], 300, 350), narrowed([80, 999], 300, 310), narrowed([80, 999], 300, 150), narrowed([80, 999], 90, 85), narrowed([326, 400], 380, 350)], [[326, 400], [301, 325], [80, 199], [80, 89], [326, 354]]);
+  seeds(400, rnd => { const price = 80 + Math.floor(rnd() * 920); let left = [80, 999]; for (let n = 0; n < 40 && left[0] < left[1]; n++) { const v = 80 + Math.floor(rnd() * 920); if (v === price) break; left = narrowed(left, v, price); assert.ok(left[0] <= price && price <= left[1], `${price} isn't in ${left} after ${v}`); } });
+});
+test('Boiling Point: knowing prices gets both, and splitting the difference doesn’t', () => {
+  const both = s => priced(heated(s, mulberry(11), 700))[1], [sharp, fair, poor, halving] = [.12, .2, .35, 0].map(both);
+  assert.ok(Math.abs(fair - .73) < .06, `${fair}`); assert.ok(sharp > fair + .06 && poor < fair - .15, `${sharp}, ${fair}, ${poor}`); assert.ok(halving < .06, `${halving}`);
+});
 test('High Water: an inch a dollar, and the pump within one', () => { assert.equal(rise(4, 30, 36), 10); assert.equal(rise(4, 36, 30), 10); assert.equal(rise(4, 30, 31), 1); assert.equal(rise(2, 30, 30), 0); });
 test('Paper or Plastic: both ends of the sign count', () => { assert.deepEqual([29.99, 30, 32, 32.01].map(t => where(t, 30)), ['under', 'in', 'in', 'over']); });
 test('Measure Up: the price can always be caught', () => seeds(500, rnd => {
@@ -180,7 +189,7 @@ test('the amounts in the rules are the ones the games go by', () => {
   says('paddle-up', `within ${CLOSE * 100}% of its price and there’s ${money(BONUS)} on top`);
   says('gumdrop', `start with ${words[BALLS]} gumballs`, 'costs more and it’s yours', `${money(WIN)} or more from the cups is a win`, 'worth double');
   says('high-water', 'comes up an inch', `sitting at ${DEEP}.`, 'within a dollar', `${PUMPED} inches back out`, `all three, with ${money(DRY)} on top`);
-  says('boiling-point', `whistles in ${SECS} seconds`, `between ${money(LEAST)} and ${money(MOST)}`);
+  says('boiling-point', `between ${money(LEAST)} and ${money(MOST)}`, `${heat(25).add}° if you were within $25`, `${heat(26).add}° if you were within $100`, `${heat(101).add}° if you weren’t`, `starts at ${COLD}° and whistles at ${BOIL}°`, 'takes both to win');
   says('paper-or-plastic', `${words[STOPS]} groceries`, `${money(WIDE)} apart`, `win ${money(PRIZE)}`);
   says('wrong-number', `${words[CALLS]} calls`, `on the first and there’s ${money(FIRST)} on top`);
   says('going-up', `every floor is ${money(FARE)}`, `${words[TOP]} floors up`, 'takes one wrong answer. The second'); assert.equal(WRONG, 2);

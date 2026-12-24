@@ -281,29 +281,37 @@ const parts = {
       await p.mouse.move(...at(b)); await p.mouse.down(); for (let i = 1; i <= 12; i++) await p.mouse.move(...at(b, far(b) * i / 11)); await p.mouse.up(); await p.waitForFunction(() => document.querySelectorAll('.calls .live .in').length === 1); await pause(p, 300); assert.equal(await second(), b); assert.equal(await say(p), line); return;
     }
   },
-  async 'the kettle whistles at 50 seconds on a slow phone'(p) {
-    await open(p, 'boiling-point');
-    // A frame every 100 ms, on a clock that's moved on by hand, once the game has asked it for its next one.
-    await p.evaluate(() => { let t = performance.now(); const real = setTimeout, due = []; performance.now = () => t; window.requestAnimationFrame = f => due.push(f); globalThis.frame = () => { t += 100; for (const f of due.splice(0)) f(t); }; globalThis.beat = () => new Promise(done => real(done, 0)); globalThis.waiting = () => due.length; });
-    await p.waitForFunction(() => globalThis.waiting(), null, { polling: 20 }); await p.evaluate(() => globalThis.frame());
-    await p.keyboard.type('80'); await p.keyboard.press('Enter');
-    const secs = await p.evaluate(async () => { for (let n = 1; n < 1500; n++) { globalThis.frame(); await globalThis.beat(); if (document.querySelector('.whistling')) return n / 10; } });
-    assert.ok(secs > 49 && secs < 51.5, `it whistled at ${secs} s`);
+  async 'the kettle only gets hotter for a wrong price, however long that takes'(p) {
+    await p.clock.install(); await open(p, 'boiling-point'); const deg = () => text(p, '.deg'), more = async v => { await p.keyboard.type(v); await p.keyboard.press('Enter'); await said(p, /hotter\./); };
+    assert.equal(await deg(), '68°'); await p.clock.runFor(300000); assert.equal(await deg(), '68°');
+    await more('80'); const hot = await deg(); assert.match(hot, /^(78|98|108)°$/); assert.equal(await p.locator('.heats .lit').count(), 1);
+    await p.clock.runFor(300000); assert.equal(await deg(), hot); assert.equal(await p.locator('.whistling').count(), 0); assert.ok(await p.locator('.pad:not(.idle)').count());
   },
   async 'when there’s one price left it could be, the kettle says so'(p) {
     await open(p, 'boiling-point'); let lo = 80, hi = 999;
     for (;;) { // down to one, by going round it
       const line = await say(p), m = line.match(/Between \$(\d+) and \$(\d+)/), one = line.match(/It has to be \$(\d+)\.$/); if (one) { await p.keyboard.type(one[1]); await p.keyboard.press('Enter'); await said(p, /exactly/, 1000); return; }
-      assert.doesNotMatch(line, /Between \$(\d+) and \$\1\./); if (/exactly/.test(line)) { await open(p, 'boiling-point'); [lo, hi] = [80, 999]; continue; }
+      assert.doesNotMatch(line, /Between \$(\d+) and \$\1\./); if (/exactly|whistl/.test(line)) { await open(p, 'boiling-point'); [lo, hi] = [80, 999]; continue; }
       if (m) [lo, hi] = [+m[1], +m[2]]; await p.keyboard.type(String(hi - lo > 1 ? (lo + hi) >> 1 : lo)); await p.keyboard.press('Enter'); await p.waitForFunction(was => document.querySelector('.say').textContent !== was, line, { timeout: 3000 });
     }
   },
+  // The hook runs the length of the tape in 4.2 seconds. `along` is how much of that it has done.
+  async 'the hook keeps the same time on a slow phone'(p) {
+    await open(p, 'measure-up');
+    // A frame every 100 ms, on a clock that's moved on by hand, once the game has asked it for its next one.
+    const secs = await p.evaluate(async () => {
+      let t = performance.now(); const real = setTimeout, due = []; performance.now = () => t; window.requestAnimationFrame = f => due.push(f); while (!due.length) await new Promise(done => real(done, 20));
+      const hook = document.querySelector('.hook'), run = 312 - hook.firstElementChild.getAttribute('width'), along = () => (parseFloat(hook.getAttribute('transform').slice(10)) - 14) / run * 4.2, frame = async () => { t += 100; for (const f of due.splice(0)) f(t); await new Promise(done => real(done, 0)); };
+      await frame(); const from = along(); for (let n = 0; n < 20; n++) await frame(); return along() - from;
+    });
+    assert.ok(Math.abs(secs - 2) < .05, `it went ${secs} s’ worth in 2`);
+  },
   async 'time away from the page doesn’t count'(p) {
-    await open(p, 'boiling-point'); await p.keyboard.type('80'); await p.keyboard.press('Enter');
+    await open(p, 'measure-up'); await p.waitForSelector('.reading:not(:empty)');
     const [before, after] = await p.evaluate(async () => {
       const now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window); let skip = 0;
       performance.now = () => now() + skip; window.requestAnimationFrame = f => raf(t => f(t + skip));
-      const at = () => parseFloat(document.querySelector('.mercury i').style.transform.slice(7)) * 50, frames = async n => { while (n--) await new Promise(raf); };
+      const hook = document.querySelector('.hook'), run = 312 - hook.firstElementChild.getAttribute('width'), at = () => (parseFloat(hook.getAttribute('transform').slice(10)) - 14) / run * 4.2, frames = async n => { while (n--) await new Promise(raf); };
       await frames(3); const before = at(); skip = 400; document.dispatchEvent(new Event('visibilitychange')); await frames(3); return [before, at()];
     });
     assert.ok(after - before < .3, `it jumped ${after - before} s`);
@@ -401,7 +409,7 @@ const parts = {
     await p.goto(`${base}#garage`); await least('the garage', '.shelf .none b');
     for (const id of ['paddle-up', 'boiling-point', 'measure-up', 'gumdrop', 'high-water', 'going-up', 'wrong-number']) { await open(p, id); await least(id, '.tag.blank'); await least(id, '.prize figcaption span'); }
     await open(p, 'pecking-order'); await least('the coop', '.coop .end'); await least('the coop', '.perches b');
-    await open(p, 'boiling-point'); for (const d of ['100', '990']) { await p.keyboard.type(d); await p.keyboard.press('Enter'); await said(p, /than/); } await least('the kettle', '.tries b');
+    await open(p, 'boiling-point'); for (const d of ['100', '990']) { await p.keyboard.type(d); await p.keyboard.press('Enter'); await said(p, /than/); } await least('the kettle', '.tries b'); await least('the kettle', '.heats span'); await least('the kettle', '.ends span');
     await open(p, 'paddle-up'); await p.evaluate(() => { const [a, b] = document.querySelectorAll('.paddles li'); a.className = 'took'; b.className = 'over'; for (const x of [a, b]) x.querySelector('i').textContent = '$9'; }); await least('the auction', '.paddles .took i, .paddles .over i');
     // Going over doesn't shrink a paddle.
     assert.equal(new Set(await p.locator('.paddles svg').evaluateAll(a => a.map(x => Math.round(x.getBoundingClientRect().width)))).size, 1);

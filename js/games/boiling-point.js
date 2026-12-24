@@ -1,52 +1,58 @@
-// Boiling Point: say prices until you hit it, higher, lower, before the kettle whistles.
+// Boiling Point: say prices until you hit it. Every miss heats the kettle, more the further off it is, and one kettle has to
+// do for both prizes.
 import { r, c, l, p, PAL } from '../items.js';
 import { card, reveal, money, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
-export const SECS = 50, LEAST = 80, MOST = 999;
+export const LEAST = 80, MOST = 999, COLD = 68, BOIL = 212;
+// How far off a guess can be, and what that adds. In steps, not by the dollar, or the kettle would say what the price was.
+const HEATS = [[25, 10], [100, 30], [Infinity, 40]];
+// What a guess that's `off` by so much adds, and the least and the most it can have been off by to add that.
+export const heat = off => { const k = HEATS.findIndex(([most]) => off <= most); return { add: HEATS[k][1], least: k ? HEATS[k - 1][0] + 1 : 1, most: HEATS[k][0] }; };
+// What's left of the range from lo to hi after a guess of v for something that's `price`: which way, and what the heat says.
+export function narrowed([lo, hi], v, price) {
+  const { least, most } = heat(Math.abs(v - price));
+  return v < price ? [Math.max(lo, v + least), Math.min(hi, v + most)] : [Math.max(lo, v - most), Math.min(hi, v - least)];
+}
 const tiers = ['good'], not = ['washer']; // which can cost more than $999
 export default {
-  id: 'boiling-point', name: 'Boiling Point', hue: 'O', line: 'Higher, lower, before it whistles',
-  art: p('M26 44 L72 44 L80 86 L18 86Z', PAL.O) + p('M22 60 L4 44 L12 38 L26 52Z', PAL.O) + l('M32 44 Q50 14 68 44', PAL.K, 6) + r(18, 86, 62, 6, PAL.K) + c(49, 66, 11, PAL.W) + l('M49 66 L55 60', PAL.K, 3) + l('M8 32 q-6 -8 0 -14 M18 30 q-5 -8 1 -15', PAL.S, 4),
-  rules: ['The kettle goes on with your first guess, and it whistles in 50 seconds.', 'Type a price between $80 and $999. You’ll hear higher or lower. Keep going until you hit it to the dollar.', 'There are two prizes. Whatever you’ve priced when it whistles is yours.'],
+  id: 'boiling-point', name: 'Boiling Point', hue: 'O', line: 'Every miss heats the kettle',
+  art: p('M26 44 L72 44 L80 86 L18 86Z', PAL.O) + p('M22 60 L4 44 L12 38 L26 52Z', PAL.O) + l('M32 44 Q50 14 68 44', PAL.K, 6) + r(18, 86, 62, 6, PAL.K) + r(44, 50, 10, 26, PAL.W, 5) + c(49, 75, 8, PAL.W) + c(49, 75, 5, PAL.R) + l('M49 75 L49 61', PAL.R, 4) + l('M8 32 q-6 -8 0 -14 M18 30 q-5 -8 1 -15', PAL.S, 4),
+  rules: [`Two prizes, one kettle. Type a price between $${LEAST} and $${MOST}, and keep going until you hit it to the dollar.`, 'Miss and you’ll hear higher or lower, and the kettle gets hotter: 10° if you were within $25, 30° if you were within $100, 40° if you weren’t.', `It starts at ${COLD}° and whistles at ${BOIL}°. A prize you’ve priced by then is yours, but it takes both to win.`],
   tiers, not,
   async play(s) {
     const two = s.draw(2, tiers, { not });
-    s.set.replaceChildren(h(`<div class="stove"><div class="thing"></div><div class="hob"><svg viewBox="0 0 120 130" aria-hidden="true"><g class="steam">${l('M10 40 q-8 -10 0 -18 t0 -18', PAL.D, 4)}${l('M22 36 q-8 -10 0 -18 t0 -18', PAL.D, 4)}</g>${p('M36 62 L92 62 L102 116 L26 116Z', PAL.O)}${p('M32 84 L10 62 L20 54 L37 72Z', PAL.O)}${l('M44 62 Q64 22 84 62', PAL.K, 7)}${r(48, 54, 32, 9, PAL.K, 4)}${r(20, 116, 88, 8, PAL.K)}<text class="deg" x="64" y="98" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">68°</text></svg><div class="mercury"><i></i></div></div><ol class="tries"></ol></div>`));
-    const thing = s.set.querySelector('.thing'), deg = s.set.querySelector('.deg'), bar = s.set.querySelector('.mercury i'), tries = s.set.querySelector('.tries'), steam = s.set.querySelector('.steam');
-    const got = []; let left = SECS, state = 'wait', guesses = 0, over;
-    const whistled = new Promise(done => { over = done; });
+    s.set.replaceChildren(h(`<div class="stove"><div class="thing"></div><div class="hob"><svg viewBox="0 0 120 130" aria-hidden="true"><g class="steam">${l('M10 40 q-8 -10 0 -18 t0 -18', PAL.D, 4)}${l('M22 36 q-8 -10 0 -18 t0 -18', PAL.D, 4)}</g>${p('M36 62 L92 62 L102 116 L26 116Z', PAL.O)}${p('M32 84 L10 62 L20 54 L37 72Z', PAL.O)}${l('M44 62 Q64 22 84 62', PAL.K, 7)}${r(48, 54, 32, 9, PAL.K, 4)}${r(20, 116, 88, 8, PAL.K)}<text class="deg" x="64" y="98" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}"></text></svg>
+      <div class="gone-up" aria-hidden="true"><div class="mercury"><i></i></div><p class="ends"><span>${COLD}°</span><span>${BOIL}°</span></p><p class="heats"><em>Miss by</em>${HEATS.map(([most, add], k) => `<span>${k === 0 ? `$1–${most}` : k === 1 ? `$${HEATS[0][0] + 1}–${most}` : `$${HEATS[1][0] + 1}+`}<b>+${add}°</b></span>`).join('')}</p></div></div><ol class="tries"></ol></div>`));
+    const thing = s.set.querySelector('.thing'), deg = s.set.querySelector('.deg'), bar = s.set.querySelector('.mercury i'), tries = s.set.querySelector('.tries'), steam = s.set.querySelector('.steam'), heats = [...s.set.querySelectorAll('.heats span')];
+    const got = []; let at = COLD, guesses = 0;
+    const show = add => {
+      const k = Math.min(1, (at - COLD) / (BOIL - COLD)); deg.textContent = `${at}°`; bar.style.transform = `scaleX(${k})`; steam.style.opacity = Math.max(0, k * 1.6 - .6);
+      heats.forEach((x, i) => x.classList.toggle('lit', HEATS[i][1] === add));
+    };
+    show();
     const pad = s.keypad(3);
-    const clock = () => s.loop(dt => {
-      if (state === 'done') return true;
-      const was = left; if (state === 'run') left -= dt;
-      for (const t of [25, 10]) if (was > t && left <= t) s.tell(`${t} seconds left.`);
-      const k = 1 - Math.max(0, left) / SECS;
-      deg.textContent = `${Math.round(68 + 144 * k)}°`; bar.style.transform = `scaleX(${k})`; steam.style.opacity = Math.max(0, k * 1.6 - .6);
-      if (left <= 0) { state = 'done'; over('whistle'); return true; }
-    });
-    clock();
-    for (let i = 0; i < 2 && state !== 'done'; i++) {
-      const it = two[i]; let lo = LEAST, hi = MOST;
-      thing.innerHTML = card(it, { cls: 'side' }); tries.replaceChildren();
-      s.say(i ? 'And this one? The kettle’s still on.' : 'The kettle goes on with your first guess. Somewhere from $80 to $999.');
-      if (i) state = 'run';
-      while (state !== 'done') {
-        const v = await Promise.race([pad.next(), whistled]);
-        if (v === 'whistle') break;
-        state = 'run'; guesses++;
-        if (v === it.price) { got.push(it); reveal(thing, it.price, true); state = 'wait'; sound.win(i > 0); s.say(`${money(v)}. ${i ? 'That’s both, and it never got to whistle.' : 'That’s it exactly.'}`); break; }
-        if (v < it.price) lo = Math.max(lo, v + 1); else hi = Math.min(hi, v - 1);
-        sound.tick(.2, v < it.price ? 3400 : 1500);
-        s.say(`${v < it.price ? 'Higher' : 'Lower'} than ${money(v)}. ${lo === hi ? `It has to be ${money(lo)}.` : `Between ${money(lo)} and ${money(hi)}.`}`);
-        tries.prepend(h(`<li>${money(v)} <b>${v < it.price ? '▲' : '▼'}</b></li>`));
+    for (let i = 0; i < 2 && at < BOIL; i++) {
+      const it = two[i]; let left = [LEAST, MOST];
+      thing.innerHTML = card(it, { cls: 'side' }); tries.replaceChildren(); show();
+      s.say(i ? `And this one? The kettle’s still on, at ${at}°.` : `The kettle’s on, at ${COLD}°. Somewhere from $${LEAST} to $${MOST}.`);
+      for (;;) {
+        const v = await pad.next(); guesses++;
+        // The first is only half of it, so the tune for a win waits for the second.
+        if (v === it.price) { got.push(it); reveal(thing, it.price, true); if (i) sound.win(true); else sound.ding(); s.say(`${money(v)}. ${i ? 'That’s both, and it never got to whistle.' : 'That’s it exactly.'}`); break; }
+        const up = v < it.price, { add } = heat(Math.abs(v - it.price)); left = narrowed(left, v, it.price); at = Math.min(BOIL, at + add); show(add);
+        tries.prepend(h(`<li>${money(v)} <b>${up ? '▲' : '▼'}</b></li>`));
+        while (tries.scrollWidth > tries.clientWidth) tries.lastChild.remove(); // the latest few, as many as there's room for
+        if (at === BOIL) { sound.whistle(); reveal(thing, it.price, false); s.root.classList.add('whistling'); s.say(`${s.one(['And it’s whistling.', 'There’s the whistle.', 'And off it goes, whistling.'])} The going rate was ${money(it.price)}.`); break; }
+        sound.sizzle(up, add);
+        s.say(`${up ? 'Higher' : 'Lower'} than ${money(v)}, and ${add}° hotter. ${left[0] === left[1] ? `It has to be ${money(left[0])}.` : `Between ${money(left[0])} and ${money(left[1])}.`}`); s.tell(`The kettle’s at ${at}°.`);
       }
       if (i === 0 && got.length) await s.wait(1500);
-      if (state === 'done') { sound.whistle(); reveal(thing, it.price, false); s.root.classList.add('whistling'); s.say(`${s.one(['And it’s whistling.', 'There’s the whistle.', 'And off it goes, whistling.'])} The going rate was ${money(it.price)}.`); }
     }
-    const spare = Math.max(0, Math.round(left)); state = 'done'; pad.stop();
-    const result = { head: ['Boiled over', 'Half a pot', 'Just in time'][got.length], won: got.length > 0, items: got, score: got.length === 2 ? spare : null, mark: ['🟥', '🟨', '🟩'][got.length], line: got.length === 2 ? `Both prizes in ${guesses} guesses, with ${spare} second${spare === 1 ? '' : 's'} left.` : got.length ? 'One prize before the whistle.' : 'It whistled first.' };
+    pad.stop();
+    const spare = BOIL - at;
+    const result = { head: ['Boiled over', 'Half a pot', 'Kept its cool'][got.length], won: got.length === 2, items: got, score: got.length === 2 ? spare : null, mark: ['🟥', '🟨', '🟩'][got.length], line: got.length === 2 ? `Both prizes in ${guesses} guesses, with ${spare}° to spare.` : got.length ? 'One prize before the whistle. It takes both to win.' : 'It whistled first.' };
     s.settle(result); await s.wait(900); return s.finish('Take it off the heat', result);
   },
-  record: g => g.best == null ? wins(g) : `Best: both, ${g.best}s left`,
+  record: g => g.best == null ? wins(g) : `Best: both, ${g.best}° to spare`,
 };

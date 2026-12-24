@@ -11,7 +11,7 @@ import { layout } from '../js/games/measure-up.js';
 import { flock, placed } from '../js/games/pecking-order.js';
 import { extension, hits, CALLS } from '../js/games/wrong-number.js';
 import { ride } from '../js/games/going-up.js';
-import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
+import { heat, narrowed, LEAST, MOST, COLD, BOIL } from '../js/games/boiling-point.js';
 import { limitFor, load } from '../js/games/moving-day.js';
 import { TRUCKS, pumped, drip, grade } from '../js/games/fill-er-up.js';
 import { ITEMS } from '../js/items.js';
@@ -52,18 +52,18 @@ export function players(s, rnd, N) {
   };
 }
 
-// Boiling Point: how many guesses each of the two takes. Each guess is the middle of what's left, by what they think it's worth,
-// or by the numbers alone (halves), which takes no idea of what anything costs.
-export function guesses(s, rnd, N) {
+// Boiling Point: how much each of the two heats the kettle. Each guess is the middle of what's left, by what they think it's
+// worth, or by the numbers alone (halves), which takes no idea of what anything costs.
+export function heated(s, rnd, N) {
   const each = Array.from({ length: MOST - LEAST + 1 }), at = (sum, i) => (i < 0 ? 0 : sum[i]);
   return Array.from({ length: N }, () => draw(rnd, 2, ['good'], { not: ['washer'] }).map(({ price }) => {
     const e = s && Math.log(price) + normal(rnd) * s, sum = []; each.forEach((_, i) => sum.push(at(sum, i - 1) + (s ? Math.exp(-(((Math.log(LEAST + i) - e) / .22) ** 2) / 2) / (LEAST + i) + 1e-6 : 1)));
-    let lo = 0, hi = MOST - LEAST, n = 1;
-    for (; ; n++) { const half = (at(sum, lo - 1) + sum[hi]) / 2; let v = lo; while (v < hi && sum[v] < half) v++; if (LEAST + v === price) return n; if (LEAST + v < price) lo = v + 1; else hi = v - 1; }
+    let lo = 0, hi = MOST - LEAST, up = 0;
+    for (;;) { const half = (at(sum, lo - 1) + sum[hi]) / 2; let v = lo; while (v < hi && sum[v] < half) v++; if (LEAST + v === price) return up; up += heat(Math.abs(LEAST + v - price)).add; [lo, hi] = narrowed([lo, hi], v, price - LEAST); }
   }));
 }
-// How often that's one prize and both, at so many seconds a guess. The kettle goes on with the first.
-export const boiled = (all, pace) => [1, 2].map(k => all.filter(([a, b]) => (a - 1 + (k > 1 ? b : 0)) * pace < SECS).length / all.length);
+// How often that's at least one prize, and both.
+export const priced = all => [1, 2].map(k => all.filter(([a, b]) => COLD + a + (k > 1 ? b : 0) < BOIL).length / all.length);
 // The pump, by hands that let go within `sd` seconds of when they meant to: how often it's over, short, near enough and full.
 // They leave 60 cents for the second squeeze.
 export function hands(sd, rnd, N) {
@@ -103,8 +103,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Dice of their own from here, so the numbers above stay what they were.
   const more = mulberry(6), middles = Object.fromEntries(['shelf', 'handy', 'good', 'grand'].map(t => { const b = ITEMS.filter(i => i.tier === t).map(i => i.base).sort((x, y) => x - y); return [t, Math.sqrt(b[(b.length - 1) >> 1] * b[b.length >> 1])]; }));
   tell('\nnever seen a price tag, and says the middle of the shelf', p => middles[p % 1 ? 'shelf' : p < 80 ? 'handy' : p < 1000 ? 'good' : 'grand'] * Math.exp(normal(more) * .02), more);
-  const PACES = [3, 3.5, 4], kettle = all => PACES.map(t => boiled(all, t).map(v => pct(v).trim()).join('/')).join(', '), mine = guesses(.2, more, N), halves = guesses(0, more, N);
-  console.log(`\nBoiling Point, at least one prize/both, at ${PACES.join(', ')} seconds a guess: ${[.12, .2, .35].map(s => `spread ${s} ${kettle(s === .2 ? mine : guesses(s, more, N))}`).join(' · ')}`);
+  const mine = priced(heated(.2, more, N)), halves = priced(heated(0, more, N));
+  console.log(`\nBoiling Point, at least one prize/both: ${[.12, .2, .35].map(s => `spread ${s} ${(s === .2 ? mine : priced(heated(s, more, N))).map(v => pct(v).trim()).join('/')}`).join(' · ')}`);
   console.log(`The pump, by hands steady to .03, .05 and .08 seconds: ${[.03, .05, .08].map(sd => { const [over, short, near, full] = hands(sd, more, N).map(pct); return `${full.trim()} full, ${near.trim()} within a dollar, ${short.trim()} short, ${over.trim()} over`; }).join(' · ')}`);
   // Each beside the average player. One that does as well, or within 5 points of it, is marked.
   console.log('\ntricks that take no idea of prices, beside the average player (* within 5 points, or better)');
@@ -117,6 +117,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   beside('Measure Up: five and a half times the jaws', t.tape((lo, hi, jaw) => jaw * 5.5), average.tape);
   beside('High Water: always $30', t.always(30), average.water);
   beside('Going Up: more when the last was under $200, less when it wasn’t', t.low(200), average.lift);
-  PACES.forEach(s => { const [a, b] = [halves, mine].map(x => boiled(x, s)); beside(`Boiling Point: halving, ${s} seconds a guess, at least one prize`, a[0], b[0]); beside(`Boiling Point: halving, ${s} seconds a guess, both`, a[1], b[1]); });
+  beside('Boiling Point: halving, at least one prize', halves[0], mine[0]); beside('Boiling Point: halving, both', halves[1], mine[1]);
   TRUCKS.forEach(([name], g) => beside(`Moving Day: all but the dearest in ${name}, safe`, t.butTheDearest(g), average.move[g][0]));
 }

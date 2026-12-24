@@ -35,7 +35,7 @@ Each part gets a colored square: green for as good as it gets, yellow for winnin
 - **Paddle Up.** The price climbs while you hold your paddle up, and letting go is your bid. The highest bid that isn't over the going rate takes the lot. You're up against one rival for the first lot, two for the second and three for the third, and you can watch their paddles.
 - **Gumdrop.** You start with five gumballs, and lose one each time you don't pick the dearer of two groceries. The ones you get right are yours to take home. Then drop what's left through the pegs. Each time a cup pays, it's worth double to the next ball.
 - **High Water.** Price three things from the basement. Every dollar you're off is an inch of water, and the cat is sitting at 20. Keep it dry and the three things are yours, with $500 on top.
-- **Boiling Point.** Higher or lower, to the dollar, for two prizes before the kettle whistles at 50 seconds.
+- **Boiling Point.** Say prices until you hit one to the dollar. Every miss heats the kettle, more the further off it was, and one kettle has to last for two prizes.
 - **Paper or Plastic.** Seven groceries come down the belt one at a time. Bag up to three of each and land the total inside a $2 window.
 - **Measure Up.** A hook runs up and down a tape measure marked in dollars. Lock it with the price between its jaws. You get two tries.
 - **Pecking Order.** Five hens, each minding a prize. Put them in order from cheapest to dearest.
@@ -48,7 +48,7 @@ Each part gets a colored square: green for as good as it gets, yellow for winnin
 
 The brands are invented. Each price is a judgment of what a thing like that costs in the US in late 2026, not any shop's price, and it moves by up to a tenth either way from show to show, so remembering last time's answer only gets you close. Within a show a thing has one price all the way through, so one you've been told is worth remembering. (Wrong Number stretches its prize's price a little further, to find four different digits.) They're all in `js/items.js`, one line each.
 
-`node test/players.mjs` plays the games with simulated players who know prices well, fairly and badly, and says how often each wins. The fair one wins about three times in four at High Water, Pecking Order, Measure Up and Going Up, and about two in five at Paper or Plastic. Then it tries the obvious tricks, like letting go just after the first rival drops out or loading all but the dearest thing, and marks the ones that do as well as knowing prices.
+`node test/players.mjs` plays the games with simulated players who know prices well, fairly and badly, and says how often each wins. The fair one wins about three times in four at High Water, Pecking Order, Measure Up, Going Up and Boiling Point, and about two in five at Paper or Plastic. Then it tries the obvious tricks, like letting go just after the first rival drops out or loading all but the dearest thing, and marks the ones that do as well as knowing prices.
 
 No account and no server. Your winnings stay in your browser. It works offline and installs to a phone's home screen.
 

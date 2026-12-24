@@ -5,6 +5,7 @@ import { site, saved, TALL, SHORT } from './site.mjs';
 import { mulberry } from '../js/rng.js';
 import { deal, dearer, drop } from '../js/games/gumdrop.js';
 import { best } from '../js/games/moving-day.js';
+import { heat, COLD, BOIL } from '../js/games/boiling-point.js';
 import { prices } from '../js/show.js';
 
 const { base, phone, problems, close } = await site();
@@ -26,7 +27,7 @@ const ENDINGS = {
   'paddle-up': [['sharp', x => near(x) > 1, auction], ['first', x => !sold(x).length, auction], ['greedy', /^Over/, auction]],
   gumdrop: [['right', x => drops(x).length === 5 && sum(drops(x)) >= 500, machine], ['miss one', x => drops(x).length === 4, machine], ['wrong', /the only gumball you had left/, machine]],
   'high-water': [['dry', /On the nose/, { n: 3, cash: 500, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, cash: 500, mark: '🟩' }], [[7, 7, 6], /nothing to spare/, { n: 3, cash: 500, mark: '🟩' }], [[6, 7, 8], /wet cat/, { n: 0, mark: '🟥' }], ['wet', /^(That’s o|O)ne wet cat\./, { n: 0, mark: '🟥' }]],
-  'boiling-point': [['halves', /exactly/, { n: 2, mark: '🟩' }], [2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistl.*The going rate was/, { n: 1, mark: '🟨' }], [0, /whistl.*The going rate was/, { n: 0, mark: '🟥' }]],
+  'boiling-point': [['closer', /exactly/, { n: 2, mark: '🟩' }], [2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistl.*The going rate was/, { n: 1, mark: '🟨', won: false }], [0, /whistl.*The going rate was/, { n: 0, mark: '🟥' }]],
   'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the bag/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
   'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /^It was \$/, { n: 0, mark: '🟥' }]],
   'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /^\d of 5\. ./, { n: 0, mark: '🟥' }]],
@@ -39,7 +40,7 @@ const ENDINGS = {
 // show, when the pump pays nothing, it's the truck.
 const HEADS = {
   'paddle-up': x => ['Outbid', 'Sold', 'Sold', 'Clean sweep'][x.items.length], gumdrop: x => (x.won ? 'Sweet' : 'Small change'), 'high-water': x => (x.won ? 'One dry cat' : 'One wet cat'),
-  'boiling-point': x => ['Boiled over', 'Half a pot', 'Just in time'][x.items.length], 'paper-or-plastic': (x, how) => ({ in: 'Bagged it', over: 'Split bag', short: 'Light bag' })[how],
+  'boiling-point': x => ['Boiled over', 'Half a pot', 'Kept its cool'][x.items.length], 'paper-or-plastic': (x, how) => ({ in: 'Bagged it', over: 'Split bag', short: 'Light bag' })[how],
   'measure-up': x => (x.won ? 'It measures up' : 'It didn’t measure up'), 'pecking-order': x => (x.won ? 'Rules the roost' : 'Ruffled feathers'), 'wrong-number': x => (x.won ? 'You got through' : 'Nobody home'),
   'going-up': x => (x.won ? 'The roof' : 'Going down'), 'fill-er-up': (x, how, inShow) => ({ full: 'Full tank', near: 'Close enough', short: inShow ? 'A pickup' : 'Running low', over: inShow ? 'A hatchback' : 'Overfilled' })[how],
   'moving-day': (x, how) => ({ full: 'The whole lawn', over: 'Broken axle' })[how] || 'Off it goes',
@@ -47,7 +48,7 @@ const HEADS = {
 // The last tune of each win is a win's, by the pitch it ends on: a short one, or the big one for the best there is. (An
 // auction can end on somebody else's lot, a gumball after the one that won, and Moving Day with the neighbors.)
 const SHORT_TUNE = 1047, BIG_TUNE = 1568;
-const TUNES = { 'high-water': x => x.score >= 15, 'boiling-point': x => x.items.length > 1, 'paper-or-plastic': () => false, 'measure-up': () => true, 'pecking-order': (x, how) => how === 1, 'wrong-number': () => true, 'going-up': () => true, 'fill-er-up': (x, how) => how === 'full' };
+const TUNES = { 'high-water': x => x.score >= 15, 'boiling-point': () => true, 'paper-or-plastic': () => false, 'measure-up': () => true, 'pecking-order': (x, how) => how === 1, 'wrong-number': () => true, 'going-up': () => true, 'fill-er-up': (x, how) => how === 'full' };
 const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
 // The games that take a while to show how it went. It counts before that, not after.
 const SLOW = ['paddle-up', 'high-water', 'measure-up', 'boiling-point', 'pecking-order', 'wrong-number', 'going-up', 'moving-day'];
@@ -78,7 +79,7 @@ const parts = [
         assert.equal(x.items.length, want.n, `${what}: prizes`); if (id !== 'paper-or-plastic') assert.equal(new Set(x.items.map(i => i.id)).size, want.n);
         else if (x.won) { assert.equal(sum(x.items.map(i => i.price)), Number(x.line.match(/^\$([\d.]+)/)[1]), `${what}: not what the receipt says`); more ||= x.items.length > new Set(x.items.map(i => i.id)).size; } assert.equal(x.cash || 0, want.cash || 0, `${what}: cash`);
         assert.equal(x.mark, want.mark, what); assert.equal(x.mark === '🟥', !x.items.length && !x.cash, `${what}: red is for winning nothing, and nothing else`); assert.equal(x.head, HEADS[id](x, how, inShow), what);
-        if (!x.won) assert.ok(![SHORT_TUNE, BIG_TUNE].includes(x.tune), `${what}: a win's tune`); else if (TUNES[id] && !(id === 'boiling-point' && how === 1)) assert.equal(x.tune, TUNES[id](x, how) ? BIG_TUNE : SHORT_TUNE, `${what}: the tune`); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
+        if (!x.won) assert.ok(![SHORT_TUNE, BIG_TUNE].includes(x.tune), `${what}: a win's tune`); else if (TUNES[id]) assert.equal(x.tune, TUNES[id](x, how) ? BIG_TUNE : SHORT_TUNE, `${what}: the tune`); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
         for (const i of x.items) assert.ok(x.dealt.some(y => y.id === i.id && y.price === i.price), `${what}: ${i.id} at ${i.price}`);
         if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);
         // Hens that were in the wrong order end up in the right one, and the prizes come cheapest first.
@@ -134,12 +135,15 @@ const parts = [
         if (id === 'high-water') { if (x.won) assert.ok(x.line.endsWith(', and there’s $500 on top.'), x.line), assert.match(x.said.at(-1), { dry: /^Dry as a bone\. It will never/, damp: /^Dry, with 2 inches to spare\. It will never/ }[how] || /^Dry, with nothing to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
         // Whichever way a hint points, that's where the price is, and it's told the same way in the list.
         if (id === 'boiling-point') {
-          let k = 0, hints = 0; for (const t of x.said) { if (t.startsWith('And this one')) k++; const price = x.dealt[k].price, m = t.match(/^(Higher|Lower) than \$(\d+)\. (?:Between \$(\d+) and \$(\d+)|It has to be \$(\d+))\.$/); if (!m) continue; hints++; assert.ok(m[1] === 'Higher' ? price > m[2] : price < m[2], `${t} It's ${price}`); if (m[5]) assert.equal(+m[5], price, t); else assert.ok(price >= m[3] && price <= m[4], `${t} It's ${price}`); }
+          let k = 0, hints = 0, at = COLD; const temps = []; for (const t of x.said) { if (t.startsWith('And this one')) { k++; assert.ok(t.endsWith(` at ${at}°.`), t); } const price = x.dealt[k].price, m = t.match(/^(Higher|Lower) than \$(\d+), and (\d+)° hotter\. (?:Between \$(\d+) and \$(\d+)|It has to be \$(\d+))\.$/); if (!m) continue; hints++;
+            // It's hotter by what the card says for a guess that far off, and that's told as well as drawn.
+            const off = Math.abs(price - m[2]); assert.equal(+m[3], off <= 25 ? 10 : off <= 100 ? 30 : 40, `${t} It's ${price}`); temps.push(`The kettle’s at ${at += +m[3]}°.`); m.splice(3, 1);
+            assert.ok(m[1] === 'Higher' ? price > m[2] : price < m[2], `${t} It's ${price}`); if (m[5]) assert.equal(+m[5], price, t); else assert.ok(price >= m[3] && price <= m[4], `${t} It's ${price}`); }
           for (const [, v, way] of x.shown.matchAll(/<li>\$(\d+) <b>(.)<\/b>/g)) assert.equal(way, +v < x.dealt[k].price ? '▲' : '▼', `${v} for ${x.dealt[k].price}`);
-          if (how === 'halves') { assert.ok(hints > 6, `${hints} hints`); assert.ok(x.line.startsWith(`Both prizes in ${hints + 2} guesses`), x.line); } else assert.equal(hints, how === 2 ? 0 : 1);
+          assert.deepEqual(x.told, temps, what); assert.ok(at < BOIL);
+          if (x.won) { assert.equal(x.score, BOIL - at); assert.equal(x.line, `Both prizes in ${hints + 2} guesses, with ${x.score}° to spare.`); assert.ok(how === 2 ? !hints : hints > 4, `${hints} hints`); }
+          else { assert.equal(x.score, null); assert.ok(at + heat(999).add >= BOIL, `it boiled over from ${at}°`); assert.match(x.shown, />212°<\/text>/); }
         }
-        // The kettle's time is said as well as drawn.
-        if (id === 'boiling-point' && how === 0) assert.deepEqual(x.told, ['25 seconds left.', '10 seconds left.'], what);
         // What went on the truck is off the lawn, prices and all: everything, if the neighbors came. It fell out again if the axle went.
         if (id === 'moving-day') { const n = s => x.shown.split(s).length - 1, on = how === 'full' ? 6 : how === 'over' ? 6 : x.items.length; assert.equal(n('class="aboard"'), on, what); assert.equal(n('aria-pressed="true"'), on, what); assert.equal(n('$ ?'), 0, what); assert.equal(n('class="spill"'), +(how === 'over'), what); assert.equal(n('class="goal bad"'), +(how === 'over'), what); }
         // The second prize isn't told like the first.

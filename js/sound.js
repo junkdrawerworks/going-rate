@@ -48,6 +48,8 @@ export const gavel = () => { burst({ dur: .06, freq: 1100, q: 3, gain: .5 }); bu
 export const splash = () => burst({ dur: .5, freq: 700, q: .6, gain: .18, type: 'lowpass' });
 // A little engine that coughs, and then the last of the water going up the hose.
 export const pump = () => { for (let i = 0; i < 9; i++) tone({ freq: 78 + (i % 2) * 14, dur: .09, type: 'square', gain: .05, slide: .7, at: i * .13 }); burst({ dur: 1.1, freq: 420, q: 3, gain: .08, type: 'lowpass', at: .15 }); [300, 240, 330].forEach((f, i) => tone({ freq: f, dur: .09, gain: .06, slide: 1.6, at: 1.1 + i * .1 })); };
+// Water getting hotter: a hiss, longer the more it got, over a note that goes the way the price does.
+export const sizzle = (up, add) => { burst({ dur: .12 + add / 80, freq: 5200, q: .7, gain: .05 + add / 500 }); tone({ freq: up ? 392 : 523, dur: .14, type: 'triangle', gain: .09, slide: up ? 1.335 : .749 }); };
 export const whistle = () => { tone({ freq: 1500, dur: 1.2, gain: .09, slide: 1.5 }); tone({ freq: 1520, dur: 1.2, gain: .07, slide: 1.52 }); };
 // A telephone at the other end of the line: two soft rings. And one that's in use.
 export const ring = () => [0, .32].forEach(at => { for (let i = 0; i < 6; i++) tone({ freq: i % 2 ? 480 : 440, dur: .06, gain: .06, at: at + i * .04 }); });

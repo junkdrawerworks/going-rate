@@ -196,7 +196,9 @@ html:has(.garage) { scroll-padding: calc(64px + env(safe-area-inset-top)) 0 130p
 /* Boiling Point */
 .stove { display: flex; flex-direction: column; gap: 10px; } .hob { flex: 0 1 126px; min-height: 60px; display: flex; gap: 16px; align-items: center; } .hob svg { height: 100%; aspect-ratio: 120 / 130; flex: none; }
 .steam { opacity: 0; } .whistling .steam { opacity: 1 !important; animation: shake .1s infinite; } @keyframes shake { 50% { transform: translateX(2px); } }
-.mercury { flex: 1; height: 24px; border-radius: 99px; background: var(--W); overflow: hidden; border: 4px solid var(--K); } .mercury i { display: block; height: 100%; background: var(--R); transform-origin: 0 0; transform: scaleX(0); }
+.gone-up { flex: 1; min-width: 0; font-size: 13px; line-height: 1.25; } .mercury { height: 24px; border-radius: 99px; background: var(--W); overflow: hidden; border: 4px solid var(--K); } .mercury i { display: block; height: 100%; background: var(--R); transform-origin: 0 0; transform: scaleX(0); transition: transform .5s ease-out; } .steam { transition: opacity .5s; }
+.ends { display: flex; justify-content: space-between; padding: 2px 4px 0; font-weight: 700; } .heats { display: flex; align-items: center; gap: 5px; margin-top: 6px; } .heats em { width: min-content; font: inherit; font-weight: 700; } .heats span { flex: auto; padding: 3px 5px; border-radius: 8px; background: rgb(255 246 226 / .55); text-align: center; white-space: nowrap; } .heats b { display: block; font-size: 15px; } .heats .lit { background: var(--K); color: var(--W); }
+@container (max-width: 330px) { .hob { gap: 8px; } .hob svg { height: 80%; } .heats { gap: 3px; } .heats span { padding-inline: 2px; } }
 .tries { display: flex; gap: 6px; overflow: hidden; height: 30px; flex: none; } .tries li { background: var(--W); border-radius: 8px; padding: 3px 9px; font-weight: 700; font-size: 15px; white-space: nowrap; } .tries li b { color: var(--bad); }
 
 /* Paper or Plastic */

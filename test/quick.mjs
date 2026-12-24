@@ -4,6 +4,7 @@ import { Stage } from '../js/stage.js';
 import { mulberry } from '../js/rng.js';
 import { game } from '../js/games/index.js';
 import { deal } from '../js/games/gumdrop.js';
+import { narrowed, LEAST, MOST } from '../js/games/boiling-point.js';
 import { flock } from '../js/games/pecking-order.js';
 import { caller } from '../js/games/wrong-number.js';
 import { ride } from '../js/games/going-up.js';
@@ -72,15 +73,16 @@ const players = {
   'high-water'(s, seed, how) {
     return () => { if (s.q('.pad:not(.idle)')) { const it = s.items.find(i => i.item.id === s.q('.prize').dataset.id), off = { dry: 0, damp: 6, wet: 15 }[how] ?? how[s.items.indexOf(it)]; type(it.price + off < 99 ? it.price + off : it.price - off); } else s.button()?.click(); };
   },
-  // How many of the two to get. halves: both, the long way, by trying the middle of what's left.
+  // How many of the two to get, and then as far off as can be. closer: both, the long way, by trying the middle of what's left from $20 off.
   'boiling-point'(s, seed, how) {
-    let got = 0, started = false, lo = 80, hi = 999;
+    let got = 0, left = null;
     return () => {
       if (!s.q('.pad:not(.idle)')) { if (!s.q('.pad')) s.button()?.click(); return; }
       // The pad goes idle when it has taken a number.
       const enter = v => { type(v); return !s.q('.pad:not(.idle)'); };
-      if (how === 'halves') { const v = lo + hi >> 1, { price } = s.items[got]; if (!enter(v)) return; if (v === price) { got++; [lo, hi] = [80, 999]; } else if (v < price) lo = v + 1; else hi = v - 1; return; }
-      if (got < how) got += enter(s.items[got].price); else if (!started) started = enter(s.items[got].price === 80 ? 81 : 80);
+      const { price } = s.items[got];
+      if (how === 'closer') { const v = left ? left[0] + left[1] >> 1 : price > 100 ? price - 20 : price + 20; if (!enter(v)) return; if (v === price) { got++; left = null; } else left = narrowed(left || [LEAST, MOST], v, price); return; }
+      if (got < how) got += enter(price); else enter(price < 500 ? 999 : 80);
     };
   },
   'paper-or-plastic'(s, seed, how) {
