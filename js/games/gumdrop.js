@@ -68,7 +68,7 @@ export default {
       const els = [...s.set.querySelectorAll('.pickme')];
       // By keyboard they have the focus as they come up, and an Enter that was for the last button isn't for them.
       s.up = s.clock(); s.focus(els[0]);
-      const got = await new Promise(done => els.forEach((el, j) => s.listen(el, 'click', () => { if (!s.early()) done(j); })));
+      const got = await new Promise(done => els.forEach((el, j) => s.listen(el, 'click', ev => { if (!s.early(ev)) done(j); })));
       const right = (got === 0) === (a.price > b.price);
       els.forEach((el, j) => { el.disabled = true; el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${money([a, b][j].price)}`); reveal(el, [a, b][j].price, (j === 0) === (a.price > b.price)); });
       els[got].classList.add('chosen');

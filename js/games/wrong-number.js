@@ -54,7 +54,7 @@ export default {
     const px = () => spin.went * Math.PI / 180 * spin.r;
     const grab = (o, ev) => {
       const d = +o.dataset.d; if (ev.button > 0 || (spin.by != null && !ev.isPrimary)) return;
-      spin.by = null; if (!taken || taken.length > 3 || taken.includes(d) || s.early()) return;
+      spin.by = null; if (!taken || taken.length > 3 || taken.includes(d) || s.early(ev)) return;
       const { deg, r } = round(ev); Object.assign(spin, { by: ev.pointerId, o, d, was: deg, r, went: 0, turning: false });
     };
     const follow = ev => {

@@ -158,6 +158,17 @@ const parts = {
       assert.ok(all[0] > 10 && Math.max(...all) - Math.min(...all) <= near, `${id}: ${all}`);
     }
   },
+  async 'a phone that stops to think doesn’t make a bid of a touch, or a lock of a double one'(p, c) {
+    const f = await hand(p, c), busy = ms => p.evaluate(ms => { for (const end = performance.now() + ms; performance.now() < end;); }, ms);
+    await open(p, 'paddle-up'); const [x, y] = await middle(p, '.hold');
+    for (let i = 0; i < 3; i++) {
+      await f.down(1, x, y); const stuck = busy(300); await pause(p, 60); await f.up(1); await stuck; await pause(p, 60);
+      assert.equal(await say(p), 'Keep holding. Letting go is your bid.');
+    }
+    for (;;) { await open(p, 'measure-up'); await p.tap('.ctl button'); await said(p, /measures up|One more lock/); if (/One more/.test(await say(p))) break; }
+    await pause(p, 800); const [a, b] = await middle(p, '.ctl button'); await f.tap(a, b); assert.equal(await text(p, '.ctl button'), 'Lock');
+    const stuck = busy(420); await f.tap(a, b, 30); await stuck; await pause(p, 60); assert.equal(await text(p, '.ctl button'), 'Lock', 'the second half of a double tap locked it');
+  },
   async 'the auction and the pump by clicks alone'(p) {
     // What a screen reader, a switch or a voice sends: a click, and nothing before it.
     const click = sel => p.locator(sel).first().evaluate(b => b.click()), label = () => text(p, '.hold');

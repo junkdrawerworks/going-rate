@@ -1,7 +1,7 @@
 // Gets you round the studio: the floor, a game's card, the game, the show and the garage. Each is a #address, so Back works.
 import { GAMES, from, game } from './games/index.js';
 import { ITEMS, about, byId, picture } from './items.js';
-import { Stage, byKey, clock, control, hurried, h, money, sr, tag } from './stage.js';
+import { Stage, byKey, clock, control, hurried, h, money, sr, tag, timed } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
 import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
@@ -246,7 +246,7 @@ addEventListener('pageshow', ev => { if (ev.persisted) back(); });
 // A key held down doesn't press a button over and over. (A game looks after its own.)
 app.addEventListener('keydown', ev => { if (ev.repeat && (ev.key === 'Enter' || ev.key === ' ') && control(ev) && !stage) ev.preventDefault(); }, true);
 // The second half of a double tap doesn't press what's on the screen that came up with the first. (Keys have a detail of 0.)
-app.addEventListener('click', ev => { if (ev.detail && hurried(came)) { ev.preventDefault(); ev.stopPropagation(); } }, true);
+app.addEventListener('click', ev => { if (ev.detail && hurried(came, timed(ev))) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); go(a.getAttribute('href')); } });
 store.onChange(() => { look(); redraw(); });
 // A part left by a tab that's gone is settled before anything's drawn. If another tab still has it, that's not waited for.

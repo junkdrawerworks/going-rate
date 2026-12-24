@@ -18,21 +18,24 @@ export const holdTo = what => (matchMedia('(pointer: fine)').matches ? `Hold the
 const FAST = () => globalThis.GOING_RATE_FAST || 1; // the tests run the clock faster
 
 // The last thing pressed anywhere, by finger, mouse or key. `again` is a press in the same place as the one before it,
-// or the same with Enter or Space, which is what the second half of a double tap looks like. `at` is when it was, and `was` when the one before was. `number` is when a digit was
-// typed, if that was the last key, and `sent` is an Enter that came straight after one.
+// or the same with Enter or Space, which is what the second half of a double tap looks like. `at` is when it was made, not
+// when the page got to it, and `was` when the one before was. `number` is when a digit was typed, if that was the last key,
+// and `sent` is an Enter that came straight after one.
 let last = { x: -99, y: -99, key: false, go: false, on: null, again: false, at: -1e9, was: -1e9, number: -1e9, sent: false };
 const goes = ev => ev.key === 'Enter' || ev.key === ' ';
-globalThis.addEventListener?.('pointerdown', ev => { last = { ...last, was: last.at, at: clock(), x: ev.clientX, y: ev.clientY, key: false, go: false, on: ev.target, again: !last.key && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 24 }; }, true);
-globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, was: last.at, at: clock(), key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev), number: /^\d$/.test(ev.key) ? clock() : -1e9, sent: ev.key === 'Enter' && clock() - last.number < 1500 }; }, true);
+globalThis.addEventListener?.('pointerdown', ev => { last = { ...last, was: last.at, at: timed(ev), x: ev.clientX, y: ev.clientY, key: false, go: false, on: ev.target, again: !last.key && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 24 }; }, true);
+globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, was: last.at, at: timed(ev), key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev), number: /^\d$/.test(ev.key) ? timed(ev) : -1e9, sent: ev.key === 'Enter' && timed(ev) - last.number < 1500 }; }, true);
 // A click with no finger behind it is as good as a key: a screen reader's, say.
 globalThis.addEventListener?.('click', ev => { if (!ev.detail && !last.key) last = { ...last, key: true, go: false, on: ev.target, again: false }; }, true);
 // Whether the last press was one of those. Then the focus follows what comes up. After a finger or a mouse it's left alone.
 export const byKey = () => last.key;
 const NEW = 350, SHORT = 200, LONG = 350; // ms: how long a control is new for, the shortest hold that was meant, and the longest tap
 export const clock = () => performance.now() * FAST();
-// When a press was let go, on the clock the frames go by. A phone that's busy says so late. (After a sleep the two clocks
-// can part, and then it's now.)
-const when = ev => { const now = performance.now(), t = ev.timeStamp; return t <= now && t > now - 500 ? t : now; };
+// When a finger or a key went down or came up, on the clock the frames go by. A phone that's busy says so late. (After a
+// sleep the two clocks can part, and then it's now.)
+export const when = (ev, now = performance.now()) => { const t = ev.timeStamp; return t <= now && t > now - 500 ? t : now; };
+// The same on clock(), which the tests run faster.
+export const timed = ev => when(ev) * FAST();
 // The press going on now is the second half of a double tap, on something that only came up (at `up`) with the first half.
 // A quick press anywhere else counts, and so does the second of two on something that was there for the first.
 export const hurried = (up, now = clock()) => last.again && last.was <= up && now - up < NEW;
@@ -67,7 +70,7 @@ export class Stage {
     this.listen(window, 'keydown', ev => {
       const on = control(ev), ours = this.ctl.contains(on);
       if (!goes(ev) || (on && !ours) || (this.ctl.querySelector('.hold') && (!on || on.matches('.hold')))) return;
-      if (ev.repeat ? ours : this.early() || (last.sent && ours && !on.matches('.key'))) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+      if (ev.repeat ? ours : this.early(ev) || (last.sent && ours && !on.matches('.key'))) { ev.preventDefault(); ev.stopImmediatePropagation(); }
     }, { capture: true });
   }
   // Items off the shelves, at this show's prices if it's a show.
@@ -78,6 +81,8 @@ export class Stage {
   tell(text) { this.aside.textContent = text; }
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
   clock() { return clock(); }
+  // When something was pressed or let go of, on that clock.
+  at(ev) { const now = performance.now(); return this.clock() - (now - when(ev, now)) * FAST(); }
   // Calls fn(seconds since last time, seconds so far) every frame until it returns true. A slow phone gets all the time
   // that went by, in steps no longer than a slow frame. Time away from the page doesn't count. until() is when it was all
   // over, once it is: the last step goes no further than that, and goes back if a frame has already been past it.
@@ -109,13 +114,13 @@ export class Stage {
   }
   focus(el) { if (last.key) el?.focus({ preventScroll: true }); }
   // The press going on now is the second half of a double tap, on a control that only came up with the first half.
-  early() { return hurried(this.up, this.clock()); }
+  early(ev) { return hurried(this.up, this.at(ev)); }
   // Calls fn when button b is pressed. Letting go over it of something pressed elsewhere isn't pressing it. With `long`, nor
   // is holding it down: that calls long instead.
   press(b, fn, long) {
     let meant = false, since = 0;
-    this.listen(b, 'pointerdown', () => { meant = !this.early(); since = this.clock(); });
-    if (long) this.listen(b, 'pointerup', () => { if (meant && this.clock() - since > LONG) { meant = false; long(); } });
+    this.listen(b, 'pointerdown', ev => { meant = !this.early(ev); since = this.at(ev); });
+    if (long) this.listen(b, 'pointerup', ev => { if (meant && this.at(ev) - since > LONG) { meant = false; long(); } });
     this.listen(b, 'click', ev => { if (!ev.detail || (meant && b.contains(last.on))) fn(ev); }); // detail is 0 from a key
   }
   // A row of buttons; the answer is the value of the one pressed.
@@ -135,8 +140,9 @@ export class Stage {
     return result;
   }
   // One big button that's held down, by one finger or key at a time. onDown and onUp are called once each, onUp with the
-  // moment it was let go, for loop: what counts is what the screen had got to then, not by the next frame. A press too
-  // short to be meant calls slip instead of onUp, if there is one. `above` is what goes over it: another button, or a word.
+  // moment it was let go, for loop: what counts is what the screen had got to then, not by the next frame. How long it was
+  // held goes by the finger too, however late the page heard of it. A press too short to be meant calls slip instead of onUp,
+  // if there is one. `above` is what goes over it: another button, or a word.
   // For somebody who can't hold, a click with no finger or key behind it (a screen reader's, a switch's, a voice's) presses,
   // and the next one lets go. The button says `down` in between.
   hold(label, onDown, onUp, { slip, above, down } = {}) {
@@ -144,20 +150,20 @@ export class Stage {
     let by = null, since = null; // what's holding it: a pointer's id, a key or a click. And since when, once that counts.
     const press = (who, ev) => {
       ev.preventDefault(); if (by?.who === 'click') { by.who = who; return; } if (by != null) return;
-      const mine = by = { who }, start = () => { if (by === mine && b.isConnected) { since = this.clock(); onDown(); } };
+      const mine = by = { who }, start = at => { if (by === mine && b.isConnected) { since = at; onDown(); } };
       b.classList.add('down');
       // On a button that's only just come up, it counts once the button's been there long enough, if it's still held.
-      if (this.early()) this.wait(NEW - (this.clock() - this.up)).then(start); else start();
+      if (this.early(ev)) this.wait(NEW - (this.clock() - this.up)).then(() => start(this.clock())); else start(this.at(ev));
     };
     const lift = (ev, who) => {
       if (by == null || (who != null && by.who !== who)) return;
-      const held = since == null ? null : this.clock() - since; by = since = null; b.classList.remove('down'); b.textContent = label;
+      const held = since == null ? null : this.at(ev) - since; by = since = null; b.classList.remove('down'); b.textContent = label;
       if (held != null) (slip && held < SHORT ? slip : onUp)(when(ev));
     };
     this.listen(b, 'pointerdown', ev => { if (ev.button > 0 || (by != null && by.who !== 'click')) return; try { b.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } press(ev.pointerId, ev); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.listen(b, t, ev => lift(ev, ev.pointerId));
     this.listen(b, 'contextmenu', ev => ev.preventDefault());
-    this.listen(b, 'click', ev => { if (ev.detail) return; if (by?.who === 'click') lift(ev); else if (by == null && !this.early()) { press('click', ev); b.textContent = down; } });
+    this.listen(b, 'click', ev => { if (ev.detail) return; if (by?.who === 'click') lift(ev); else if (by == null && !this.early(ev)) { press('click', ev); b.textContent = down; } });
     // Space holds it from anywhere but another button or link, and Enter when it has the focus.
     this.listen(window, 'keydown', ev => { const on = control(ev); if (b.isConnected && (on === b ? goes(ev) : !on && ev.key === ' ')) { if (ev.repeat) ev.preventDefault(); else press(ev.key, ev); } });
     this.listen(window, 'keyup', ev => { if (goes(ev) && control(ev) === b) ev.preventDefault(); lift(ev, ev.key); }); // or some browsers click it then
@@ -184,7 +190,7 @@ export class Stage {
     // slides. The click that does come after a press is that press again. One by itself is from a key or a screen reader.
     keys.forEach(b => {
       const k = b.classList.contains('go') ? 'go' : b.classList.contains('del') ? 'del' : b.textContent, up = () => b.classList.remove('down'); let pressed = false;
-      this.listen(b, 'pointerdown', ev => { if (ev.button > 0) return; pressed = true; if (this.early()) return; if (waiting) b.classList.add('down'); put(k); });
+      this.listen(b, 'pointerdown', ev => { if (ev.button > 0) return; pressed = true; if (this.early(ev)) return; if (waiting) b.classList.add('down'); put(k); });
       for (const t of ['pointerup', 'pointercancel', 'pointerleave']) this.listen(b, t, up);
       this.listen(b, 'click', ev => { if (!ev.detail || !pressed) put(k); pressed = false; });
     });
