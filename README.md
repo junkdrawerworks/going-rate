@@ -59,6 +59,7 @@ It's a static site: plain HTML, CSS and JavaScript, with no build step.
 ```sh
 npx serve .                   # or any static file server, then open the printed address
 npm test                      # the rules, then every game and a whole show in Chromium (needs Playwright)
+node test/soak.mjs 500        # 500 goes at each game by players who fidget, in a few minutes: nobody's left stuck
 node test/players.mjs         # how often simulated players win
 node tools/screenshots.mjs    # redraws docs/*.png and og.png
 node tools/make-icons.mjs     # redraws the PNG icons from icon.svg
