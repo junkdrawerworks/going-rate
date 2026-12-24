@@ -66,7 +66,7 @@ function floor(note = '') {
   if (store.get().other?.bowed) clear();
   const d = store.get(), other = otherLine(), own = owned(), [a, b, c] = todayLine();
   const streak = d.streak > 1 && d.lastDay >= store.dayBefore(store.day()) ? `<em>${d.streak} days in a row</em>` : '';
-  screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M${-20} ${40 + i * 20} H${250 - i * 20} Q${330 - i * 20} ${40 + i * 20} ${330 - i * 20} ${120 + i * 1} V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
+  screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M-900 ${40 + i * 20} H230 A${100 - i * 20} ${100 - i * 20} 0 0 1 ${330 - i * 20} 140 V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
       <h1 class="logo"><span>Going</span><span>Rate</span></h1><p>Eleven games about what things cost, and a whole show made of them.</p></header>
     <main>${note && `<p class="warn" role="alert">${note}</p>`}<section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
       <div class="ticket other"><a href="#show"><h2>Another show</h2><p>${other || 'A new one every time. Play as many as you like.'}</p></a>${other ? '<button type="button" class="btn plain" id="new">Start a new one</button>' : ''}</div></section>

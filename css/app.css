@@ -58,7 +58,7 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 .stripes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .logo { position: relative; font: 400 clamp(62px, 20vw, 92px)/.84 Shrikhand, serif; color: var(--W); letter-spacing: -.01em; text-shadow: 0 4px 0 var(--K), 3px 0 0 var(--K), -3px 0 0 var(--K), 0 -3px 0 var(--K); }
 .logo span { display: block; } .logo span + span { margin-left: .5em; }
-.hero p { position: relative; margin-top: 18px; font-weight: 700; max-width: 25ch; background: var(--K); box-shadow: 0 0 0 6px var(--K); border-radius: 2px; align-self: flex-start; }
+.hero p { position: relative; margin-top: 18px; font-weight: 700; max-width: min(21ch, 56vw); text-wrap: balance; align-self: flex-start; } /* clear of the stripes */
 .floor main, .garage main { padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
 .shows { display: grid; gap: 10px; }
 .ticket { display: block; padding: 14px 18px; border-radius: 14px; background: var(--W); color: inherit; text-decoration: none; }
@@ -258,7 +258,7 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
 /* bigger screens: more games to a row on the floor */
 @media (min-width: 820px) {
   #app.floor, #app.garage { max-width: 1000px; }
-  .hero { --edge: 40px; min-height: 390px; padding-block: max(40px, env(safe-area-inset-top)) 40px; } .stripes { height: auto; } .logo { font-size: 118px; }
+  .hero { --edge: 40px; min-height: 390px; padding-block: max(40px, env(safe-area-inset-top)) 34px; } .logo { font-size: 118px; }
   .shows { grid-template-columns: 2fr 1fr; } .games { grid-template-columns: repeat(4, 1fr); } .shelf { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .playing, .card { border-inline: 1px solid #0001; }
 }
@@ -276,6 +276,9 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
 /* a phone on its side: the set on the left, and the announcer over the controls on the right */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
   #app.playing { max-width: 900px; min-height: 300px; }
+  /* The front page's name goes on one line, over the stripes, so today's show is on the first screen. */
+  .hero { min-height: 108px; justify-content: center; padding-block: 12px; } .hero p { display: none; } .logo { font-size: 54px; } .logo span { display: inline; } .logo span + span { margin-left: .22em; }
+  .stripes { inset: 0 env(safe-area-inset-right) auto auto; width: 320px; height: 240px; overflow: visible; }
   .stage { display: grid; grid-template: 1fr auto / minmax(0, 1fr) clamp(230px, 36%, 330px); --entry: 36px; }
   .set { grid-row: 1 / 3; padding: 6px 14px 6px max(14px, env(safe-area-inset-left)); } .say, .ctl { grid-column: 2; padding-inline: 14px max(14px, env(safe-area-inset-right)); } .say { min-height: 0; font-size: 15px; }
   .ctl .btn { padding-inline: 8px; }

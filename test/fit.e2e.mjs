@@ -36,6 +36,13 @@ async function cards(p, c, size) {
   const show = (seed, at, more) => ({ seed, today: '', at, total: 12000, marks: Array(at).fill('🟩'), prizes: [], grade: 1, playing: '', left: 'paper-or-plastic', over: at > 4, filed: true, ...more });
   await p.goto(base); await p.waitForSelector('.hero');
   assert.ok(await p.locator('.jd-foot a').evaluateAll(a => a.every(x => x.getBoundingClientRect().height >= 44)), `${size}: a footer link is too small`);
+  // The front page's line is clear of the stripes, and on a phone on its side today's show can be started without scrolling.
+  const [button, clear] = await p.evaluate(async () => {
+    await document.fonts.ready; const all = document.createRange(), line = document.querySelector('.hero p'); all.selectNodeContents(line);
+    const near = (path, r) => { const m = path.getScreenCTM().inverse(), half = 10.25; for (let d = 0, len = path.getTotalLength(); d < len; d += 4) { const q = path.getPointAtLength(d); const [x, y] = [[r.left, r.top], [r.right, r.bottom]].map(([a, b]) => [a * m.a + m.e, b * m.d + m.f]); if (q.x > x[0] - half && q.x < y[0] + half && q.y > x[1] - half && q.y < y[1] + half) return true; } };
+    return [document.querySelector('.ticket.today .btn').getBoundingClientRect().bottom, ![...all.getClientRects()].some(r => [...document.querySelectorAll('.stripes path')].some(x => near(x, r)))];
+  });
+  const tall = +size.match(/x(\d+)/)[1]; if (!clear) wrong.push(`${size}: the front page's line is on the stripes`); if (tall < 400 && button > tall) wrong.push(`${size}: today's button is ${button - tall} under the screen`);
   // Nothing on a full-width page is under a notch at the side.
   if (size === '844x390 installed') for (const [at, sel] of [['', '.ticket, .games a, .haul, .logo'], ['garage', '.back, .shelf li, .intro']]) { await p.goto(`${base}#${at}`); assert.ok(await p.locator(sel).evaluateAll(a => a.every(x => { const b = x.getBoundingClientRect(); return b.left >= 47 && b.right <= innerWidth - 47; })), `${sel} is under the notch`); }
   await kept({ games: Object.fromEntries(Object.keys(HOWS).map(id => [id, { plays: 9, wins: 4, best: 3 }])) });
