@@ -278,8 +278,8 @@ function tomorrow(s, d) {
 // The regulars' totals for a day's show, once they're worked out. A show keeps them after that.
 const seats = new Map();
 function neighbors(s) {
-  if (!seats.has(s.seed)) seats.set(s.seed, (s.regulars ? Promise.resolve(s.regulars) : totals(s.seed).then(all => seat(s, all))).then(all => (s.regulars = all)).catch(err => { console.error(err); }));
-  return seats.get(s.seed);
+  if (!seats.has(s.seed)) seats.set(s.seed, (s.regulars ? Promise.resolve(s.regulars) : totals(s.seed).then(all => seat(s, all))).catch(err => { console.error(err); }));
+  return seats.get(s.seed).then(all => (s.regulars = all)); // on whichever copy of the show is asking: the closing card has one of its own
 }
 // Everybody's, dearest first. If it's a tie, you're over them.
 function board(s) {

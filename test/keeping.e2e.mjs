@@ -385,6 +385,14 @@ parts['a show that’s sent and left part-way gives the rest when it’s opened 
   await p.click('.back'); await p.click('#new'); await now(p, '#play'); await p.click('.back'); await p.evaluate(to => { location.hash = to; }, to); await offers(p, 'Start the show'); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); await press(p, '#play'); await playOn(p, '#next'); assert.deepEqual(wins(await saved(p)), wins(two));
   await press(p, '#next'); await press(p, '#play'); await playOn(p, '#next'); const three = await saved(p); assert.deepEqual(three.sent, [[5, 3]]); assert.equal(Object.values(three.games).reduce((n, g) => n + g.plays, 0), 3);
 };
+parts['the regulars turn up on the closing card when it’s there before they are'] = async p => {
+  // A phone that hasn't a moment to spare until it's let go.
+  await p.addInitScript(() => { const held = []; let free = false; globalThis.requestIdleCallback = f => (free ? setTimeout(f) : held.push(f)); globalThis.spare = () => { free = true; held.splice(0).forEach(f => setTimeout(f)); }; });
+  await p.goto(base); await p.evaluate(async () => { const [{ newShow }, { day }] = await Promise.all(['/js/show.js', '/js/store.js'].map(f => import(f))); localStorage.setItem('going-rate.v1', JSON.stringify({ today: { ...newShow(`day ${day()}`, day()), at: 4, marks: Array(4).fill('🟥') } })); });
+  await p.goto(`${base}#today`); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); await now(p, '.curtain'); assert.equal(await p.locator('.board').count(), 0);
+  await p.evaluate(() => spare()); await now(p, '.board'); assert.equal(await p.locator('.board li').count(), 4); assert.equal((await saved(p)).today.regulars.length, 3);
+  await p.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { globalThis.pasted = t; } }, configurable: true }); }); await press(p, '#share'); await p.waitForFunction(() => globalThis.pasted); assert.match(await p.evaluate(() => globalThis.pasted), /\n(Beat|Beaten by) .*3 regulars\n/);
+};
 parts['a link that isn’t all there, or is to a show from before the prices changed, says so on the floor'] = async p => {
   await p.goto(base); const to = await linkTo(p, 900), seen = async () => { await now(p, '.hero'); const t = await text(p, '[role=alert]'); assert.equal(new URL(p.url()).hash, ''); assert.equal(await p.title(), 'Going Rate'); assert.equal((await saved(p))?.other ?? null, null); return t; };
   for (const bad of [to.slice(0, -1), '#show-', '#show-5', `${to}xx`]) { await p.goto('about:blank'); await p.goto(base + bad); assert.match(await seen(), /^That link has a piece missing/); }
