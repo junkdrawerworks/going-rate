@@ -27,8 +27,8 @@ export async function site() {
     p.on('requestfailed', r => problems.push(`failed: ${r.url()}`));
     p.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) problems.push(`left the site: ${r.url()}`); });
   };
-  const phone = async (fn, { size = TALL, fast = 10 } = {}) => {
-    const c = await browser.newContext({ viewport: size, hasTouch: true, serviceWorkers: 'block' });
+  const phone = async (fn, { size = TALL, fast = 10, hasTouch = true } = {}) => {
+    const c = await browser.newContext({ viewport: size, hasTouch, serviceWorkers: 'block' });
     await c.addInitScript(f => { globalThis.GOING_RATE_FAST = f; }, fast);
     c.on('page', watch);
     try { return await fn(await c.newPage(), c); } finally { await c.close(); }

@@ -22,24 +22,30 @@ export function reveal(el, price, good) {
 
 export class Stage {
   constructor(root, id, seed, opts = {}) {
-    this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController();
+    this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.back = -1e9;
     this.root = h(`<div class="stage g-${id}"><div class="set"></div><p class="say" role="status"></p><div class="ctl"></div></div>`);
     root.replaceChildren(this.root);
     [this.set, this.line, this.ctl] = this.root.children;
+    this.listen(document, 'visibilitychange', () => { this.back = performance.now(); });
   }
   // Items off the shelves, at this show's prices if it's a show.
   draw(n, tiers, more) { return draw(this.rnd, n, tiers, { price: this.opts.price, ...more }); }
   close() { this.on = false; this.off.abort(); }
   say(text) { this.line.textContent = text; }
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
-  // Calls fn(seconds since last frame, seconds so far) every frame until it returns true.
+  // Calls fn(seconds since last time, seconds so far) every frame until it returns true. A slow phone gets all the time
+  // that went by, in steps no longer than a slow frame. Time away from the page doesn't count.
   loop(fn) {
     return new Promise(done => {
-      let last = performance.now(), sum = 0;
+      let was = performance.now(), sum = 0;
       const frame = now => {
         if (!this.on) return;
-        const dt = Math.max(0, Math.min(.05, (now - last) / 1000)) * FAST(); last = now; sum += dt;
-        if (fn(dt, sum)) done(sum); else requestAnimationFrame(frame);
+        let left = Math.max(0, Math.min(.5, (now - Math.max(was, this.back)) / 1000)); was = now;
+        do {
+          const dt = Math.min(.05, left); left -= dt; sum += dt * FAST();
+          if (fn(dt * FAST(), sum)) { done(sum); return; }
+        } while (left > 1e-6 && this.on);
+        requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
     });
