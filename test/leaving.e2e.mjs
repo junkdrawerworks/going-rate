@@ -70,12 +70,14 @@ const held = (id, sel, way) => phone(async (p, c) => {
   await open(p, id); await quiet(p); const from = num(await p.locator(sel).textContent()), b = await p.locator('.hold').boundingBox();
   await p.mouse.move(b.x + 60, b.y + 20); await p.mouse.down();
   await p.waitForFunction(([sel, from]) => Number(document.querySelector(sel).textContent.replace(/[^\d.]/g, '')) > from * 1.2 + 1, [sel, from]);
+  // Well after what it's got to was last saved, so what counts is the letting go.
+  if (way !== 'dies') await p.evaluate(() => new Promise(done => { const at = () => JSON.parse(localStorage.getItem('going-rate.v1')).other.moves[0], was = at(), t = setInterval(() => { if (at() !== was) { clearInterval(t); setTimeout(done, 150); } }, 5); }));
   const got = num(await p.locator(sel).textContent());
   if (way === 'dies') { await p.waitForFunction(() => JSON.parse(localStorage.getItem('going-rate.v1')).other.moves[0] > 0); const other = { ...await kept(p) }; await p.mouse.up(); await p.close(); p = await c.newPage(); await put(p, other); await p.goto(`${base}#show`); await go(p, 'Go on'); }
   else p = await WAYS[way](p, c);
   const { moves } = await kept(p); assert.equal(moves.length, 1, `${id}, ${way}: ${moves}`);
   const now = await quiet(p); assert.deepEqual((await kept(p)).moves, moves);
-  const end = num(await p.locator(sel).textContent()); if (way !== 'dies') assert.ok(end >= got - 1, `${id}, ${way}: it had got to ${got}, and it’s ${end}`); assert.ok(end > from);
+  const end = num(await p.locator(sel).textContent()); if (way !== 'dies') assert.ok(end >= got - (id === 'paddle-up' ? 1 : 0), `${id}, ${way}: it had got to ${got}, and it’s ${end}`); assert.ok(end > from);
   assert.deepEqual(now.ctl, id === 'paddle-up' ? ['Next lot'] : ['Leave it there', 'Hold to top it off'], `${id}, ${way}: it can be done again`);
   await p.mouse.up();
 }, { fast: 2 });
