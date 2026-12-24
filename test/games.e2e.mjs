@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { site, saved, TALL, SHORT } from './site.mjs';
 import { mulberry } from '../js/rng.js';
 import { deal, drop } from '../js/games/gumdrop.js';
+import { best } from '../js/games/moving-day.js';
 import { prices } from '../js/show.js';
 
 const { base, phone, problems, close } = await site();
@@ -32,7 +33,7 @@ const ENDINGS = {
   'wrong-number': [[1, /got through, first time\. That’s \$1,000 on top\.$/, { n: 1, cash: 1000, mark: '🟩' }], [2, /got through\.$/, { n: 1, mark: '🟨' }], [0, /Wrong number/, { n: 0, mark: '🟥' }]],
   'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /never really closed/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟨', won: false }]],
   'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟨' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟥' }], ['over', /^\S+( cents?)? over\. ./, { n: 0, cash: 0, mark: '🟥' }]],
-  'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟨' })], ['over', /^\$[\d,]+ too much\. .* axle/, { n: 0, mark: '🟥' }]],
+  'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟩' })], ['over', /^\$[\d,]+ too much\. .* axle/, { n: 0, mark: '🟥' }]],
 };
 // What the card says over each: a game has its own words, and none of a game's are for winning and for losing both. In a
 // show, when the pump pays nothing, it's the truck.
@@ -56,7 +57,7 @@ const parts = [
   // Every ending pays what the rules say, by itself and in a show, and fits the screen; then the lot of them add up.
   ...[TALL, SHORT].map(size => [async p => {
     await open(p); const paid = [];
-    let more = false;
+    let more = false, sparse = false; // sparse: a lawn that couldn't have filled the truck
     for (const [id, endings] of Object.entries(ENDINGS)) for (const [how, reached, pays] of endings) {
       let got = 0;
       for (let seed = 1; seed <= 12 && got < 2; seed++) {
@@ -88,7 +89,10 @@ const parts = [
         if (id === 'paper-or-plastic') { const asked = x.said.filter(t => /things? left|the last thing/.test(t)); assert.ok(asked.length); assert.deepEqual(x.said.filter(t => t.includes('How many')), asked.slice(0, 1)); asked.forEach((t, i) => assert.ok(t.includes(i < 6 ? `${7 - i} things left` : 'the last thing'), t));
           for (const t of asked) { const [, a, b] = t.match(/^(?:You need )?\$?([\d.]+(?: cents?)?) to \$([\d.]+) more/), low = a.includes('cent') ? parseFloat(a) / 100 : +a; assert.ok(Math.abs(b - low - 2) < .001, t); } }
         // How full the truck was, and never 90% of the limit without the neighbors.
-        if (id === 'moving-day' && x.won) { const [, pc] = x.line.match(/(\d+)% (?:full, and the neighbors|of the limit)/); assert.equal(+pc, x.score); assert.equal(x.score >= 90, how === 'full', x.line); }
+        if (id === 'moving-day' && x.won) { const [, pc] = x.line.match(/(\d+)% (?:full, and the neighbors|of the limit)/); assert.equal(+pc, x.score); assert.equal(x.score >= 90, how === 'full', x.line);
+          // The best load there was is green however full it was, and a lawn that couldn't have filled the truck owns up to it.
+          const limit = num(x.shown.match(/ of \$([\d,]+)</)[1]), top = Math.floor(best(x.dealt.map(i => i.price), limit) * 100 / limit), told = [x.line, x.said.at(-1)].map(t => t.match(/The most this lawn could do was (\d+)%\./)?.[1]);
+          assert.equal(x.mark === '🟩', x.score === top || how === 'full', x.line); assert.deepEqual(told, how === 'some' && top < 90 ? [`${top}`, `${top}`] : [undefined, undefined], x.line); sparse ||= how === 'some' && top < 90; }
         // Reaching $500 is a win there and then, and a loss says how far off it was.
         if (id === 'gumdrop') assert.equal(x.said.filter(t => t.includes('glass')).length, 1, `${what}: how to drop one is said once`);
         if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
@@ -143,7 +147,7 @@ const parts = [
       }
       assert.ok(got, `never got ${id} to end with ${how}`);
     }
-    assert.ok(more, 'nobody bagged two of anything');
+    assert.ok(more, 'nobody bagged two of anything'); assert.ok(sparse, 'every lawn could fill the truck');
     // Kept, one after another without a reload.
     await p.evaluate(async paid => { const { record } = await import('/js/store.js'); for (const { id, items, ...r } of paid) record(id, { ...r, items: items.map(i => ({ item: { id: i.id }, price: i.price })) }); }, paid);
     const s = await saved(p), items = paid.flatMap(x => x.items), tally = {}; for (const i of items) tally[i.id] = (tally[i.id] || 0) + 1;

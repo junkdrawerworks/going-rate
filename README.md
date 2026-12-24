@@ -42,7 +42,7 @@ Each part gets a colored square: green for as good as it gets, yellow for winnin
 - **Wrong Number.** The price is a four-digit extension and you have the digits, scrambled. Two calls to get through, and $1,000 on top if you do it on the first.
 - **Going Up.** A department-store elevator: does the next thing cost more or less than the last? Ten floors to the roof, and the cable takes one wrong answer.
 - **Fill 'Er Up.** Hold to pump, let go to stop. Two squeezes to get as close to the sign as you can without a cent over.
-- **Moving Day.** Six prizes on the lawn, no prices, and a truck with a limit in dollars. Stay under and it's all yours.
+- **Moving Day.** Six prizes on the lawn, no prices, and a truck with a limit in dollars. Stay under and it's all yours. Fill it to 90% and the neighbors bring the rest of the lawn. About half the lawns can't do that, so the most that would have fit counts as the best there is too.
 
 ## The prices
 

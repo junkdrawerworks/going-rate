@@ -214,7 +214,7 @@ parts['the closing card goes by how the show went, and so does its tune'] = asyn
 };
 parts['in a show, Moving Day says the prices you’ve been told still hold'] = async p => {
   await p.goto(base); await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ other: { seed: 7, today: '', at: 4, total: 0, marks: ['🟥', '🟥', '🟥', '🟥'], prizes: [], grade: 1, playing: '', left: '', over: false } })));
-  await p.goto(`${base}#show`); assert.equal(await text(p, '.title .note'), 'A thing costs the same all through a show, so a price you’ve been told tonight still holds.');
+  await p.goto(`${base}#show`); assert.equal(await text(p, '.title .note'), 'A thing costs the same all through a show, so a price you’ve been told tonight still holds. The best load there is gets the green square, even under 90%.');
   await p.goto(`${base}#moving-day`); await p.waitForFunction(() => document.querySelector('#play') && !document.querySelector('.strip')); assert.equal(await p.locator('.title .note').count(), 0);
 };
 parts['a card comes in once, with its buttons there from the start'] = async p => {

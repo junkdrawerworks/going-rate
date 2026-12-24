@@ -27,8 +27,8 @@ const truck = g => `<svg class="truck" viewBox="0 0 220 110" aria-hidden="true">
 export default {
   id: 'moving-day', name: 'Moving Day', hue: 'T', line: 'Load the truck, mind the limit',
   art: r(2, 24, 62, 46, PAL.W, 3) + r(2, 52, 62, 7, PAL.O, 0) + p('M66 38 L84 38 L94 54 L98 56 L98 70 L66 70Z', PAL.T) + p('M71 43 L82 43 L89 54 L71 54Z', PAL.L) + r(0, 69, 99, 5, PAL.K) + c(20, 77, 10, PAL.K) + c(20, 77, 4, PAL.S) + c(80, 77, 10, PAL.K) + c(80, 77, 4, PAL.S),
-  rules: ['Six prizes on the lawn, no prices, and a truck that can only take so many dollars’ worth.', 'Tap what you want loaded, then drive off. Stay under the limit and everything on the truck is yours.', 'Go over and the axle breaks: you lose the lot. Load at least 90% of the limit and the neighbors bring over whatever you left behind.'],
-  showRule: 'A thing costs the same all through a show, so a price you’ve been told tonight still holds.',
+  rules: ['Six prizes on the lawn, no prices, and a truck that can only take so many dollars’ worth.', 'Tap what you want loaded, then drive off. Stay under the limit and everything on the truck is yours.', 'Go over and the axle breaks: you lose the lot. Load at least 90% of the limit, if the lawn can do it, and the neighbors bring over whatever you left behind.'],
+  showRule: 'A thing costs the same all through a show, so a price you’ve been told tonight still holds. The best load there is gets the green square, even under 90%.',
   limitFor, load, best, tiers: ['good', 'grand'],
   async play(s) {
     const six = [...s.draw(3, ['grand'], { gap: 1.1 }), ...s.draw(3, ['good'])].sort((a, b) => a.item.name < b.item.name ? -1 : 1);
@@ -40,9 +40,11 @@ export default {
     const go = h('<button type="button" class="btn big main" disabled>Load something</button>'); s.ctl.replaceChildren(go);
     await new Promise(done => s.listen(go, 'click', done));
     open = false; s.ctl.replaceChildren(); sound.tap();
-    const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i)), all = mine.reduce((a, it) => a + it.price, 0), w = load(all, limit), packed = w === 'fine' && all === best(six.map(it => it.price), limit);
-    const filled = Math.floor(all * 100 / limit); // never rounded up to 90 when it isn't
-    const result = { head: { over: 'Broken axle', fine: 'Off it goes', full: 'The whole lawn' }[w], won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : filled, mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? `${filled}% full, and the neighbors brought the rest.` : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck, ${filled}% of the limit${packed ? ', and nothing else would have fit' : ''}.` };
+    const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i)), all = mine.reduce((a, it) => a + it.price, 0), w = load(all, limit), top = best(six.map(it => it.price), limit), packed = w === 'fine' && all === top;
+    // How full it is, and the fullest it could have been. Never rounded up to 90 when it isn't. On about half the lawns nothing
+    // gets there, and once the truck's been counted it says so.
+    const [filled, most] = [all, top].map(v => Math.floor(v * 100 / limit)), short = w === 'fine' && !packed && load(top, limit) !== 'full';
+    const result = { head: { over: 'Broken axle', fine: 'Off it goes', full: 'The whole lawn' }[w], won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : filled, mark: w === 'over' ? '🟥' : w === 'full' || packed ? '🟩' : '🟨', line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? `${filled}% full, and the neighbors brought the rest.` : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck, ${filled}% of the limit${packed ? ', and no other load would have come closer' : short ? `. The most this lawn could do was ${most}%` : ''}.` };
     s.settle(result);
     let total = 0;
     const van = s.set.querySelector('.truck'), road = s.set.querySelector('.road'), left = els.map((_, i) => i).filter(i => !on.has(i));
@@ -63,7 +65,7 @@ export default {
     }
     await s.wait(800);
     if (w === 'over') sound.lose(); else sound.win(w === 'full');
-    s.say(w === 'over' ? `${money(total - limit)} too much. ${s.one(['That was the axle.', 'And that was the sound of the axle.', 'The axle has handed in its notice.'])}` : w === 'full' ? 'Packed to the doors. Here come the neighbors with the rest of it.' : packed ? 'Nothing else on that lawn would have fit. Nicely packed.' : `${money(limit - total)} of room left. Off it goes.`);
+    s.say(w === 'over' ? `${money(total - limit)} too much. ${s.one(['That was the axle.', 'And that was the sound of the axle.', 'The axle has handed in its notice.'])}` : w === 'full' ? 'Packed to the doors. Here come the neighbors with the rest of it.' : packed ? 'No other load would have come closer. Nicely packed.' : `${money(limit - total)} of room left. ${short ? `The most this lawn could do was ${most}%.` : 'Off it goes.'}`);
     if (w === 'full') {
       // It waits for the rest of the lawn, one at a time.
       for (const i of left) { await s.wait(420); show(i); els[i].setAttribute('aria-pressed', true); sound.thunk(); aboard(i); }
