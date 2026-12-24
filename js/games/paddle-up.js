@@ -34,7 +34,8 @@ export default {
       const ask = s.set.querySelector('.ask'), seats = [...s.set.querySelectorAll('.paddles li')], bids = [null, null, null, null];
       s.say(`Bidding opens at ${money(start)}. Hold to get in.`);
       let up = false, at = start, chant = 0;
-      const drop = j => { bids[j] = Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); sound.thunk(); };
+      // A rival's bid is the limit, not wherever the price has got to when the screen is next drawn.
+      const drop = j => { bids[j] = j ? Math.max(start, limits[j - 1]) : Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); sound.thunk(); };
       await new Promise(go => s.hold('Hold your paddle up', () => { up = true; seats[0].classList.add('up'); s.say('Going up…'); go(); }, () => { up = false; }));
       await s.loop(dt => {
         at *= Math.exp(rate * dt);
@@ -43,7 +44,7 @@ export default {
         limits.forEach((m, j) => { if (bids[j + 1] == null && at >= m) drop(j + 1); });
         if (!up && bids[0] == null) drop(0);
         // Once you're out, the rest of the room settles quickly.
-        if (bids[0] != null) { limits.forEach((m, j) => { if (bids[j + 1] == null) { at = m; drop(j + 1); } }); return true; }
+        if (bids[0] != null) { limits.forEach((m, j) => { if (bids[j + 1] == null) drop(j + 1); }); return true; }
         return at > it.price * 2.2 && (drop(0), true);
       });
       s.ctl.replaceChildren();

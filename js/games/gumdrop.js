@@ -1,5 +1,6 @@
 // Gumdrop: earn gumballs by knowing which costs more, then drop them through the pegs of a gumball machine.
 import { r, c, l, p, PAL } from '../items.js';
+import { mulberry } from '../rng.js';
 import { card, reveal, money, h } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -16,7 +17,7 @@ export function step(b, dt, pegs = PEGS) {
   let hit = '';
   b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
   const bounce = (px, py, rad) => {
-    const dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy), min = R + rad;
+    const dx = b.x - px, dy = b.y - py, d = Math.sqrt(dx * dx + dy * dy), min = R + rad;
     if (d >= min) return;
     const nx = d ? dx / d : 1, ny = d ? dy / d : 0, vn = b.vx * nx + b.vy * ny;
     b.x = px + nx * min; b.y = py + ny * min;
@@ -30,10 +31,15 @@ export function step(b, dt, pegs = PEGS) {
   if (!(b.y < (b.low ?? 0) + .5)) { b.low = b.y; b.still = 0; } else if ((b.still += dt) > 1) { b.still = 0; b.slip = b.y + R + PEG * 2; }
   return hit;
 }
-const DOWN = H - R - 4;
+const DOWN = H - R - 4, STEP = 1 / 240, LONGEST = 12 / STEP;
 export const cupAt = x => Math.max(0, Math.min(CUPS.length - 1, Math.floor(x / DIV)));
+// A ball let go at x, with dice of its own for the wobble and the bounces. It falls a step at a time and stops on the
+// step that gets it down, so the same aim and the same dice are the same fall, however fast the screen is drawn.
+export const ball = (x, rnd) => ({ x: aimed(x) + (rnd() - .5) * 2, y: 14, vx: 0, vy: 0, rnd, steps: 0 });
+export const landed = b => b.y > DOWN || b.steps >= LONGEST;
+export const onward = (b, pegs) => { b.steps++; return step(b, STEP, pegs); };
 // A whole fall: the cup it lands in and the seconds it takes, or no cup (-1) if it isn't down in 12.
-export function drop(x, rnd, pegs) { const b = { x: aimed(x), y: 14, vx: 0, vy: 0, rnd }; let i = 0; while (b.y <= DOWN && i < 2880) { step(b, 1 / 240, pegs); i++; } return { cup: b.y > DOWN ? cupAt(b.x) : -1, secs: i / 240 }; }
+export function drop(x, rnd, pegs) { const b = ball(x, rnd); while (!landed(b)) onward(b, pegs); return { cup: b.y > DOWN ? cupAt(b.x) : -1, secs: b.steps * STEP }; }
 export const fall = (x, rnd) => drop(x, rnd).cup;
 
 const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O];
@@ -46,6 +52,8 @@ export default {
     // Two things at one price can't be a pair: deal again until there aren't any.
     let pairs, balls = 1;
     do pairs = s.draw(8, ['shelf']); while ([0, 2, 4, 6].some(i => pairs[i].price === pairs[i + 1].price));
+    // Dice for five balls, whether they're earned or not, so that nothing the player does changes another ball's.
+    const dice = Array.from({ length: 5 }, () => mulberry(Math.floor(s.rnd() * 2 ** 32)));
     for (let i = 0; i < 4; i++) {
       const [a, b] = pairs.slice(i * 2, i * 2 + 2);
       s.set.replaceChildren(h(`<div class="pair"><p class="count">${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span></p><div class="two">${[a, b].map(it => `<button type="button" class="pickme">${card(it)}</button>`).join('')}</div></div>`));
@@ -85,14 +93,14 @@ export default {
         s.off.signal.addEventListener('abort', () => one.abort());
       });
       s.ctl.replaceChildren(); aim.style.display = 'none'; s.say('');
-      const b = { x: x + (Math.random() - .5) * 2, y: 14, vx: 0, vy: 0, rnd: Math.random };
+      const b = ball(x, dice[n]);
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       dot.setAttribute('r', R); dot.setAttribute('fill', f); layer.append(dot);
       let spare = 0;
-      await s.loop((dt, sum) => {
-        for (spare += dt; spare > 1 / 240; spare -= 1 / 240) if (step(b, 1 / 240) && b.vy < 400) sound.peg();
+      await s.loop(dt => {
+        for (spare += dt; spare > STEP && !landed(b); spare -= STEP) if (onward(b) && b.vy < 400) sound.peg();
         dot.setAttribute('cx', b.x); dot.setAttribute('cy', Math.min(b.y, H - R - 2));
-        return b.y > DOWN || sum > 12;
+        return landed(b);
       });
       const k = cupAt(b.x);
       got = pay[k]; cash += got; pay[k] *= 2; sound.ding();

@@ -15,7 +15,8 @@ export default {
   rules: ['Hold the button to pump, and let go to stop. It starts slow and opens up.', 'Get as close to the number on the sign as you can without a cent over. The nozzle drips a bit after you let go.', 'You have two squeezes. Within ten cents fills the tank: $1,000. Within a dollar is $250.'],
   flow, drip, grade,
   async play(s) {
-    const goal = 20 + Math.floor(s.rnd() * 6) * 5;
+    // Both squeezes' drips are rolled now, so today's pump is the same pump for everyone.
+    const goal = 20 + Math.floor(s.rnd() * 6) * 5, drips = [s.rnd(), s.rnd()];
     s.set.replaceChildren(h(`<div class="station"><div class="pump"><p class="sign">Stop at <b>${cents(goal)}</b></p><div class="wheels" aria-live="off"></div><p class="gal"><span>0.000</span> gallons</p><svg viewBox="0 0 200 150" aria-hidden="true">${c(70, 66, 42, PAL.M)}${c(70, 66, 35, PAL.W)}${p('M70 38 q-18 26 -18 38 a18 18 0 0 0 36 0 q0 -12 -18 -38Z', PAL.O)}<g class="hose">${l('M150 0 V70 Q150 120 176 108 Q196 98 186 60', PAL.K, 9)}${p('M170 44 L196 34 L200 60 L180 68Z', PAL.D)}</g><g class="drops">${[0, 1, 2].map(i => p(`M168 ${62 + i * 22} q-5 7 0 10 q5 -3 0 -10Z`, PAL.O)).join('')}</g></svg></div></div>`));
     const wheels = s.set.querySelector('.wheels'), gal = s.set.querySelector('.gal span'), pump = s.set.querySelector('.pump');
     let v = 0;
@@ -31,7 +32,7 @@ export default {
       pump.classList.add('running'); s.say('');
       await s.loop(dt => { t += dt; v += flow(t) * dt; show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return !on || v > goal + 6; });
       s.ctl.replaceChildren(); pump.classList.remove('running'); pump.classList.add('dripping'); sound.thunk();
-      v = Math.round((v + drip(t, Math.random)) * 100) / 100; show();
+      v = Math.round((v + drip(t, () => drips[go])) * 100) / 100; show();
       await s.wait(900); pump.classList.remove('dripping');
       if (v >= goal) break;
     }

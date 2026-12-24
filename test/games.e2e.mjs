@@ -1,0 +1,89 @@
+// What every ending of every game pays, and that today's show is one show, from the games' own play() in Chromium:
+//   node test/games.e2e.mjs  (needs Playwright). test/quick.mjs is the player.
+import assert from 'node:assert/strict';
+import { site, saved, TALL, SHORT } from './site.mjs';
+
+const { base, phone, problems, close } = await site();
+const sum = a => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100, dollars = t => Number(t.match(/^\$([\d,]+)/)[1].replace(/,/g, ''));
+const sold = x => x.said.filter(t => t.startsWith('Sold to you')).length, close1 = x => x.said.filter(t => t.includes('$500 on top')).length;
+const auction = x => ({ n: sold(x), cash: 500 * close1(x), mark: sold(x) ? '🟩' : '🟥' });
+const drops = x => x.said.filter(t => /^\$/.test(t)).map(dollars);
+const machine = x => ({ n: 0, cash: sum(drops(x)), mark: sum(drops(x)) >= 500 ? '🟩' : '🟨', won: sum(drops(x)) >= 500 });
+// how to play, what's said when that comes off, and what it pays: n prizes, some cash, a mark. It's a win if it pays,
+// unless it says otherwise.
+const ENDINGS = {
+  'paddle-up': [['sharp', x => close1(x) > 1, auction], ['first', x => !sold(x), auction], ['greedy', /^Over/, auction]],
+  gumdrop: [['right', x => drops(x).length === 5 && sum(drops(x)) >= 500, machine], ['miss one', x => drops(x).length === 4, machine], ['wrong', /your only gumball/, machine]],
+  'high-water': [['dry', /On the nose/, { n: 3, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, mark: '🟩' }], ['wet', /one wet cat/, { n: 0, mark: '🟥' }]],
+  'boiling-point': [[2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistling/, { n: 1, mark: '🟨' }], [0, /whistling/, { n: 0, mark: '🟥' }]],
+  'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the bag/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
+  'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /right there/, { n: 0, mark: '🟥' }]],
+  'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /not impressed/, { n: 0, mark: '🟥' }]],
+  'wrong-number': [[1, /got through/, { n: 1, mark: '🟩' }], [2, /got through/, { n: 1, mark: '🟨' }], [0, /Wrong number/, { n: 0, mark: '🟥' }]],
+  'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /cab fare/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟥', won: false }]],
+  'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟩' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟨' }], ['over', /on your shoes/, { n: 0, cash: 0, mark: '🟥' }]],
+  'moving-day': [['full', /neighbors|it fits/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['over', /the axle/, { n: 0, mark: '🟥' }]],
+};
+const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
+const open = async p => { await p.goto(base); await p.waitForSelector('.hero'); };
+
+const parts = [
+  // Every ending pays what the rules say, by itself and in a show, and fits the screen; then the lot of them add up.
+  ...[TALL, SHORT].map(size => [async p => {
+    await open(p); const paid = [];
+    for (const [id, endings] of Object.entries(ENDINGS)) for (const [how, reached, pays] of endings) {
+      let got = 0;
+      for (let seed = 1; seed <= 12 && got < 2; seed++) {
+        // A show has one price for a prize, and says what truck there is.
+        const inShow = size === SHORT, x = await p.evaluate(async ([id, seed, how, inShow]) => {
+          const { play } = await import('/test/quick.mjs'), { prices } = await import('/js/show.js'), { byId } = await import('/js/items.js'), price = prices('a show');
+          const x = await play(id, seed, how, inShow ? { show: true, price, grade: 2 } : {});
+          x.right = !inShow || id === 'wrong-number' || x.items.every(i => i.price === price(byId[i.id])); return x;
+        }, [id, seed, how, inShow]);
+        const what = `${id}, ${how}, seed ${seed}: ${x.said.at(-1)}`;
+        assert.deepEqual(x.settled, [{ ...x.settled[0], items: x.items, mark: x.mark, won: x.won }], `${what} (settled once, as it ended)`);
+        assert.ok(x.spills[0] <= 0 && x.spills[1] <= 0, `${what}: it doesn't fit, by ${x.spills}`);
+        assert.ok(x.right, `${what}: not the show's price`);
+        if (!(typeof reached === 'function' ? reached(x) : x.said.some(t => reached.test(t)))) continue;
+        got++; const want = typeof pays === 'function' ? pays(x) : pays;
+        assert.equal(x.items.length, want.n, `${what}: prizes`); assert.equal(new Set(x.items.map(i => i.id)).size, want.n); assert.equal(x.cash || 0, want.cash || 0, `${what}: cash`);
+        assert.equal(x.mark, want.mark, what); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
+        for (const i of x.items) assert.ok(x.dealt.some(y => y.id === i.id && y.price === i.price), `${what}: ${i.id} at ${i.price}`);
+        if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);
+        paid.push({ id, ...x });
+      }
+      assert.ok(got, `never got ${id} to end with ${how}`);
+    }
+    // Kept, one after another without a reload.
+    await p.evaluate(async paid => { const { record } = await import('/js/store.js'); for (const { id, items, ...r } of paid) record(id, { ...r, items: items.map(i => ({ item: { id: i.id }, price: i.price })) }); }, paid);
+    const s = await saved(p), items = paid.flatMap(x => x.items), tally = {}; for (const i of items) tally[i.id] = (tally[i.id] || 0) + 1;
+    assert.deepEqual(s.garage, tally); assert.equal(s.cash, sum(paid.map(x => x.cash || 0))); assert.ok(Math.abs(s.haul - sum(items.map(i => i.price)) - s.cash) < .005);
+    for (const id of Object.keys(ENDINGS)) { const mine = paid.filter(x => x.id === id); assert.equal(s.games[id].plays, mine.length); assert.equal(s.games[id].wins, mine.filter(x => x.won).length); }
+  }, { size }]),
+  // Today's show is the same for everyone who plays it the same: other dice in the browser change nothing, and nor does
+  // a faster screen, where it isn't the player's own timing.
+  [async p => {
+    await open(p); const seen = new Set();
+    for (let d = 1; d <= 14; d++) {
+      const day = `day 2027-01-${String(d).padStart(2, '0')}`, [a, b, c] = [await quick(p, 'show', day, 1, 1 / 60), await quick(p, 'show', day, 2, 1 / 60), await quick(p, 'show', day, 3, 1 / 25)];
+      assert.deepEqual(a, b, day);
+      const rivals = x => [...x.shown.matchAll(/<b>(\w+)<\/b><i>([^<]*)<\/i>/g)].slice(1).map(m => m.slice(1));
+      a.forEach((x, i) => {
+        seen.add(x.id); assert.deepEqual(x.dealt, c[i].dealt, `${day} ${x.id}`);
+        if (x.id === 'gumdrop') assert.deepEqual(c[i].said, x.said, `${day} the gumballs`);
+        if (x.id === 'paddle-up') { assert.equal(rivals(x).length, 3); assert.deepEqual(rivals(c[i]), rivals(x), `${day} the rivals`); }
+      });
+    }
+    assert.ok(seen.has('gumdrop') && seen.size > 8);
+    // Each gumball has its own dice, so earning one fewer doesn't change where the others land.
+    for (let seed = 1; seed < 9; seed++) {
+      const [five, four, one] = [await quick(p, 'play', 'gumdrop', seed, 'right'), await quick(p, 'play', 'gumdrop', seed, 'miss one'), await quick(p, 'play', 'gumdrop', seed, 'wrong')].map(drops);
+      assert.equal(five.length, 5); assert.deepEqual(four, five.slice(0, 4)); assert.deepEqual(one, five.slice(0, 1));
+    }
+  }],
+];
+try {
+  await Promise.all(parts.map(([fn, opts]) => phone(fn, opts)));
+  assert.deepEqual(problems, [], 'problems while playing');
+} finally { await close(); }
+console.log('all good');

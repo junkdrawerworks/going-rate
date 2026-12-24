@@ -1,0 +1,151 @@
+// Runs in the page (test/games.e2e.mjs loads it): plays a game's own play() on a stage where nobody waits, with a player
+// who knows every price and plays for the ending asked for.
+import { Stage } from '../js/stage.js';
+import { mulberry } from '../js/rng.js';
+import { game } from '../js/games/index.js';
+import { flock } from '../js/games/pecking-order.js';
+import { caller } from '../js/games/wrong-number.js';
+import { ride } from '../js/games/going-up.js';
+import { drip } from '../js/games/fill-er-up.js';
+import { load } from '../js/games/moving-day.js';
+import { lineup, prices } from '../js/show.js';
+
+const num = t => Number((t || '').replace(/[^\d.]/g, ''));
+class Quick extends Stage {
+  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.dt = dt; this.items = []; this.said = []; }
+  draw(...a) { const d = super.draw(...a); if (this.items.length + d.length > 8) this.items = []; this.items.push(...d); return d; }
+  say(text) { super.say(text); if (text) this.said.push(text); }
+  finish(...a) {
+    const pressed = super.finish(...a), e = document.documentElement;
+    this.shown = this.set.innerHTML; this.spills = [e.scrollWidth - innerWidth, e.scrollHeight - innerHeight];
+    return pressed;
+  }
+  wait() { return Promise.resolve(); }
+  async loop(fn) { for (let sum = 0, n = 0; ;) { this.player?.(); sum += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
+  q(sel) { return this.root.querySelector(sel); }
+  button(text) { return [...this.ctl.querySelectorAll('button:not([disabled])')].find(b => !text || b.textContent.includes(text)); }
+}
+const point = (el, type) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true }));
+const key = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: String(k), cancelable: true }));
+const type = v => { for (const d of String(v)) key(d); key('Enter'); };
+
+// The players: each is called over and over, and does the next thing that wants doing. `how` is the ending to play for.
+const players = {
+  // sharp: up to the going rate and no further. first: out at once. greedy: never lets go.
+  'paddle-up'(s, seed, how) {
+    let held = null;
+    return () => {
+      const b = s.q('.hold'); if (!b) { s.button()?.click(); return; }
+      if (held !== b) { held = b; point(b, 'pointerdown'); if (how === 'first') point(b, 'pointerup'); return; }
+      const lot = s.items[num(s.q('.lot-n').textContent.slice(0, 5)) - 1].price;
+      if (how === 'sharp' && num(s.q('.ask').textContent) * Math.exp(.44 * s.dt) + 1 > lot) point(b, 'pointerup');
+    };
+  },
+  gumdrop(s, seed, how) {
+    let pair = 0;
+    return () => {
+      const two = [...s.root.querySelectorAll('.pickme:not([disabled])')];
+      if (two.length) { const [a, b] = s.items.slice(pair * 2, pair * 2 + 2), dear = a.price > b.price ? 0 : 1, right = how === 'right' || (how === 'miss one' && pair); pair++; two[right ? dear : 1 - dear].click(); return; }
+      s.button()?.click();
+    };
+  },
+  // dry: exact. damp: $6 off each time. wet: $15 off.
+  'high-water'(s, seed, how) {
+    return () => { if (s.q('.pad:not(.idle)')) { const it = s.items.find(i => i.item.id === s.q('.prize').dataset.id), off = { dry: 0, damp: 6, wet: 15 }[how]; type(it.price + off < 99 ? it.price + off : it.price - off); } else s.button()?.click(); };
+  },
+  // How many of the two to get.
+  'boiling-point'(s, seed, how) {
+    let got = 0, started = false;
+    return () => {
+      if (!s.q('.pad:not(.idle)')) { if (!s.q('.pad')) s.button()?.click(); return; }
+      // The pad goes idle when it has taken a number.
+      const enter = v => { type(v); return !s.q('.pad:not(.idle)'); };
+      if (got < how) got += enter(s.items[got].price); else if (!started) started = enter(s.items[got].price === 80 ? 81 : 80);
+    };
+  },
+  'paper-or-plastic'(s, seed, how) {
+    let plan = null, i = 0;
+    const work = () => {
+      const lo = num(s.q('.goal b').textContent);
+      const go = (k, t, a) => { if (t >= lo) return t <= lo + 2 ? a : null; if (k === 7) return null; for (let n = 0; n < 4; n++) { const x = go(k + 1, Math.round((t + n * s.items[k].price) * 100) / 100, [...a, n]); if (x) return x; } return null; };
+      return how === 'in' ? go(0, 0, []) || Array(7).fill(0) : Array(7).fill(how === 'over' ? 3 : 0);
+    };
+    return () => { if (s.ctl.querySelector('.n4')) { plan ||= work(); s.ctl.querySelectorAll('button')[plan[i++]].click(); } else s.button()?.click(); };
+  },
+  // Which lock to get it with, or neither.
+  'measure-up'(s, seed, how) {
+    return () => {
+      const b = s.button(); if (b?.textContent !== 'Lock') { b?.click(); return; }
+      const m = s.q('.reading').textContent.split(' to ').map(num), p = s.items[0].price; if (m.length < 2) return;
+      const go = s.said.some(t => t.startsWith('Not in there')) ? 2 : 1;
+      if ((p >= m[0] && p <= m[1]) === (go === how)) b.click();
+    };
+  },
+  // Which go to get it right on, or neither.
+  'pecking-order'(s, seed, how) {
+    const five = flock(mulberry(seed), s.opts.price), best = [...five].sort((a, b) => a.price - b.price).map(i => i.item.name);
+    return () => {
+      const b = s.button(); if (!b) return; if (!b.textContent.includes('order')) { b.click(); return; }
+      const go = s.said.some(t => t.includes('right perch')) ? 2 : 1, want = go === how ? best : [best[1], best[0], ...best.slice(2)], rows = () => [...s.root.querySelectorAll('.perches button')];
+      want.forEach((name, i) => { const at = rows().findIndex(r => r.textContent.includes(name)); if (at !== i) { rows()[at].click(); rows()[i].click(); } });
+      b.click();
+    };
+  },
+  'wrong-number'(s, seed, how) {
+    const d = [...String(caller(mulberry(seed)).price)], bad = [d[1], d[0], d[2], d[3]]; let put = 0, on = null;
+    return () => {
+      const live = s.q('.calls .live'); if (!live) { s.button()?.click(); return; }
+      if (on !== live) { on = live; put = 0; }
+      const call = [...s.root.querySelectorAll('.calls li')].indexOf(live) + 1, inn = live.querySelectorAll('.in').length;
+      if (inn < 4 && put === inn) { put++; key((call === how ? d : bad)[inn]); }
+    };
+  },
+  // The floors to get wrong.
+  'going-up'(s, seed, how) {
+    const line = ride(mulberry(seed), s.opts.price).map(i => i.price); let i = 0;
+    return () => { if (s.ctl.querySelector('.n2')) { i++; const more = line[i] > line[i - 1]; s.button(how.includes(i) ? (more ? 'Less' : 'More') : (more ? 'More' : 'Less')).click(); } else s.button()?.click(); };
+  },
+  // full: within ten cents, in two squeezes. near: within a dollar. short: a long way off. over: over.
+  'fill-er-up'(s, seed, how) {
+    const rnd = mulberry(seed), goal = 20 + Math.floor(rnd() * 6) * 5, rolls = [rnd(), rnd()]; let go = 0, t = 0, held = null;
+    return () => {
+      const b = s.q('.hold'); if (!b) { s.button()?.click(); return; }
+      if (held !== b) { if (go && how !== 'full') { s.button('Leave').click(); return; } held = b; t = 0; go++; point(b, 'pointerdown'); return; }
+      t += s.dt; const v = num(s.q('.wheels').textContent), after = v + drip(t, () => rolls[go - 1]);
+      if (after >= goal + { full: go === 1 ? -2 : -.08, near: -.7, short: -8, over: 1 }[how]) point(b, 'pointerup');
+    };
+  },
+  // full: at least 90% of the limit. some: the cheapest thing. over: the lot.
+  'moving-day'(s, seed, how) {
+    let done = false;
+    return () => {
+      if (done || !s.q('.lawn')) { s.button()?.click(); return; }
+      const rows = [...s.root.querySelectorAll('.lawn button')], six = rows.map(r => s.items.find(i => i.item.name === r.querySelector('b').textContent).price), limit = num(s.q('.goal b').textContent);
+      const sum = m => six.reduce((a, v, k) => a + (m >> k & 1 ? v : 0), 0), masks = Array.from({ length: 63 }, (_, m) => m + 1);
+      const m = how === 'full' ? masks.find(m => load(sum(m), limit) === 'full') || 1 : how === 'over' ? 63 : masks.filter(m => !(m & m - 1)).sort((a, b) => sum(a) - sum(b))[0];
+      rows.forEach((r, k) => { if (m >> k & 1) r.click(); }); done = true;
+    };
+  },
+};
+
+const channel = new MessageChannel(), waiting = []; channel.port1.onmessage = () => waiting.shift()?.();
+const breath = () => new Promise(done => { waiting.push(done); channel.port2.postMessage(0); });
+// One game, played to its end: what it paid, and everything it said and showed.
+export async function play(id, seed, how, { dt = 1 / 60, ...opts } = {}) {
+  const app = document.getElementById('app'); app.className = 'playing'; app.innerHTML = '<header class="bar"><a></a><h1>A game</h1></header><main id="set"></main>';
+  const settled = [], s = new Quick(id, seed, { ...opts, settle: r => settled.push(structuredClone({ ...r, items: r.items.map(i => ({ id: i.item.id, price: i.price })) })) }, dt);
+  s.player = players[id](s, seed, how);
+  let over = null; const ran = game(id).play(s).then(r => { over = r; });
+  for (let i = 0; !over; i++) { if (i > 5000) throw new Error(`${id} (${how}) never ended: ${s.said.at(-1)}`); s.player(); await Promise.race([ran, breath()]); }
+  s.close();
+  const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
+  const rnd = mulberry(seed), dealt = { 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
+  return { ...r, settled, said: s.said, shown: s.shown, spills: s.spills, dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+}
+// A whole show for a seed, with Math.random and the screen's speed as they may be on somebody else's phone.
+const plain = { 'paddle-up': 'greedy', gumdrop: 'right', 'high-water': 'damp', 'boiling-point': 1, 'paper-or-plastic': 'in', 'measure-up': 0, 'pecking-order': 2, 'wrong-number': 2, 'going-up': [3], 'fill-er-up': 'near', 'moving-day': 'some' };
+export async function show(seed, random, dt) {
+  const was = Math.random, price = prices(seed), out = []; Math.random = mulberry(random);
+  try { for (const x of lineup(seed)) out.push({ id: x.id, ...await play(x.id, x.seed, plain[x.id], { show: true, price, grade: x.id === 'moving-day' ? 2 : undefined, dt }) }); } finally { Math.random = was; }
+  return out;
+}
