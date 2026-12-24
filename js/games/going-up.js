@@ -39,16 +39,16 @@ export default {
       else { wrong++; sound.thunk(); cable.dataset.frayed = wrong === WRONG ? 'gone' : wrong; s.say(`${money(b.price)}. ${wrong < WRONG ? 'Something up there went twang.' : 'And there goes the cable.'}`); }
       const best = line.slice(0, i + 1).reduce((x, y) => (y.price > x.price ? y : x));
       const result = floor === TOP ? { won: true, items: [best], cash: TOP * 50, score: TOP, mark: wrong ? '🟨' : '🟩', line: `All the way to the roof with ${wrong ? 'one' : 'nothing'} wrong.` }
-        : wrong === WRONG ? { won: false, items: [], cash: floor * 50, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: `You got to floor ${floor || 'zero'}.` } : null;
+        : wrong === WRONG ? { won: false, items: [], cash: floor * 50, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: floor ? `You got to floor ${floor}.` : 'You never left the lobby.' } : null;
       if (result) s.settle(result);
       await s.wait(1700);
       if (floor === TOP) {
-        sound.win(true); s.say(`The roof, and ${best.item.name.toLowerCase()} to go with the view.`);
+        sound.win(true); s.say(`The roof, and ${best.item.name[0].toLowerCase() + best.item.name.slice(1)} to go with the view.`);
         return s.finish('Take in the view', result);
       }
       if (wrong === WRONG) {
         car.classList.add('falling'); await s.glide(floor, 0, .5 + floor * .06, put); sound.thunk(); sound.lose();
-        s.say('Ground floor. Everybody out. The doorman hands you your cab fare.');
+        s.say(floor ? 'Ground floor. Everybody out. The doorman hands you your cab fare.' : 'Lobby. The doors never really closed.');
         return s.finish('Take the stairs', result);
       }
       was.innerHTML = card(b, { price: b.price, blurb: false, cls: 'side' }); i++;

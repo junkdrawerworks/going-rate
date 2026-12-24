@@ -5,6 +5,7 @@ import { site, saved, TALL, SHORT } from './site.mjs';
 
 const { base, phone, problems, close } = await site();
 const sum = a => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100, dollars = t => Number(t.match(/^\$([\d,]+)/)[1].replace(/,/g, ''));
+const num = t => Number(t.replace(/,/g, ''));
 const sold = x => x.said.filter(t => t.startsWith('Sold to you')).length, close1 = x => x.said.filter(t => t.includes('$500 on top')).length;
 const auction = x => ({ n: sold(x), cash: 500 * close1(x), mark: sold(x) ? '🟩' : '🟥' });
 const drops = x => x.said.filter(t => /^\$/.test(t)).map(dollars);
@@ -20,7 +21,7 @@ const ENDINGS = {
   'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /right there/, { n: 0, mark: '🟥' }]],
   'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /not impressed/, { n: 0, mark: '🟥' }]],
   'wrong-number': [[1, /got through/, { n: 1, mark: '🟩' }], [2, /got through/, { n: 1, mark: '🟨' }], [0, /Wrong number/, { n: 0, mark: '🟥' }]],
-  'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /cab fare/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟥', won: false }]],
+  'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /never really closed/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟥', won: false }]],
   'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟩' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟨' }], ['over', /on your shoes/, { n: 0, cash: 0, mark: '🟥' }]],
   'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟨' })], ['over', /the axle/, { n: 0, mark: '🟥' }]],
 };
@@ -50,6 +51,8 @@ const parts = [
         assert.equal(x.mark, want.mark, what); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
         for (const i of x.items) assert.ok(x.dealt.some(y => y.id === i.id && y.price === i.price), `${what}: ${i.id} at ${i.price}`);
         if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);
+        // Hens that were in the wrong order end up in the right one, and the prizes come cheapest first.
+        if (id === 'pecking-order') for (const a of [[...x.shown.matchAll(/<b>\$([\d,]+)<\/b>/g)].map(m => num(m[1])), x.items.map(i => i.price)]) assert.deepEqual(a, [...a].sort((p, q) => p - q), what);
         paid.push({ id, ...x });
       }
       assert.ok(got, `never got ${id} to end with ${how}`);

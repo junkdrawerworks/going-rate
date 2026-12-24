@@ -20,7 +20,7 @@ export function hammer(bids, price) {
 export default {
   id: 'paddle-up', name: 'Paddle Up', hue: 'O', line: 'An auction with a catch',
   art: r(45, 58, 10, 34, PAL.B, 5) + c(50, 38, 32, PAL.K) + c(50, 38, 28, PAL.O) + `<text x="50" y="51" font-size="36" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">7</text>` + l('M10 20 L18 26 M90 20 L82 26 M8 44 H15 M92 44 H85', PAL.M, 4),
-  rules: ['Hold the button to put your paddle up. The bidding climbs until you let go, and that’s your bid.', 'The highest bid that isn’t over the going rate takes the lot. Everyone over it gets nothing.', 'Three lots, three rivals. Watch when they drop out: they’re guessing too. Within 1% is $500 on top.'],
+  rules: ['Hold the button to put your paddle up. The bidding climbs until you let go, and that’s your bid.', 'The highest bid that isn’t over the going rate takes the lot. Everyone over it gets nothing.', 'Three lots, three rivals. Watch when they drop out: they’re guessing too. Take a lot within 1% of its price and there’s $500 on top.'],
   nerve, hammer,
   async play(s) {
     const lots = s.draw(3, ['good', 'grand']);
@@ -66,10 +66,10 @@ export default {
       seats.forEach((el, j) => el.classList.add(bids[j] > it.price ? 'over' : j === w ? 'took' : 'short'));
       if (bids[0] <= it.price) best = Math.min(best ?? Infinity, it.price - bids[0]);
       if (w === 0) { won.push(it); if (close) cash += 500; sound.win(); s.say(close ? `Sold to you, within ${money(it.price - bids[0])}. That’s $500 on top.` : `Sold to you for ${money(bids[0])}. It goes for ${money(it.price)}.`); }
-      else { sound.lose(); s.say(bids[0] > it.price ? `Over. The going rate is ${money(it.price)}.${w > 0 ? ` ${crowd[w - 1]} takes it.` : ' So was everybody.'}` : `${crowd[w - 1]} was closer, at ${money(bids[w])}.`); }
+      else { sound.lose(); s.say(bids[0] > it.price ? `${w > 0 ? 'Over.' : 'Over, and so was everybody.'} The going rate is ${money(it.price)}.${w > 0 ? ` ${crowd[w - 1]} takes it.` : ''}` : `${crowd[w - 1]} was closer, at ${money(bids[w])}.`); }
       if (i < 2) await s.choose([['Next lot', 1, 'main']]);
     }
-    return s.finish('That’s all three', { won: won.length > 0, items: won, cash, score: best, low: true, mark: won.length ? '🟩' : '🟥', line: won.length ? `You took ${won.length} of the 3 lots.` : 'All three lots went to somebody else.' });
+    return s.finish('That’s all three', { won: won.length > 0, items: won, cash, score: best, low: true, mark: won.length ? '🟩' : '🟥', line: won.length === 3 ? 'You took all three lots.' : won.length ? `You took ${won.length === 1 ? 'one' : 'two'} of the three lots.` : 'All three lots went to somebody else.' });
   },
   record: g => g.best == null ? '' : `Closest bid: ${money(g.best)} off`,
 };

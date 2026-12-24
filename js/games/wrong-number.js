@@ -17,7 +17,7 @@ const angle = d => (d === 0 ? 10 : d) * 27 - 87; // where each hole sits, in deg
 export default {
   id: 'wrong-number', name: 'Wrong Number', hue: 'K', line: 'Dial the price',
   art: p('M10 34 Q10 16 50 16 Q90 16 90 34 L90 42 L72 42 L68 32 L32 32 L28 42 L10 42Z', PAL.R) + p('M26 44 L74 44 L88 90 L12 90Z', PAL.R) + c(50, 66, 19, PAL.W) + Array.from({ length: 8 }, (_, i) => c(50 + 13 * Math.cos(i * .7 - 1), 66 + 13 * Math.sin(i * .7 - 1), 3, PAL.K)).join('') + c(50, 66, 5, PAL.O),
-  rules: ['The price is four digits, and you’re given all four, scrambled.', 'Dial them in the order you think is right. The digits in the right place turn green.', 'You get two calls, so make the first one count.'],
+  rules: ['The price is four digits, and you’re given all four, scrambled.', 'Dial them in the order you think is right. The digits in the right place turn green.', 'You get two calls. Get through on either and the prize is yours.'],
   extension, hits, sets: caller,
   async play(s) {
     const it = caller(s.rnd);

@@ -13,7 +13,7 @@ export const swing = t => { const k = t % 2; return k < 1 ? k : 2 - k; };
 export default {
   id: 'measure-up', name: 'Measure Up', hue: 'M', line: 'Stop the tape on the price',
   art: r(6, 30, 50, 52, PAL.M, 12) + c(31, 56, 17, PAL.K) + c(31, 56, 11, PAL.O) + r(50, 68, 46, 14, '#f7d774', 1) + l('M60 68 v7 M68 68 v5 M76 68 v7 M84 68 v5', PAL.K, 2) + r(92, 62, 5, 26, PAL.S, 1),
-  rules: ['One prize, and a tape measure marked in dollars instead of inches.', 'The hook slides up the tape and back. Press Lock when you think the price is between its jaws.', 'You get two locks. Miss the first and you’ll hear which way the price is.'],
+  rules: ['One prize, and a tape measure marked in dollars instead of inches.', 'The hook slides up the tape and back. Press Lock when you think the price is between its jaws.', 'You get two locks. Miss the first and you’ll hear which way the price is. Catch it with either and the prize is yours.'],
   layout, swing,
   async play(s) {
     const it = s.draw(1, ['grand'], { not: ['car', 'pickup', 'camper', 'boat'] })[0], { lo, hi, jaw } = layout(it.price, s.rnd);

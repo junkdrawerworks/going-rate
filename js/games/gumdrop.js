@@ -46,7 +46,7 @@ const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O];
 export default {
   id: 'gumdrop', name: 'Gumdrop', hue: 'R', line: 'Win gumballs, then drop them',
   art: r(26, 66, 48, 26, PAL.R, 4) + c(50, 42, 32, PAL.K) + c(50, 42, 28, PAL.L) + [[36, 50, 'R'], [50, 56, 'M'], [63, 49, 'T'], [44, 38, 'G'], [58, 34, 'O']].map(([x, y, f]) => c(x, y, 7.5, PAL[f])).join('') + r(38, 6, 24, 9, PAL.R, 3) + r(42, 74, 16, 12, PAL.K, 2),
-  rules: ['Everybody gets one gumball. For each pair off the shelf, pick the one that costs more to earn another, up to five.', 'Slide to aim, then let go. The ball bounces down the pegs into a cup, and the cup pays what it says.', 'A cup that pays doubles for the next ball that finds it. $500 or more is a win.'],
+  rules: ['Everybody gets one gumball. For each pair off the shelf, pick the one that costs more to earn another, up to five.', 'Slide to aim, then let go. The ball bounces down the pegs into a cup, and the cup pays what it says.', 'Each time a cup pays, it’s worth double to the next ball. $500 or more is a win.'],
   step, fall,
   async play(s) {
     // Two things at one price can't be a pair: deal again until there aren't any.

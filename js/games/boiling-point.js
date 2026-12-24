@@ -7,7 +7,7 @@ export const SECS = 50;
 export default {
   id: 'boiling-point', name: 'Boiling Point', hue: 'O', line: 'Higher, lower, before it whistles',
   art: p('M26 44 L72 44 L80 86 L18 86Z', PAL.O) + p('M22 60 L4 44 L12 38 L26 52Z', PAL.O) + l('M32 44 Q50 14 68 44', PAL.K, 6) + r(18, 86, 62, 6, PAL.K) + c(49, 66, 11, PAL.W) + l('M49 66 L55 60', PAL.K, 3) + l('M8 32 q-6 -8 0 -14 M18 30 q-5 -8 1 -15', PAL.S, 4),
-  rules: ['The kettle is on, and it whistles in 50 seconds.', 'Type a price between $80 and $999. You’ll hear higher or lower. Keep going until you hit it to the dollar.', 'There are two prizes. Whatever you’ve priced when it whistles is yours.'],
+  rules: ['The kettle goes on with your first guess, and it whistles in 50 seconds.', 'Type a price between $80 and $999. You’ll hear higher or lower. Keep going until you hit it to the dollar.', 'There are two prizes. Whatever you’ve priced when it whistles is yours.'],
   async play(s) {
     const two = s.draw(2, ['good'], { not: ['washer'] });
     s.set.replaceChildren(h(`<div class="stove"><div class="thing"></div><div class="hob"><svg viewBox="0 0 120 130" aria-hidden="true"><g class="steam">${l('M10 40 q-8 -10 0 -18 t0 -18', PAL.D, 4)}${l('M22 36 q-8 -10 0 -18 t0 -18', PAL.D, 4)}</g>${p('M36 62 L92 62 L102 116 L26 116Z', PAL.O)}${p('M32 84 L10 62 L20 54 L37 72Z', PAL.O)}${l('M44 62 Q64 22 84 62', PAL.K, 7)}${r(48, 54, 32, 9, PAL.K, 4)}${r(20, 116, 88, 8, PAL.K)}<text class="deg" x="64" y="98" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">68°</text></svg><div class="mercury"><i></i></div></div><ol class="tries"></ol></div>`));
