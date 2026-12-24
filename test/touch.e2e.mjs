@@ -44,6 +44,20 @@ const parts = {
     });
     assert.ok(after - before < .3, `it jumped ${after - before} s`);
   },
+  async 'sound stops when it’s off or out of sight, and comes back'(p) {
+    await p.addInitScript(() => {
+      const A = AudioContext; globalThis.made = [];
+      globalThis.AudioContext = class extends A { constructor() { super(); this.starts = this.resumes = 0; globalThis.made.push(this); } createBufferSource() { this.starts++; return super.createBufferSource(); } createOscillator() { this.starts++; return super.createOscillator(); } resume() { this.resumes++; return super.resume(); } get state() { return globalThis.fake || super.state; } };
+    });
+    const state = s => p.waitForFunction(s => globalThis.made[0]?.state === s, s, { timeout: 5000 }), hide = v => p.evaluate(v => { Object.defineProperty(document, 'hidden', { get: () => v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, v);
+    await p.goto(base); await p.click('#sound'); await state('running'); await p.waitForFunction(() => globalThis.made[0].starts === 1);
+    await p.click('#sound'); await state('suspended'); await p.click('#sound'); await state('running');
+    await p.click('.g-measure-up'); await p.click('#play'); await hide(true); await state('suspended');
+    const starts = () => p.evaluate(() => globalThis.made[0].starts), n = await starts(); await pause(p, 400); assert.equal(await starts(), n); await hide(false); await state('running');
+    // As an iPhone leaves it after a call.
+    await p.evaluate(() => { globalThis.fake = 'interrupted'; globalThis.made[0].resumes = 0; }); const m = await starts(); await pause(p, 400);
+    assert.ok(await p.evaluate(() => globalThis.made[0].resumes) > 0); assert.equal(await starts(), m); assert.equal(await p.evaluate(() => globalThis.made.length), 1);
+  },
 };
 const only = process.argv[2];
 try {

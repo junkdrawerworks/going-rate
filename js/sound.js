@@ -3,14 +3,22 @@ const KEY = 'going-rate.sound';
 let ctx = null;
 let on = (() => { try { return localStorage.getItem(KEY) === 'on'; } catch { return false; } })();
 export const enabled = () => on;
-export function setEnabled(v) { on = !!v; try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* not kept */ } if (on) tap(); }
+export function setEnabled(v) { on = !!v; try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* not kept */ } if (on) wake()?.then(tap); else hush(); }
 
-function ac() {
-  if (!on) return null;
+const hush = () => { ctx?.suspend().catch(() => {}); };
+// Starts the engine, or starts it again after it was hushed or something else took it (a phone call leaves it neither
+// running nor suspended).
+function wake() {
   if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
-  if (ctx.state === 'suspended') ctx.resume();
-  return ctx;
+  return ctx.state === 'closed' ? null : ctx.resume().catch(() => {});
 }
+// The engine, if it's running. While it isn't, sounds are left out: they'd all go off at once when it came back.
+function ac() {
+  if (!on || document.hidden) return null;
+  if (ctx?.state === 'running') return ctx;
+  wake(); return null;
+}
+globalThis.document?.addEventListener('visibilitychange', () => { if (document.hidden) hush(); else if (on && ctx) wake(); });
 function burst({ dur = .05, freq = 3000, q = 1, gain = .3, type = 'bandpass', at = 0 } = {}) {
   const a = ac(); if (!a) return;
   const when = a.currentTime + at, b = a.createBuffer(1, Math.max(1, Math.floor(a.sampleRate * dur)), a.sampleRate), d = b.getChannelData(0);
