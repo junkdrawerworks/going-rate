@@ -19,13 +19,14 @@ export function prices(seed) {
 export const newShow = (seed, today = '') => ({ seed, today, at: 0, total: 0, marks: [], prizes: [], grade: 1, playing: '', left: '', over: false });
 
 // Files away part `at`, once it's been played, or walked out of (no r). `left` is the game the player has just walked out
-// of, until the next one starts.
-export function advance(show, r, worth) {
+// of, until the next one starts. `first` is what the garage didn't have before, and is marked on the prize that was the first.
+export function advance(show, r, worth, first = []) {
   const id = lineup(show.seed)[show.at].id;
   show.at++; show.playing = ''; show.left = r ? '' : id;
   show.total = Math.round((show.total + worth) * 100) / 100;
   show.marks.push(r ? r.mark : '⬛');
-  for (const i of r?.items || []) show.prizes.push({ id: i.item.id, price: i.price });
+  const news = new Set(first);
+  for (const { item: { id }, price } of r?.items || []) show.prizes.push(news.delete(id) ? { id, price, first: true } : { id, price });
   if (id === 'fill-er-up') show.grade = r ? r.grade : 0;
   if (show.at >= 5) show.over = true;
   return show;
@@ -60,10 +61,9 @@ export function begin(s, id) {
 // the game counts by itself.)
 export function settle({ slot, seed, game: id, id: go }, r) {
   return store.update(d => {
-    const s = d[slot], mine = s?.playing === go;
-    if (r && (mine || s?.seed !== seed)) store.count(d, id, r);
+    const s = d[slot], mine = s?.playing === go, first = r && (mine || s?.seed !== seed) ? store.count(d, id, r) : [];
     if (!mine) return null;
-    advance(s, r, r ? store.worth(r) : 0); file(d, s);
+    advance(s, r, r ? store.worth(r) : 0, first); file(d, s);
     return structuredClone(s);
   });
 }

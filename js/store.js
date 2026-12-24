@@ -29,7 +29,7 @@ export const update = fn => { read(); seen = null; const out = fn(data); save();
 export const onChange = fn => addEventListener('storage', ev => { if (ev.key === KEY || ev.key === null) fn(); });
 export const worth = r => Math.round(((r.items || []).reduce((a, i) => a + i.price, 0) + (r.cash || 0)) * 100) / 100;
 
-// Adds a finished game to d: its record, the money and the prizes.
+// Adds a finished game to d: its record, the money and the prizes. Returns the ids of the ones the garage didn't have.
 export function count(d, id, r) {
   const g = d.games[id] ||= { plays: 0, wins: 0, best: null };
   g.plays++;
@@ -37,9 +37,11 @@ export function count(d, id, r) {
   if (r.score != null && (g.best == null || (r.low ? r.score < g.best : r.score > g.best))) g.best = r.score;
   d.haul = Math.round((d.haul + worth(r)) * 100) / 100;
   d.cash += r.cash || 0;
-  for (const { item } of r.items || []) d.garage[item.id] = (d.garage[item.id] || 0) + 1;
+  const first = [];
+  for (const { item: { id } } of r.items || []) { if (!d.garage[id]) first.push(id); d.garage[id] = (d.garage[id] || 0) + 1; }
+  return first;
 }
-// A finished game, played by itself.
+// A finished game, played by itself. Returns what count does.
 export const record = (id, r) => update(d => count(d, id, r));
 // Days are written 2026-12-24, by the clock on the wall. Counting from one to another goes by noon, so the days the
 // clocks change are days like any other.

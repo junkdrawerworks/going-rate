@@ -33,6 +33,14 @@ test('storage that’s full or off: play on, and lose nothing already won', asyn
 });
 test('saved data that can’t be read is a fresh start', async () => { fresh(); kept.set('going-rate.v1', '{"haul": 12'); assert.equal((await tab()).get().haul, 0); });
 
+test('what’s new to the garage is said once, the first time it’s won', async () => {
+  fresh();
+  const a = await tab(), b = await tab(), bag = { won: true, items: ['bread', 'milk', 'bread'].map(id => ({ item: { id }, price: 3 })), cash: 500 };
+  assert.deepEqual(a.record('paper-or-plastic', bag), ['bread', 'milk']); assert.deepEqual(b.record('paper-or-plastic', bag), [], 'another tab knows');
+  assert.deepEqual(a.record('gumdrop', { won: true, cash: 500 }), []); assert.deepEqual(b.record('high-water', won('sofa', 1300)), ['sofa']);
+  assert.deepEqual(a.get().garage, { bread: 4, milk: 2, sofa: 1 });
+});
+
 // ---- today's show, by the calendar
 const show = async () => import('../js/show.js');
 mock.timers.enable({ apis: ['Date'] });
@@ -48,6 +56,11 @@ async function play(start, end = start) {
 }
 const streaks = async (...shows) => { fresh(); const out = []; for (const [a, b] of shows) { const d = await play(a, b); out.push(d.streak); assert.equal(d.shows, out.length); } return [out, kept1().lastDay]; };
 
+test('a show keeps which of its prizes were new, one mark for each', async () => {
+  fresh();
+  await play('2026-12-22T20:00'); assert.deepEqual(kept1().today.prizes.map(x => !!x.first), [true, false, false, false, false]);
+  await play('2026-12-23T20:00'); assert.deepEqual(kept1().today.prizes.map(x => !!x.first), [false, false, false, false, false]);
+});
 test('days: the one before, and how far', async () => {
   const { dayBefore, dayAfter, daysTo, day } = await tab();
   assert.deepEqual(['2026-12-23', '2027-01-01', '2027-03-01', '2028-03-01', '2027-03-15', '2027-03-14', '2026-11-02', '2026-11-01'].map(dayBefore), ['2026-12-22', '2026-12-31', '2027-02-28', '2028-02-29', '2027-03-14', '2027-03-13', '2026-11-01', '2026-10-31']);

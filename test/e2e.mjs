@@ -82,6 +82,8 @@ async function playGames() {
       assert.equal(s.games[id].plays, 1, `${id} wasn't counted`);
       const total = Number((await p.locator('.sum').textContent({ timeout: 200 }).catch(() => '$0')).replace(/[$,]/g, ''));
       assert.ok(Math.abs(s.haul - total) < .01, `${id}: the total kept (${s.haul}) isn't what the card says (${total})`);
+      // In an empty garage every prize is new, and the card says so.
+      const won = await p.locator('.won li:not(.cash)').count(); assert.equal(await p.locator('.won em').count(), won); assert.equal(await p.locator('.to-garage').count() ? await p.locator('.to-garage').textContent() : '', won ? `${won} new to the garage, ${won} of 88` : '');
       await p.click('#again'); assert.ok(await p.locator('.stage').count(), `${id} didn't start again`);
     }, { size });
     const turns = [TALL, SHORT].flatMap(size => GAMES.map(id => () => solo(id, size)));
@@ -99,6 +101,7 @@ async function playGames() {
       for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
       assert.equal(await p.locator('.curtain h2').textContent(), 'That’s the show');
       const adds = async () => { const all = (await p.locator('.curtain .sum, .won .tag').allTextContents()).map(t => Number(t.replace(/[$,]/g, ''))); assert.ok(Math.abs(all[0] - all.slice(1).reduce((a, b) => a + b, 0)) <= .5, `the closing card lists ${all.slice(1)} under ${all[0]}`); };
+      const got = Object.keys((await saved(p)).garage).length; if (got) { assert.equal(await p.locator('.won em').count(), got); assert.equal(await p.locator('.to-garage').textContent(), `${got} new to the garage, ${got} of 88`); }
       await adds(); assert.match(await p.locator('.curtain').textContent(), /Your first show\. That’s the one to beat\. There’s a new one at midnight\./);
       s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.equal(s.today.marks.length, 5);
       await p.evaluate(() => { delete Navigator.prototype.share; }); await p.click('#share'); await p.waitForFunction(() => document.querySelector('.told').textContent);

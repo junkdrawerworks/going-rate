@@ -9,6 +9,7 @@ import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, prices
 const app = document.getElementById('app');
 const icon = g => `<svg viewBox="0 0 100 100" aria-hidden="true">${g.art}</svg>`;
 const whole = v => money(Math.round(v));
+const owned = () => ITEMS.filter(i => store.get().garage[i.id]).length; // how many places in the garage are filled
 const fresh = () => (Math.random() * 2 ** 32) >>> 0;
 // The game being played, the part of a show it is, and what draws this screen again, if another tab can change what's on it.
 let stage = null, going = null, again = null, came = 0; // and when it came up
@@ -48,7 +49,7 @@ function otherLine() {
 // `note` is a line for the top, when something has gone wrong.
 function floor(note = '') {
   if (store.get().other?.bowed) clear();
-  const d = store.get(), other = otherLine(), own = ITEMS.filter(i => d.garage[i.id]).length, [a, b, c] = todayLine();
+  const d = store.get(), other = otherLine(), own = owned(), [a, b, c] = todayLine();
   const streak = d.streak > 1 && d.lastDay >= store.dayBefore(store.day()) ? `<em>${d.streak} days in a row</em>` : '';
   screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M${-20} ${40 + i * 20} H${250 - i * 20} Q${330 - i * 20} ${40 + i * 20} ${330 - i * 20} ${120 + i * 1} V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
       <h1 class="logo"><span>Going</span><span>Rate</span></h1><p>Eleven games about what things cost, and a whole show made of them.</p></header>
@@ -74,7 +75,7 @@ const safely = fn => (...a) => { try { fn(...a); } catch (err) { stumble(err); }
 
 // ---- the garage
 function garage() {
-  const d = store.get(), own = ITEMS.filter(i => d.garage[i.id]).length;
+  const d = store.get(), own = owned();
   screen(`${bar('The garage', `${own} of ${ITEMS.length}`)}<main><p class="intro">${d.haul ? `Everything you’ve ever won, ${whole(d.haul)} of it${d.cash ? `, ${whole(d.cash)} in cash` : ''}.` : 'Nothing in here yet. Whatever you win gets parked here.'}${d.shows ? ` Best show: ${whole(d.bestShow)}.` : ''}</p>
     <ul class="shelf">${[...ITEMS].sort((a, b) => b.base - a.base).map(i => { const n = d.garage[i.id]; return `<li class="${n ? '' : 'none'}">${picture(i)}<b>${n ? i.name : 'Not yet'}</b>${n ? `<span>About ${money(usual(i))}${n > 1 ? ` · won ${n}×` : ''}</span>` : ''}</li>`; }).join('')}</ul></main>`, 'garage');
   again = garage;
@@ -96,19 +97,26 @@ function run(g, seed, right, opts) {
   const mine = stage;
   return new Promise(done => { g.play(mine).then(r => { if (mine.on) done(r); }).catch(err => { if (mine.on) stumble(err); }); });
 }
-// What's been won, a row for each thing: more than one of something is one row, for what they come to. Prizes are { id, price }.
+// What's been won, a row for each thing: more than one of something is one row, for what they come to. Prizes are
+// { id, price, first }: `first` is on one the garage didn't have before.
 function rows(prizes, cash) {
   const won = new Map();
-  for (const { id, price } of prizes) { const x = won.get(id) || { item: byId[id], n: 0, sum: 0 }; x.n++; x.sum = Math.round((x.sum + price) * 100) / 100; won.set(id, x); }
-  return [...won.values()].map(x => `<li>${picture(x.item)}<b>${x.n > 1 ? `${x.n} × ` : ''}${x.item.name}</b>${tag(money(x.sum))}</li>`).join('') + (cash > 0 ? `<li class="cash"><b>In cash</b>${tag(money(cash))}</li>` : '');
+  for (const { id, price, first } of prizes) { const x = won.get(id) || { item: byId[id], n: 0, sum: 0 }; x.n++; x.first ||= first; x.sum = Math.round((x.sum + price) * 100) / 100; won.set(id, x); }
+  return [...won.values()].map(x => `<li>${picture(x.item)}<b>${x.n > 1 ? `${x.n} × ` : ''}${x.item.name}${x.first ? ' <em>New</em>' : ''}</b>${tag(money(x.sum))}</li>`).join('') + (cash > 0 ? `<li class="cash"><b>In cash</b>${tag(money(cash))}</li>` : '');
 }
-const winnings = r => r.items?.length || r.cash ? `<ul class="won">${rows((r.items || []).map(({ item, price }) => ({ id: item.id, price })), r.cash)}</ul><p class="sum" id="sum">${money(store.worth(r))}</p>` : '';
+// `first`: the ids of what's new to the garage.
+const winnings = (r, first = []) => r.items?.length || r.cash ? `<ul class="won">${rows((r.items || []).map(({ item, price }) => ({ id: item.id, price, first: first.includes(item.id) })), r.cash)}</ul><p class="sum" id="sum">${money(store.worth(r))}</p>` : '';
+// How the garage is getting on, given how many of the prizes on this card are new to it.
+function filling(n) {
+  const own = owned();
+  return `<p><a class="to-garage" href="#garage">${own === ITEMS.length ? (n ? `That’s all ${ITEMS.length}. The garage is full.` : 'Nothing new. The garage is full.') : n ? `${n} new to the garage, ${own} of ${ITEMS.length}` : 'Nothing new for the garage this time.'}</a></p>`;
+}
 const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : r.head || 'No sale'); // the pump's head is the truck it got you
 
 function solo(g) {
   const play = async () => {
-    const r = await run(g, fresh(), '', { settle: r => store.record(g.id, r) });
-    screen(`${bar(g.name)}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r)}<div class="row n2"><a class="btn plain" href="#">The floor</a><button type="button" class="btn main" id="again">Play again</button></div></main>`, 'card');
+    let first; const r = await run(g, fresh(), '', { settle: r => { first = store.record(g.id, r); } });
+    screen(`${bar(g.name)}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r, first)}${first.length ? filling(first.length) : ''}<div class="row n2"><a class="btn plain" href="#">The floor</a><button type="button" class="btn main" id="again">Play again</button></div></main>`, 'card');
     document.getElementById('again').onclick = play;
   };
   titleCard(g, { then: play });
@@ -166,7 +174,7 @@ function nextPart(s) {
       let after = null;
       const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
       if (!after) { onward(slot, s); return; }
-      screen(`${bar(title(s), whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
+      screen(`${bar(title(s), whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r, r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [])}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
       document.getElementById('next').onclick = () => onward(slot, after);
     },
   });
@@ -184,7 +192,7 @@ function curtain(s) {
   const list = rows(prizes, cash);
   screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span aria-hidden="true">${s.marks[i]}</span>${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
-    ${list && `<h3>What you took home</h3><ul class="won small">${list}</ul>`}</main>`, 'card');
+    ${list && `<h3>What you took home</h3>${filling(new Set(prizes.filter(x => x.first).map(x => x.id)).size)}<ul class="won small">${list}</ul>`}</main>`, 'card');
   sound.win(true); bow(s);
   const more = document.getElementById('more'), share = document.getElementById('share');
   if (more) more.onclick = () => { clear(); onward('other'); };
