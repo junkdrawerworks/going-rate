@@ -1,0 +1,81 @@
+# Going Rate
+
+**Play it: [going-rate.junkdrawer.works](https://going-rate.junkdrawer.works/)**
+
+**Eleven games about what things cost, and a whole show made of them.** Hold your nerve at an auction, keep a cat out of a flooding basement, dial a price on a rotary phone, and load a truck without breaking the axle. There are 88 made-up products to price, from a can of Fair to Middling chicken noodle soup to a pickup truck called Helping a Friend Move.
+
+<p align="center">
+  <img src="docs/phone-floor.png" alt="The front page: GOING RATE in cream lettering over teal, mustard, orange and red stripes, an orange ticket for today's show, another for a new show, $61,240 won so far, and the first of the games" width="250">
+  &nbsp;
+  <img src="docs/phone-paddle-up.png" alt="Paddle Up: a push lawn mower on a plinth with a blank price tag, the bidding at $471, two of three rivals' paddles down at $452 and $432, and a button that says Hold your paddle up" width="250">
+  &nbsp;
+  <img src="docs/phone-high-water.png" alt="High Water: an orange cat on a stack of furniture in a basement with the water up to 7 inches, and a board game that was guessed at $38 and costs $31" width="250">
+</p>
+<p align="center">
+  <img src="docs/phone-gumdrop.png" alt="Gumdrop: a teal gumball falling through the pegs of a red gumball machine toward seven cups worth $25 to $250" width="250">
+  &nbsp;
+  <img src="docs/phone-wrong-number.png" alt="Wrong Number: a rotary dial part-way round, a pool table with a blank price tag, and a first call with two of its four digits in the right place" width="250">
+  &nbsp;
+  <img src="docs/phone-moving-day.png" alt="Moving Day: six prizes on a lawn, three of them picked, over a box truck with a $22,000 limit" width="250">
+</p>
+
+## The show
+
+Today's show is the same for everyone and you get one go a day. Another show is a new one every time. Both have five parts:
+
+1. **Paddle Up**, three lots at auction.
+2. **Two games** from the middle of the floor.
+3. **Fill 'Er Up**, the gas pump. How close you stop decides how big a truck you get.
+4. **Moving Day**, where you load that truck.
+
+Nobody is sent home early. Everything you win goes in the garage, which has a place for all 88 prizes. Leave today's show in the middle of a game and you lose that part, and the show carries on from the next one.
+
+## The games
+
+- **Paddle Up.** The price climbs while you hold your paddle up, and letting go is your bid. The highest bid that isn't over the going rate takes the lot, against three rivals whose paddles you can watch.
+- **Gumdrop.** Pick the dearer of two groceries to earn gumballs, then drop them through the pegs. A cup that pays doubles for the next ball that finds it.
+- **High Water.** Price three things from the basement. Every dollar you're off is an inch of water, and the cat is sitting at 20.
+- **Boiling Point.** Higher or lower, to the dollar, for two prizes before the kettle whistles at 50 seconds.
+- **Paper or Plastic.** Seven groceries come down the belt one at a time. Bag up to three of each and land the total inside a $2 window.
+- **Measure Up.** A hook runs up and down a tape measure marked in dollars. Lock it with the price between its jaws. You get two tries.
+- **Pecking Order.** Five hens, each minding a prize. Put them in order from cheapest to dearest.
+- **Wrong Number.** The price is a four-digit extension and you have the digits, scrambled. Two calls to get through.
+- **Going Up.** A department-store elevator: does the next thing cost more or less than the last? Ten floors to the roof, and the cable takes one wrong answer.
+- **Fill 'Er Up.** Hold to pump, let go to stop. Two squeezes to get as close to the sign as you can without a cent over.
+- **Moving Day.** Six prizes on the lawn, no prices, and a truck with a limit in dollars. Stay under and it's all yours.
+
+## The prices
+
+The brands are invented. Each price is a judgment of what a thing like that costs in the US in late 2026, not any shop's price, and it moves by up to a tenth either way from show to show, so remembering last time's answer only gets you close. (Wrong Number stretches it a little further, to find four different digits.) They're all in `js/items.js`, one line each.
+
+`node test/players.mjs` plays the games with simulated players who know prices well, fairly and badly, and says how often each wins. The fair one wins about three times in four at High Water, Pecking Order, Measure Up and Going Up, and about two in five at Paper or Plastic.
+
+No account and no server. Your winnings stay in your browser. It works offline and installs to a phone's home screen.
+
+## Running it
+
+It's a static site: plain HTML, CSS and JavaScript, with no build step.
+
+```sh
+npx serve .                   # or any static file server, then open the printed address
+npm test                      # the rules, then every game and a whole show in Chromium (needs Playwright)
+node test/players.mjs         # how often simulated players win
+node tools/screenshots.mjs    # redraws docs/*.png and og.png
+node tools/make-icons.mjs     # redraws the PNG icons from icon.svg
+node tools/sw-files.mjs       # after any change: updates the offline copy's list in sw.js
+node tools/sheet.mjs out.png  # every prize's drawing on one sheet
+```
+
+GitHub Pages serves it from `main`, at the address in `CNAME`.
+
+### Files
+
+- `js/items.js`: the prizes, their prices and their drawings
+- `js/games/`: one file for each game, and `index.js`, which puts them on the floor
+- `js/stage.js`: the set, the announcer's line and the controls that every game uses
+- `js/show.js`: the running order and the score of a whole show
+- `js/app.js`: the floor, title cards, results and the garage
+- `js/store.js`, `js/sound.js`, `js/rng.js`: what's saved, the sounds, and dice that can be rolled again
+- `fonts/`: Shrikhand and Figtree, both SIL Open Font License, served from here so nothing loads from elsewhere
+
+MIT licensed.

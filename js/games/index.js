@@ -1,0 +1,17 @@
+// The games, in the order they stand on the floor.
+import paddleUp from './paddle-up.js';
+import gumdrop from './gumdrop.js';
+import highWater from './high-water.js';
+import boilingPoint from './boiling-point.js';
+import paperOrPlastic from './paper-or-plastic.js';
+import measureUp from './measure-up.js';
+import peckingOrder from './pecking-order.js';
+import wrongNumber from './wrong-number.js';
+import goingUp from './going-up.js';
+import fillErUp from './fill-er-up.js';
+import movingDay from './moving-day.js';
+
+export const GAMES = [paddleUp, gumdrop, highWater, boilingPoint, paperOrPlastic, measureUp, peckingOrder, wrongNumber, goingUp, fillErUp, movingDay];
+export const game = id => GAMES.find(g => g.id === id);
+// The ones that can come up in the middle of a show. It always opens with the auction and closes with the pump and the truck.
+export const MIDDLE = [gumdrop, highWater, boilingPoint, paperOrPlastic, measureUp, peckingOrder, wrongNumber, goingUp];

@@ -1,0 +1,65 @@
+// Paddle Up: an auction. The price climbs while you hold your paddle up; let go before it passes the going rate.
+import { draw, r, c, l, p, PAL } from '../items.js';
+import { normal, shuffle } from '../rng.js';
+import { card, reveal, money, h } from '../stage.js';
+import * as sound from '../sound.js';
+
+const CROWD = ['Dot', 'Walt', 'Marge', 'Gus', 'Fern', 'Lou', 'Opal', 'Hank', 'Trudy', 'Vern', 'Bev', 'Stan'];
+const HUES = ['O', 'T', 'G', 'M'];
+const paddle = (n, f) => `<svg viewBox="0 0 60 90" aria-hidden="true">${r(26, 48, 8, 40, PAL.B, 4)}${c(30, 30, 26, PAL.K)}${c(30, 30, 23, f)}<text x="30" y="40" font-size="26" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">${n}</text></svg>`;
+
+// Where each rival lets go: the going rate give or take, a shade on the careful side.
+export const nerve = (price, rnd) => Math.max(1, Math.round(price * Math.exp(normal(rnd) * .24 - .05)));
+// The lot goes to the highest bid that isn't over. bids: numbers. Returns its index, or -1 when they're all over.
+export function hammer(bids, price) {
+  let best = -1;
+  bids.forEach((b, i) => { if (b <= price && (best < 0 || b > bids[best])) best = i; });
+  return best;
+}
+
+export default {
+  id: 'paddle-up', name: 'Paddle Up', hue: 'O', line: 'An auction with a catch',
+  art: r(45, 58, 10, 34, PAL.B, 5) + c(50, 38, 32, PAL.K) + c(50, 38, 28, PAL.O) + `<text x="50" y="51" font-size="36" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">7</text>` + l('M10 20 L18 26 M90 20 L82 26 M8 44 H15 M92 44 H85', PAL.M, 4),
+  rules: ['Hold the button to put your paddle up. The bidding climbs until you let go, and that’s your bid.', 'The highest bid that isn’t over the going rate takes the lot. Everyone over it gets nothing.', 'Three lots, three rivals. Watch when they drop out: they’re guessing too. Within 1% is $500 on top.'],
+  nerve, hammer,
+  async play(s) {
+    const lots = draw(s.rnd, 3, ['good', 'grand']);
+    const crowd = shuffle(s.rnd, CROWD).slice(0, 3), won = [];
+    let cash = 0, best = null;
+    for (let i = 0; i < 3; i++) {
+      const it = lots[i], limits = crowd.map(() => nerve(it.price, s.rnd));
+      const start = Math.max(1, Math.round(it.price * (.22 + s.rnd() * .25))), rate = .15 + s.rnd() * .07;
+      s.set.replaceChildren(h(`<div class="lot"><p class="lot-n">Lot ${i + 1} of 3</p>${card(it)}<p class="ask" aria-live="off">${money(start)}</p>
+        <ol class="paddles">${['You', ...crowd].map((n, j) => `<li class="${j ? 'up' : ''}">${paddle(j ? 12 + j * 7 : 7, PAL[HUES[j]])}<b>${n}</b><i></i></li>`).join('')}</ol></div>`));
+      const ask = s.set.querySelector('.ask'), seats = [...s.set.querySelectorAll('.paddles li')], bids = [null, null, null, null];
+      s.say(`Bidding opens at ${money(start)}. Hold to get in.`);
+      let up = false, at = start, chant = 0;
+      const drop = j => { bids[j] = Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); sound.thunk(); };
+      await new Promise(go => s.hold('Hold your paddle up', () => { up = true; seats[0].classList.add('up'); s.say('Going up…'); go(); }, () => { up = false; }));
+      await s.loop(dt => {
+        at *= Math.exp(rate * dt);
+        ask.textContent = money(Math.floor(at));
+        if ((chant += dt) > .22) { chant = 0; sound.tick(.08, 2600 + Math.random() * 900); }
+        limits.forEach((m, j) => { if (bids[j + 1] == null && at >= m) drop(j + 1); });
+        if (!up && bids[0] == null) drop(0);
+        // Once you're out, the rest of the room settles quickly.
+        if (bids[0] != null) { limits.forEach((m, j) => { if (bids[j + 1] == null) { at = m; drop(j + 1); } }); return true; }
+        return at > it.price * 2.2 && (drop(0), true);
+      });
+      s.ctl.replaceChildren();
+      ask.textContent = `Your bid: ${money(bids[0])}`;
+      s.say('Going once. Going twice…');
+      await s.wait(1300);
+      sound.gavel();
+      const w = hammer(bids, it.price), close = bids[0] <= it.price && it.price - bids[0] <= it.price * .01;
+      reveal(s.set, it.price, w === 0);
+      seats.forEach((el, j) => el.classList.add(bids[j] > it.price ? 'over' : j === w ? 'took' : 'short'));
+      if (bids[0] <= it.price) best = Math.min(best ?? Infinity, it.price - bids[0]);
+      if (w === 0) { won.push(it); if (close) cash += 500; sound.win(); s.say(close ? `Sold to you, within ${money(it.price - bids[0])}. That’s $500 on top.` : `Sold to you for ${money(bids[0])}. It goes for ${money(it.price)}.`); }
+      else { sound.lose(); s.say(bids[0] > it.price ? `Over. The going rate is ${money(it.price)}.${w > 0 ? ` ${crowd[w - 1]} takes it.` : ' So was everybody.'}` : `${crowd[w - 1]} was closer, at ${money(bids[w])}.`); }
+      await s.choose([[i < 2 ? 'Next lot' : 'That’s all three', 1, 'main']]);
+    }
+    return { won: won.length > 0, items: won, cash, score: best, low: true, mark: won.length ? '🟩' : '🟥', line: won.length ? `You took ${won.length} of the 3 lots.` : 'All three lots went to somebody else.' };
+  },
+  record: g => g.best == null ? '' : `Closest bid: ${money(g.best)} off`,
+};

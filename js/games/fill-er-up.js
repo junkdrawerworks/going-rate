@@ -1,0 +1,47 @@
+// Fill ’Er Up: hold the pump and stop on the dollar. Two squeezes, and the hose always drips a little.
+import { r, c, l, p, PAL } from '../items.js';
+import { cents, h } from '../stage.js';
+import * as sound from '../sound.js';
+
+// Dollars a second, t seconds into a squeeze: a trickle that opens right up.
+export const flow = t => 1 + 7 * Math.min(1, t / 2.5) ** 1.5;
+// What the nozzle lets go after you do.
+export const drip = (t, rnd) => Math.round(flow(t) * (.01 + rnd() * .035) * 100) / 100;
+export const grade = left => left < 0 ? 0 : left <= .1 ? 3 : left <= 1 ? 2 : 1;
+export const TRUCKS = [['a hatchback', .35], ['a pickup', .5], ['a box truck', .65], ['an eighteen-wheeler', .8]];
+export default {
+  id: 'fill-er-up', name: 'Fill ’Er Up', hue: 'R', line: 'Stop the pump on the dollar',
+  art: r(18, 10, 44, 80, PAL.R, 5) + r(24, 18, 32, 20, PAL.W) + `<text x="40" y="33" font-size="13" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">20.00</text>` + r(12, 88, 56, 5, PAL.K) + c(40, 60, 11, PAL.M) + l('M62 30 Q78 28 76 50 V72 Q76 82 84 80 Q92 78 90 62 L86 40', PAL.K, 5) + p('M80 30 L94 26 L94 40 L84 44Z', PAL.D),
+  rules: ['Hold the button to pump, and let go to stop. It starts slow and opens up.', 'Get as close to the number on the sign as you can without a cent over. The nozzle drips a bit after you let go.', 'You have two squeezes. Within ten cents fills the tank: $1,000. Within a dollar is $250.'],
+  flow, drip, grade,
+  async play(s) {
+    const goal = 20 + Math.floor(s.rnd() * 6) * 5;
+    s.set.replaceChildren(h(`<div class="station"><div class="pump"><p class="sign">Stop at <b>${cents(goal)}</b></p><div class="wheels" aria-live="off"></div><p class="gal"><span>0.000</span> gallons</p><svg viewBox="0 0 200 150" aria-hidden="true">${c(70, 66, 42, PAL.M)}${c(70, 66, 35, PAL.W)}${p('M70 38 q-18 26 -18 38 a18 18 0 0 0 36 0 q0 -12 -18 -38Z', PAL.O)}<g class="hose">${l('M150 0 V70 Q150 120 176 108 Q196 98 186 60', PAL.K, 9)}${p('M170 44 L196 34 L200 60 L180 68Z', PAL.D)}</g><g class="drops">${[0, 1, 2].map(i => p(`M168 ${62 + i * 22} q-5 7 0 10 q5 -3 0 -10Z`, PAL.O)).join('')}</g></svg></div></div>`));
+    const wheels = s.set.querySelector('.wheels'), gal = s.set.querySelector('.gal span'), pump = s.set.querySelector('.pump');
+    let v = 0;
+    const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / 3.199).toFixed(3); }; show();
+    for (let go = 0; go < 2; go++) {
+      let on = false, t = 0, clicks = 0;
+      s.say(go ? `${cents(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over.`);
+      const pressed = await new Promise(done => {
+        const b = s.hold(go ? 'Hold to top it off' : 'Hold to pump', () => { on = true; done(true); }, () => { on = false; });
+        if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.listen(leave, 'click', () => done(false)); s.ctl.replaceChildren(h('<div class="row n2"></div>')); s.ctl.firstElementChild.append(leave, b); }
+      });
+      if (!pressed) break;
+      pump.classList.add('running'); s.say('');
+      await s.loop(dt => { t += dt; v += flow(t) * dt; show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return !on || v > goal + 6; });
+      s.ctl.replaceChildren(); pump.classList.remove('running'); pump.classList.add('dripping'); sound.thunk();
+      v = Math.round((v + drip(t, Math.random)) * 100) / 100; show();
+      await s.wait(900); pump.classList.remove('dripping');
+      if (v >= goal) break;
+    }
+    s.ctl.replaceChildren();
+    const left = Math.round((goal - v) * 100) / 100, g = grade(left), cash = [0, 0, 250, 1000][g];
+    if (g > 1) sound.win(g === 3); else sound.lose();
+    const to = s.opts.show ? ` That gets you ${TRUCKS[g][0]}.` : '';
+    s.say(g === 0 ? `${cents(-left)} over. It’s on your shoes.${to}` : left === 0 ? `On the dot.${to}` : `${cents(left)} short.${to}`);
+    await s.choose([['Hang up the hose', 1, 'main']]);
+    return { won: g > 1, items: [], cash, score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g], line: g === 0 ? `${cents(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${cents(left)} short.` };
+  },
+  record: g => g.best == null ? '' : `Closest: ${cents(g.best)}`,
+};

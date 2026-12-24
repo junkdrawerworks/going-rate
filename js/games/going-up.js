@@ -1,0 +1,55 @@
+// Going Up: a department-store elevator. Does the next thing cost more or less? Right goes up a floor, wrong frays the cable.
+import { ITEMS, draw, r, c, l, p, PAL } from '../items.js';
+import { card, reveal, money, h } from '../stage.js';
+import * as sound from '../sound.js';
+
+export const TOP = 10, WRONG = 2;
+// What's on each floor. Each thing's price is near the last one's, but never so near it's a coin toss: 1.1 to 1.7 times
+// it, or as close as is left. Nothing comes up twice.
+export function ride(rnd) {
+  const bag = draw(rnd, ITEMS.length, ['shelf', 'handy', 'good', 'grand']), line = [bag.splice(bag.findIndex(i => i.price > 20 && i.price < 800), 1)[0]];
+  const far = it => { const a = it.price, b = line.at(-1).price; return Math.max(a, b) / Math.min(a, b); };
+  while (line.length < TOP + WRONG + 1) {
+    const near = bag.filter(i => far(i) > 1.1).sort((a, b) => Math.max(1.7, far(a)) - Math.max(1.7, far(b)));
+    line.push(bag.splice(bag.indexOf(near[0]), 1)[0]);
+  }
+  return line;
+}
+const NAMES = ['Lobby', 'Notions', 'Housewares', 'Hardware', 'Luggage', 'Toys', 'Appliances', 'Furniture', 'Sporting goods', 'Lost and found', 'Roof'];
+export default {
+  id: 'going-up', name: 'Going Up', hue: 'N', line: 'More or less, floor by floor',
+  art: r(20, 12, 60, 80, PAL.K, 3) + r(26, 26, 23, 66, PAL.S, 0) + r(51, 26, 23, 66, PAL.S, 0) + p('M50 14 l6 8 h-12Z', PAL.M) + r(30, 34, 15, 26, PAL.D, 1) + r(55, 34, 15, 26, PAL.D, 1) + c(88, 52, 4, PAL.O) + c(88, 64, 4, PAL.S),
+  rules: ['You’re in a department-store elevator, and the last price is showing.', 'Say if the next thing costs more or less than that. Right goes up a floor, and every floor is $50.', 'The cable takes one wrong answer. The second one and it goes. Reach the roof, ten floors up, and you keep the dearest thing you saw.'],
+  ride, WRONG,
+  async play(s) {
+    const line = ride(s.rnd);
+    s.set.replaceChildren(h(`<div class="lift"><div class="shaft"><ol>${NAMES.map((n, i) => `<li><i>${i || 'L'}</i>${n}</li>`).reverse().join('')}</ol><div class="cable"></div><div class="car"><span></span></div></div><div class="doors"><div class="was"></div><div class="next"></div></div></div>`));
+    const [shaft, was, next] = ['.shaft', '.was', '.next'].map(q => s.set.querySelector(q)), car = s.set.querySelector('.car'), cable = s.set.querySelector('.cable');
+    let floor = 0, wrong = 0, i = 1;
+    const put = f => { shaft.style.setProperty('--f', f); }; put(0);
+    was.innerHTML = card(line[0], { price: line[0].price, blurb: false, cls: 'side' });
+    while (true) {
+      const a = line[i - 1], b = line[i];
+      next.innerHTML = card(b); next.classList.remove('open'); void next.offsetWidth; next.classList.add('open');
+      s.say(`More or less than ${money(a.price)}?`);
+      const more = await s.choose([['▼ Less', false], ['▲ More', true]]);
+      const ok = more === b.price > a.price;
+      reveal(next, b.price, ok);
+      if (ok) { floor++; sound.ding(); s.say(floor === TOP ? 'Roof.' : `${money(b.price)}. Going up: ${NAMES[floor]}.`); s.glide(floor - 1, floor, .7, put); }
+      else { wrong++; sound.thunk(); cable.dataset.frayed = wrong === WRONG ? 'gone' : wrong; s.say(`${money(b.price)}. ${wrong < WRONG ? 'Something up there went twang.' : 'And there goes the cable.'}`); }
+      await s.wait(1700);
+      if (floor === TOP) {
+        const best = line.slice(0, i + 1).reduce((x, y) => (y.price > x.price ? y : x));
+        sound.win(true); s.say(`The roof, and ${best.item.name.toLowerCase()} to go with the view.`); await s.choose([['Take in the view', 1, 'main']]);
+        return { won: true, items: [best], cash: TOP * 50, score: TOP, mark: wrong ? '🟨' : '🟩', line: `All the way to the roof with ${wrong ? 'one' : 'nothing'} wrong.` };
+      }
+      if (wrong === WRONG) {
+        car.classList.add('falling'); await s.glide(floor, 0, .5 + floor * .06, put); sound.thunk(); sound.lose();
+        s.say('Ground floor. Everybody out. The doorman hands you your cab fare.'); await s.choose([['Take the stairs', 1, 'main']]);
+        return { won: false, items: [], cash: floor * 50, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: `You got to floor ${floor || 'zero'}.` };
+      }
+      was.innerHTML = card(b, { price: b.price, blurb: false, cls: 'side' }); i++;
+    }
+  },
+  record: g => g.best == null ? '' : g.best === TOP ? 'Best: the roof' : `Best: floor ${g.best}`,
+};

@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ITEMS, byId, draw, tagged, priceOf } from '../js/items.js';
+import { mulberry, hashSeed } from '../js/rng.js';
+import { GAMES, MIDDLE } from '../js/games/index.js';
+import { hammer } from '../js/games/paddle-up.js';
+import { fall, CUPS } from '../js/games/gumdrop.js';
+import { rise } from '../js/games/high-water.js';
+import { where } from '../js/games/paper-or-plastic.js';
+import { layout, swing } from '../js/games/measure-up.js';
+import { placed, flock } from '../js/games/pecking-order.js';
+import { extension, hits } from '../js/games/wrong-number.js';
+import { ride, TOP, WRONG } from '../js/games/going-up.js';
+import { flow, drip, grade } from '../js/games/fill-er-up.js';
+import { limitFor, load } from '../js/games/moving-day.js';
+import { lineup, newShow, advance, shareText } from '../js/show.js';
+
+const seeds = (n, f) => { for (let i = 0; i < n; i++) f(mulberry(i * 7919 + 1), i); };
+
+test('every prize has its own id, a name, a line, a price in its tier and a picture', () => {
+  assert.equal(new Set(ITEMS.map(i => i.id)).size, ITEMS.length);
+  const range = { shelf: [1, 15], handy: [15, 65], good: [80, 999], grand: [1000, 50000] };
+  for (const i of ITEMS) {
+    assert.ok(i.name && i.blurb && i.art.startsWith('<'), i.id);
+    seeds(60, rnd => { const v = priceOf(i, rnd); assert.ok(v >= range[i.tier][0] * .85 && v <= range[i.tier][1] * 1.1, `${i.id} ${v}`); });
+  }
+});
+test('prices suit the pads: two digits for High Water, 80 to 999 for Boiling Point', () => {
+  for (const i of ITEMS) seeds(200, rnd => {
+    const v = priceOf(i, rnd);
+    if (i.tier === 'handy') assert.ok(Number.isInteger(v) && v >= 12 && v <= 65, `${i.id} ${v}`);
+    if (i.tier === 'good' && i.id !== 'washer') assert.ok(Number.isInteger(v) && v >= 80 && v <= 999, `${i.id} ${v}`);
+    if (i.tier === 'shelf') assert.match(v.toFixed(2), /9$/);
+  });
+});
+test('a draw never repeats and keeps its gap', () => seeds(300, rnd => {
+  const five = draw(rnd, 5, ['good'], { gap: 1.1 }).map(i => i.price).sort((a, b) => a - b);
+  for (let i = 1; i < 5; i++) assert.ok(five[i] / five[i - 1] >= 1.1);
+  assert.equal(new Set(draw(rnd, 8, ['shelf']).map(i => i.item.id)).size, 8);
+}));
+test('Paddle Up: the highest bid that is not over', () => {
+  assert.equal(hammer([400, 450, 510, 390], 500), 1);
+  assert.equal(hammer([500, 499, 2, 3], 500), 0);
+  assert.equal(hammer([501, 600, 700, 800], 500), -1);
+});
+test('Gumdrop: every ball gets down to a cup', () => seeds(300, (rnd, i) => { const k = fall(11 + i % 298, rnd); assert.ok(k >= 0 && k < CUPS.length); }));
+test('High Water: an inch a dollar, and the pump within one', () => { assert.equal(rise(4, 30, 36), 10); assert.equal(rise(4, 36, 30), 10); assert.equal(rise(4, 30, 31), 1); assert.equal(rise(2, 30, 30), 0); });
+test('Paper or Plastic: both ends of the sign count', () => { assert.deepEqual([29.99, 30, 32, 32.01].map(t => where(t, 30)), ['under', 'in', 'in', 'over']); });
+test('Measure Up: the price can always be caught', () => seeds(500, rnd => {
+  const { price } = draw(rnd, 1, ['grand'])[0], { lo, hi, jaw } = layout(price, rnd);
+  assert.ok(price > lo + 1 && price < hi - 1 && jaw > 0, `${price} in ${lo}-${hi}`);
+  assert.equal(swing(0), 0); assert.equal(swing(1), 1); assert.equal(swing(1.75), .25);
+}));
+test('Pecking Order', () => { assert.deepEqual(placed([2, 0, 1], [20, 30, 10]), [true, true, true]); assert.deepEqual(placed([0, 2, 1], [20, 30, 10]), [false, false, true]); seeds(200, rnd => assert.equal(flock(rnd).length, 5)); });
+test('Wrong Number: four different digits, no zero', () => {
+  for (const i of ITEMS.filter(x => x.base >= 1100 && x.base < 9000)) seeds(100, rnd => { const v = extension(i.base, rnd); assert.match(String(v), /^[1-9]{4}$/); assert.equal(new Set(String(v)).size, 4); assert.ok(v / i.base > .84 && v / i.base < 1.16, `${i.id} ${v}`); });
+  assert.deepEqual(hits([1, 9, 4, 8], 1849), [true, false, true, false]);
+});
+test('Going Up: enough floors, nothing twice, never a coin toss', () => seeds(200, rnd => {
+  const l = ride(rnd); assert.ok(l.length >= TOP + WRONG); assert.equal(new Set(l.map(i => i.item.id)).size, l.length);
+  for (let i = 1; i < l.length; i++) assert.ok(Math.max(l[i].price, l[i - 1].price) / Math.min(l[i].price, l[i - 1].price) > 1.1);
+}));
+test('Fill ’Er Up: it opens up, and the drip is small', () => { assert.ok(flow(0) === 1 && flow(1) < flow(2) && flow(9) === 8); seeds(100, rnd => { const d = drip(3, rnd); assert.ok(d > 0 && d < .5); }); assert.deepEqual([-.01, 0, .1, .11, 1, 1.01].map(grade), [0, 3, 3, 2, 2, 1]); });
+test('Moving Day: something always fits, and the edges are right', () => {
+  seeds(500, rnd => { const p = draw(rnd, 6, ['good', 'grand']).map(i => i.price); for (const s of [.35, .5, .65, .8]) assert.ok(limitFor(p, s) >= Math.min(...p)); });
+  assert.deepEqual([1000, 1001, 900, 899].map(t => load(t, 1000)), ['full', 'over', 'full', 'fine']);
+});
+test('a show: same seed, same show; five parts; the pump picks the truck', () => {
+  assert.deepEqual(lineup('day 2026-12-24'), lineup('day 2026-12-24'));
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) { const l = lineup(i).map(x => x.id); assert.equal(l.length, 5); assert.equal(new Set(l).size, 5); assert.deepEqual([l[0], l[3], l[4]], ['paddle-up', 'fill-er-up', 'moving-day']); seen.add(l[1]); }
+  assert.equal(seen.size, MIDDLE.length);
+  const s = newShow('x', '2026-12-24');
+  const it = { item: byId.sofa, price: 1300 };
+  advance(s, { mark: '🟩', items: [it] }, 1300); advance(s, null, 0); advance(s, { mark: '🟥' }, 0); advance(s, { mark: '🟩', grade: 3, cash: 1000 }, 1000);
+  assert.equal(s.grade, 3); assert.equal(s.over, false);
+  advance(s, { mark: '🟨' }, 0);
+  assert.ok(s.over); assert.equal(s.total, 2300);
+  assert.equal(shareText(s), 'Going Rate, December 24\n🟩⬛🟥🟩🟨 $2,300 in prizes\nhttps://going-rate.junkdrawer.works/');
+});
+test('every game says how to play and has a record line', () => { for (const g of GAMES) { assert.ok(g.rules.length === 3 && g.art && g.hue && g.line, g.id); assert.equal(typeof g.record({ plays: 1, wins: 0, best: null }), 'string'); } assert.ok(hashSeed('a') !== hashSeed('b') && tagged(ITEMS[0], mulberry(1)).price > 0); });

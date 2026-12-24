@@ -1,0 +1,48 @@
+{
+  "name": "Going Rate",
+  "short_name": "Going Rate",
+  "description": "Eleven games about what things cost, and a whole show made of them.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2b1710",
+  "theme_color": "#2b1710",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today’s show",
+      "url": "./#today"
+    },
+    {
+      "name": "Another show",
+      "url": "./#show"
+    },
+    {
+      "name": "The garage",
+      "url": "./#garage"
+    }
+  ]
+}
