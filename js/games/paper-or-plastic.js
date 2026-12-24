@@ -1,6 +1,6 @@
 // Paper or Plastic: groceries come down the belt one at a time. Bag none, one, two or three, and make the total come out right.
 import { r, c, l, p, PAL, picture } from '../items.js';
-import { cents, tag, h } from '../stage.js';
+import { aloud, cents, tag, h } from '../stage.js';
 import * as sound from '../sound.js';
 
 // What the register calls things, where the name on the shelf is too long for a receipt.
@@ -10,7 +10,7 @@ export const where = (total, lo) => total < lo ? 'under' : total <= lo + WIDE ? 
 export default {
   id: 'paper-or-plastic', name: 'Paper or Plastic', hue: 'G', line: 'Bag exactly enough',
   art: p('M22 34 L30 28 L38 34 L46 28 L54 34 L62 28 L70 34 L78 28 L78 92 L22 92Z', '#c98645') + p('M30 30 Q26 10 38 12 Q44 18 42 34Z', PAL.G) + r(52, 6, 14, 28, PAL.R, 4) + r(54, 2, 10, 7, PAL.W) + l('M36 56 H64 M36 66 H64 M36 76 H54', PAL.B, 4),
-  rules: ['Seven groceries come down the belt, one at a time, with no prices on them.', 'Bag up to three of each, or let it go by. The register rings each one up after you’ve bagged it.', 'Land the total inside the $2 on the sign to win. Go over and the bag splits.'],
+  rules: ['Seven groceries come down the belt, one at a time, with no prices on them.', 'Bag up to three of each, or let it go by. The register rings each one up after you’ve bagged it.', 'The sign gives two prices, $2 apart. Land the total between them and you win $500 and the groceries. Go over and the bag splits.'],
   where,
   async play(s) {
     const belt = s.draw(STOPS, ['shelf']), lo = 24 + Math.floor(s.rnd() * 13);
@@ -21,7 +21,7 @@ export default {
     for (let i = 0; i < STOPS; i++) {
       const it = belt[i];
       slot.innerHTML = `<div class="rolling"><b>${it.item.name}</b><span>${it.item.blurb}</span><div class="look">${picture(it.item)}${tag('$ ?', 'blank')}</div></div>`;
-      s.say(`${i === STOPS - 1 ? 'Last thing on the belt' : `${STOPS - i} things left on the belt`}. How many go in the bag?`);
+      s.say(`${aloud(lo - total)} to go, ${i === STOPS - 1 ? 'and this is the last thing' : `${STOPS - i} things left`}. How many go in the bag?`);
       const n = await s.choose([['Pass', 0, 'plain'], ['1', 1], ['2', 2], ['3', 3]]);
       slot.querySelector('.tag').outerHTML = tag(cents(it.price), 'flip');
       if (n) {
@@ -38,7 +38,7 @@ export default {
         sound.lose(); bag.classList.add('split'); s.say(`${cents(total)} is over ${cents(lo + WIDE)}. There goes the bag.`);
         return s.finish('Clean-up on four', { won: false, items: [], score: null, mark: '🟥', line: `${cents(total)} went over, and the bag split.` });
       }
-      s.say(n ? `${cents(it.price)} each. ${cents(lo - total)} to go before the sign.` : `That was ${cents(it.price)}.`);
+      s.say(n ? `${cents(it.price)} each. ${aloud(lo - total)} to go before the sign.` : `That was ${cents(it.price)}.`);
       await s.wait(1400);
     }
     sound.lose(); s.say(`The belt’s empty at ${cents(total)}. The sign says $${lo}.`);

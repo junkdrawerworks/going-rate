@@ -26,7 +26,7 @@ export default {
     for (let i = 0; i < 3; i++) {
       const it = things[i];
       slot.innerHTML = card(it, { cls: 'side' });
-      s.say(`${i ? `${deep} inches so far, ${DEEP - deep} to spare. ` : ''}What does it cost?`);
+      s.say(`${i ? `${deep} inches so far, ${DEEP - deep} to spare. What does it cost?` : 'What does it cost? Somewhere from $12 to $65.'}`);
       const guess = await s.keypad(2).next();
       const was = deep; deep = rise(deep, guess, it.price);
       const result = deep > DEEP ? { won: false, items: [], score: deep, low: true, mark: '🟥', line: `The water got to ${deep} inches.` }
