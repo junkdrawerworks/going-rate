@@ -113,6 +113,17 @@ const parts = {
       assert.ok(all[0] > 10 && Math.max(...all) - Math.min(...all) <= near, `${id}: ${all}`);
     }
   },
+  async 'the auction and the pump by clicks alone'(p) {
+    // What a screen reader, a switch or a voice sends: a click, and nothing before it.
+    const click = sel => p.locator(sel).first().evaluate(b => b.click()), label = () => text(p, '.hold');
+    await p.goto(`${base}#paddle-up`); await click('#play'); await said(p, /^Bidding opens/); const opens = num(await text(p, '.ask'));
+    await click('.hold'); await pause(p, 700); assert.equal(await say(p), 'Going up…'); assert.equal(await label(), 'Let go'); assert.ok(num(await text(p, '.ask')) > opens);
+    await click('.hold'); await p.waitForSelector('.ctl .main'); assert.match(await say(p), /^(Sold|Over|\w+ was closer)/); await click('.ctl .main'); await said(p, /^Bidding opens/);
+    // A finger can end what a click began.
+    await p.locator('.hold').evaluate(b => b.click()); await pause(p, 500); assert.equal(await label(), 'Let go'); await p.mouse.move(...await middle(p, '.hold')); await p.mouse.down(); await pause(p, 100); assert.equal(await say(p), 'Going up…'); await p.mouse.up(); await said(p, /Going once/, 500);
+    await p.goto(`${base}#fill-er-up`); await click('#play'); await said(p, /^Stop at/); await click('.hold'); await pause(p, 700); assert.equal(await label(), 'Stop'); await click('.hold'); await p.waitForSelector('.ctl .plain'); const was = await dollars(p); assert.ok(was > .4);
+    await click('.hold'); await pause(p, 500); await click('.hold'); await p.waitForSelector('.last'); assert.ok(await dollars(p) > was); await click('.last'); await p.waitForSelector('#again');
+  },
   async 'going away ends a hold'(p, c) {
     const f = await hand(p, c); await open(p, 'paddle-up'); await f.down(1, ...await middle(p, '.hold')); await pause(p, 400);
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });

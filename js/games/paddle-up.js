@@ -36,7 +36,7 @@ export default {
       let off = Infinity, slipped, at = start, chant = 0, go;
       // A rival's bid is the limit, not wherever the price has got to when the screen is next drawn.
       const drop = j => { bids[j] = j ? Math.max(start, limits[j - 1]) : Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); sound.thunk(); };
-      s.hold('Hold your paddle up', () => { off = Infinity; slipped = false; seats[0].classList.add('up'); s.say('Going up…'); go(); }, when => { off = when; }, { slip() {
+      s.hold('Hold your paddle up', () => { off = Infinity; slipped = false; seats[0].classList.add('up'); s.say('Going up…'); go(); }, when => { off = when; }, { down: 'Let go', slip() {
         // A tap isn't a bid: the lot's put back as it opened.
         slipped = true; at = start; ask.textContent = money(start); bids.fill(null);
         seats.forEach((el, j) => { el.className = j ? 'up' : ''; el.querySelector('i').textContent = ''; });

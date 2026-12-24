@@ -122,11 +122,13 @@ export class Stage {
   // One big button that's held down, by one finger or key at a time. onDown and onUp are called once each, onUp with the
   // moment it was let go, for loop: what counts is what the screen had got to then, not by the next frame. A press too
   // short to be meant calls slip instead of onUp, if there is one. `beside` is another button, to its left.
-  hold(label, onDown, onUp, { slip, beside } = {}) {
+  // For somebody who can't hold, a click with no finger or key behind it (a screen reader's, a switch's, a voice's) presses,
+  // and the next one lets go. The button says `down` in between.
+  hold(label, onDown, onUp, { slip, beside, down } = {}) {
     const b = h(`<button type="button" class="btn big hold">${label}</button>`);
-    let by = null, since = null; // what's holding it: a pointer's id or a key. And since when, once that counts.
+    let by = null, since = null; // what's holding it: a pointer's id, a key or a click. And since when, once that counts.
     const press = (who, ev) => {
-      ev.preventDefault(); if (by != null) return;
+      ev.preventDefault(); if (by?.who === 'click') { by.who = who; return; } if (by != null) return;
       const mine = by = { who }, start = () => { if (by === mine && b.isConnected) { since = this.clock(); onDown(); } };
       b.classList.add('down');
       // On a button that's only just come up, it counts once the button's been there long enough, if it's still held.
@@ -134,15 +136,16 @@ export class Stage {
     };
     const lift = (ev, who) => {
       if (by == null || (who != null && by.who !== who)) return;
-      const held = since == null ? null : this.clock() - since; by = since = null; b.classList.remove('down');
+      const held = since == null ? null : this.clock() - since; by = since = null; b.classList.remove('down'); b.textContent = label;
       if (held != null) (slip && held < SHORT ? slip : onUp)(when(ev));
     };
-    this.listen(b, 'pointerdown', ev => { if (ev.button > 0 || by != null) return; try { b.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } press(ev.pointerId, ev); });
+    this.listen(b, 'pointerdown', ev => { if (ev.button > 0 || (by != null && by.who !== 'click')) return; try { b.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } press(ev.pointerId, ev); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.listen(b, t, ev => lift(ev, ev.pointerId));
     this.listen(b, 'contextmenu', ev => ev.preventDefault());
+    this.listen(b, 'click', ev => { if (ev.detail) return; if (by?.who === 'click') lift(ev); else if (by == null && !this.early()) { press('click', ev); b.textContent = down; } });
     // Space holds it from anywhere but another button or link, and Enter when it has the focus.
     this.listen(window, 'keydown', ev => { const on = control(ev); if (b.isConnected && (on === b ? goes(ev) : !on && ev.key === ' ')) { if (ev.repeat) ev.preventDefault(); else press(ev.key, ev); } });
-    this.listen(window, 'keyup', ev => lift(ev, ev.key));
+    this.listen(window, 'keyup', ev => { if (goes(ev) && control(ev) === b) ev.preventDefault(); lift(ev, ev.key); }); // or some browsers click it then
     this.listen(window, 'blur', ev => lift(ev));
     this.listen(document, 'visibilitychange', ev => { if (document.hidden) lift(ev); });
     if (beside) { const row = h('<div class="row n2"></div>'); row.append(beside, b); this.show(row); } else this.show(b);
