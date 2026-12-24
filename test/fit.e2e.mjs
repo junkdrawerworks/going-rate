@@ -37,8 +37,15 @@ async function cards(p, c, size) {
   // Nothing on a full-width page is under a notch at the side.
   if (size === '844x390 installed') for (const [at, sel] of [['', '.ticket, .games a, .haul, .logo'], ['garage', '.back, .shelf li, .intro']]) { await p.goto(`${base}#${at}`); assert.ok(await p.locator(sel).evaluateAll(a => a.every(x => { const b = x.getBoundingClientRect(); return b.left >= 47 && b.right <= innerWidth - 47; })), `${sel} is under the notch`); }
   await kept({ games: Object.fromEntries(Object.keys(HOWS).map(id => [id, { plays: 9, wins: 4, best: 3 }])) });
-  for (const id of Object.keys(HOWS)) { await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await low(id, '#play'); }
+  for (const id of Object.keys(HOWS)) { await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await low(id, '#play'); await p.evaluate(() => { document.querySelector('.bar .right').textContent = '$123,456'; }); await low(`${id}, well into a show`, '#play'); }
   for (const [i, seed] of ['a', 'b', 'c', 'd', 'd'].entries()) { await p.goto(`${base}#garage`); await kept({ other: show(seed, i) }); await p.goto(`${base}#show`); await p.waitForSelector('.strip'); await low(`part ${i + 1} of a show`, '#play'); }
+  // How a part went, with everything off the lawn or nothing: what happened and the way on are on the screen.
+  for (const n of [6, 0]) {
+    await p.goto(`${base}#garage`); await kept({ other: show('a', 4) });
+    await p.evaluate(async n => { const { game } = await import('/js/games/index.js'), { byId } = await import('/js/items.js'); game('moving-day').play = async s => { const r = { won: n > 0, items: ['sofa', 'tent', 'piano', 'drums', 'kayak', 'car'].slice(0, n).map(id => ({ item: byId[id], price: byId[id].base })), mark: n ? '🟩' : '🟥', line: '96% full, and the neighbors brought the rest.' }; s.settle(r); return r; }; }, n);
+    await p.evaluate(() => { location.hash = '#show'; }); await p.waitForSelector('#play'); await p.locator('#play').evaluate(b => b.click()); await p.waitForSelector('#next'); assert.equal(await p.locator('.won li').count(), n); await low(`a part that won ${n} prizes`, '#next');
+    if (await p.evaluate(() => document.querySelector('#how').getBoundingClientRect().bottom > document.querySelector('#next').getBoundingClientRect().top)) wrong.push(`${size}, a part that won ${n} prizes: the button's over the line`);
+  }
   for (const [n, slot] of [[0, 'other'], [3, 'other'], [11, 'today']]) {
     await p.goto(`${base}#garage`); await kept({ shows: 2, bestShow: 99, [slot]: show('a', 5, { today: slot === 'today' ? await p.evaluate(async () => (await import('/js/store.js')).day()) : '', prizes: ['sofa', 'tent', 'piano', 'lamp', 'kayak', 'toaster', 'eggs', 'scooter', 'jigsaw', 'blender', 'backpack'].slice(0, n).map(id => ({ id, price: 800 })) }) });
     await p.goto(`${base}#${slot === 'today' ? slot : 'show'}`); await p.waitForSelector('.curtain'); await low(`the closing card with ${n} prizes`, '.curtain .btn'); assert.equal(await p.locator('.won li').count(), n + 1);
