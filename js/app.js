@@ -95,7 +95,7 @@ const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 function told(i, n) {
   if (n) return `<b>${i.name}.</b> ${i.blurb} Usually about ${money(about(i))}. Won ${times(n)}.`;
   const at = from(i).map(g => g.name), last = at.pop();
-  return `Not in here yet. You can win it at ${at.length ? `${at.join(', ')} or ` : ''}${last}.`;
+  return `Not in here yet. You can win it at ${at.length ? `${at.join(', ')}${last.includes(' or ') ? ', or ' : ' or '}` : ''}${last}.`; // Paper or Plastic has one of its own
 }
 // `on` is the id of the place that's being told about.
 function garage(on = '') {

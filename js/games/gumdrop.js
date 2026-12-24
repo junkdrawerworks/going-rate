@@ -48,6 +48,7 @@ export function deal(rnd, price) {
   let got; do got = draw(rnd, 8, ['shelf'], { price }); while ([0, 2, 4, 6].some(i => near(got[i], got[i + 1])));
   return got;
 }
+export const dearer = (a, b) => (a.price > b.price ? a : b);
 export const WIN = 500, BALLS = 5; // what wins, and the gumballs you start with
 const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O];
 // A cup's color goes by what it pays now, so it's hotter each time it doubles. The cup, and the number on it.
@@ -56,10 +57,10 @@ const cup = (v, i) => { const [fill, ink] = heat(v); return `<rect x="${i * DIV 
 export default {
   id: 'gumdrop', name: 'Gumdrop', hue: 'R', line: 'Keep your gumballs, then drop them',
   art: r(26, 66, 48, 26, PAL.R, 4) + c(50, 42, 32, PAL.K) + c(50, 42, 28, PAL.L) + [[36, 50, 'R'], [50, 56, 'M'], [63, 49, 'T'], [44, 38, 'G'], [58, 34, 'O']].map(([x, y, f]) => c(x, y, 7.5, PAL[f])).join('') + r(38, 6, 24, 9, PAL.R, 3) + r(42, 74, 16, 12, PAL.K, 2),
-  rules: ['You start with five gumballs. Four pairs come off the shelf. Pick the one that costs more, or a gumball rolls away.', 'Slide to aim, then let go. The ball bounces down the pegs into a cup, and the cup pays what it says.', 'Each time a cup pays, it’s worth double to the next ball. $500 or more is a win.'],
-  step, fall, deal, tiers: [], // it pays in cash
+  rules: ['You start with five gumballs. Four pairs come off the shelf. Pick the one that costs more and it’s yours. Pick wrong and a gumball rolls away.', 'Slide to aim, then let go. The ball bounces down the pegs into a cup, and the cup pays what it says.', 'Each time a cup pays, it’s worth double to the next ball. $500 or more from the cups is a win.'],
+  step, fall, deal, tiers: ['shelf'], not: ['bananas', 'macaroni'], // which are all but never the dearer of two
   async play(s) {
-    const pairs = deal(s.rnd, s.opts.price); let balls = BALLS;
+    const pairs = deal(s.rnd, s.opts.price); let balls = BALLS; const won = [];
     // Dice for all five balls, whether they're kept or not, so that nothing the player does changes another ball's.
     const dice = Array.from({ length: BALLS }, () => mulberry(Math.floor(s.rnd() * 2 ** 32)));
     const bowl = () => `${'●'.repeat(balls)}<span>${'●'.repeat(BALLS - balls)}</span>`;
@@ -71,12 +72,12 @@ export default {
       // By keyboard they have the focus as they come up, and an Enter that was for the last button isn't for them.
       s.up = s.clock(); s.focus(els[0]);
       const got = await new Promise(done => els.forEach((el, j) => s.listen(el, 'click', ev => { if (!s.early(ev)) done(j); })));
-      const right = (got === 0) === (a.price > b.price);
+      const right = [a, b][got] === dearer(a, b);
       els.forEach((el, j) => { el.disabled = true; el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${money([a, b][j].price)}`); reveal(el, [a, b][j].price, (j === 0) === (a.price > b.price)); });
       els[got].classList.add('chosen');
-      if (right) sound.ding(); else { balls--; sound.lose(); const count = s.set.querySelector('.count'); count.setAttribute('aria-label', `${balls} of ${BALLS} gumballs`); count.innerHTML = bowl(); count.classList.add('lost'); }
+      if (right) { won.push([a, b][got]); sound.ding(); } else { balls--; sound.lose(); const count = s.set.querySelector('.count'); count.setAttribute('aria-label', `${balls} of ${BALLS} gumballs`); count.innerHTML = bowl(); count.classList.add('lost'); }
       const [mine, other] = got ? [b, a] : [a, b];
-      s.say(right ? `Right, ${money(mine.price)} to ${money(other.price)}. ${s.one(['The gumballs stay put.', 'Not a gumball out of place.', 'You keep the lot.'])}` : `Other one. That’s ${money(mine.price)} to ${money(other.price)}, and there goes a gumball.`);
+      s.say(right ? `Right, ${money(mine.price)} to ${money(other.price)}. ${s.one(['That’s yours to take home.', 'Into your basket it goes.', 'It’s going home with you.'])}` : `Other one. That’s ${money(mine.price)} to ${money(other.price)}, and there goes a gumball.`);
       await s.choose([[i < 3 ? 'Next pair' : `Drop ${balls === 1 ? 'your gumball' : balls === 2 ? 'both gumballs' : `all ${balls} gumballs`}`, 1, 'main']]);
     }
     const pay = [...CUPS]; let cash = 0, got = 0;
@@ -133,7 +134,7 @@ export default {
     }
     const short = cash < WIN ? `${money(WIN - cash)} short` : '';
     s.say(balls === 1 ? `${money(cash)}, and that was the only gumball you had left. ${short}.` : `${money(got)}. That’s ${money(cash)} in all${short ? `, ${short}` : cash - got < WIN ? ', and a win' : ''}.`);
-    return s.finish('Cash out', { head: cash >= WIN ? 'Sweet' : 'Small change', won: cash >= WIN, items: [], cash, score: cash, mark: cash >= WIN ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'}, ${money(cash)}.${short && ` ${short}.`}` });
+    return s.finish('Cash out', { head: cash >= WIN ? 'Sweet' : 'Small change', won: cash >= WIN, items: won, cash, score: cash, mark: cash >= WIN ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'} paid ${money(cash)}.${short && ` ${short}.`}` });
   },
   record: g => g.best == null ? wins(g) : `Best: ${money(g.best)}`,
 };

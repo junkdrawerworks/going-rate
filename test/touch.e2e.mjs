@@ -349,7 +349,7 @@ const parts = {
     // After a screen reader's press too, with the total. After a mouse's, nothing moves.
     await p.goto('about:blank'); await p.goto(`${base}#gumdrop`); const press = sel => p.locator(sel).first().evaluate(b => b.click()); await press('#play');
     for (;;) { await p.waitForSelector('.pickme:not([disabled]), .ctl button', { timeout: 15000 }); if (await p.locator('.last').count()) break; await press('.pickme:not([disabled]), .ctl button'); await pause(p, 30); }
-    await press('.last'); await p.waitForSelector('#again'); assert.match((await said()).join('|'), /^H2\|(Sweet|Small change)\|\d gumballs?, \$[\d,]+\.( \$\d+ short\.)?\|\$[\d,]+$/);
+    await press('.last'); await p.waitForSelector('#again'); assert.match((await said()).join('|'), /^H2\|(Sweet|Small change)\|\d gumballs? paid \$[\d,]+\.( \$\d+ short\.)?\|\$[\d,.]+$/);
     await p.click('.back'); await p.waitForSelector('.hero'); assert.equal((await on())[0], 'BODY'); await p.click('.g-gumdrop'); await p.waitForSelector('#play'); assert.equal((await on())[0], 'BODY');
   },
   async 'with less motion asked for, nothing drifts after a wet cat or a hen swap'(p) {

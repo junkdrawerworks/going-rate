@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { site, saved, TALL, SHORT } from './site.mjs';
 import { mulberry } from '../js/rng.js';
-import { deal, drop } from '../js/games/gumdrop.js';
+import { deal, dearer, drop } from '../js/games/gumdrop.js';
 import { best } from '../js/games/moving-day.js';
 import { prices } from '../js/show.js';
 
@@ -19,7 +19,7 @@ const auction = x => ({ n: sold(x).length, cash: 500 * near(x), mark: ['🟥', '
 const drops = x => { let till = 0; return x.said.filter(t => /^\$/.test(t)).map(t => { const v = dollars(t), paid = t.includes('That’s a win') ? v - till : v; till += paid; return paid; }); };
 // What they should have: the same dice, let go over the middle, into the cups the machine has painted on it. Each one that pays is worth double after.
 const fell = (seed, balls, price) => { const rnd = mulberry(seed), cups = [100, 50, 250, 25, 250, 50, 100]; deal(rnd, price); return Array.from({ length: 5 }, () => mulberry(Math.floor(rnd() * 2 ** 32))).slice(0, balls).map(dice => { const { cup } = drop(160, dice), v = cups[cup]; cups[cup] *= 2; return v; }); };
-const machine = x => { const paid = fell(x.seed, { right: 5, 'miss one': 4, wrong: 1 }[x.how], x.inShow ? prices('a show') : undefined), cash = sum(paid); assert.deepEqual(drops(x), paid, `gumdrop, seed ${x.seed}`); return { n: 0, cash, mark: cash >= 500 ? '🟩' : '🟨', won: cash >= 500 }; };
+const machine = x => { const paid = fell(x.seed, { right: 5, 'miss one': 4, wrong: 1 }[x.how], x.inShow ? prices('a show') : undefined), cash = sum(paid); assert.deepEqual(drops(x), paid, `gumdrop, seed ${x.seed}`); return { n: { right: 4, 'miss one': 3, wrong: 0 }[x.how], cash, mark: cash >= 500 ? '🟩' : '🟨', won: cash >= 500 }; };
 // how to play, what's said when that comes off, and what it pays: n prizes, some cash, a mark. It's a win if it pays,
 // unless it says otherwise.
 const ENDINGS = {
@@ -98,7 +98,9 @@ const parts = [
           assert.equal(gauge[0].replace(/<[^>]+>/g, ''), top < 90 ? `Most: ${top}%` : '90%', what); assert.ok(gauge[0].includes(`aria-label="${x.score}% of the limit. The ${top < 90 ? `most this lawn could do was ${top}%` : 'neighbors come at 90%'}."`), gauge[0]);
           assert.equal(x.told.filter(t => /% of the limit\.$/.test(t)).length, how === 'full' ? x.told.length : x.items.length, what); }
         // Reaching $500 is a win there and then, and a loss says how far off it was.
-        if (id === 'gumdrop') assert.equal(x.said.filter(t => t.includes('glass')).length, 1, `${what}: how to drop one is said once`), assert.equal(x.said.filter(t => t.endsWith('there goes a gumball.')).length, 5 - drops(x).length, `${what}: one goes for each wrong pick`);
+        if (id === 'gumdrop') assert.equal(x.said.filter(t => t.includes('glass')).length, 1, `${what}: how to drop one is said once`), assert.equal(x.said.filter(t => t.endsWith('there goes a gumball.')).length, 5 - drops(x).length, `${what}: one goes for each wrong pick`),
+          // And each right one brings home the dearer of the two.
+          assert.deepEqual(x.items.map(i => [i.id, i.price]), [0, 2, 4, 6].slice(4 - x.items.length).map(k => dearer(x.dealt[k], x.dealt[k + 1])).map(i => [i.id, i.price]), `${what}: what it brings home`);
         if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
         // The first lock's miss says which way the price is from there.
         if (id === 'measure-up' && how !== 1) { const [lo, hi] = [...x.said.find(t => t.startsWith('Locked at')).matchAll(/\$([\d,]+)/g)].map(m => num(m[1])), { price } = x.dealt[0]; assert.ok(price < lo || price > hi); assert.ok(x.said.includes(`Not in there. The price is ${price > hi ? 'higher' : 'lower'}. One more lock.`), `${price}, after ${lo} to ${hi}: ${x.said}`); }

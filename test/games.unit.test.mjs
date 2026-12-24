@@ -4,7 +4,7 @@ import { ITEMS, about, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
 import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
 import { hammer, nerve, rivals, opening, pace, climb, CLOSE, BONUS } from '../js/games/paddle-up.js';
-import { deal, drop, CUPS, WIN, BALLS } from '../js/games/gumdrop.js';
+import { deal, dearer, drop, CUPS, WIN, BALLS } from '../js/games/gumdrop.js';
 import { rise, DEEP, PUMPED, PRIZE as DRY } from '../js/games/high-water.js';
 import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
 import { where, WIDE, STOPS, PRIZE } from '../js/games/paper-or-plastic.js';
@@ -165,7 +165,7 @@ test('every game says how to play and has a record line', () => { for (const g o
 test('the amounts in the rules are the ones the games go by', () => {
   const words = { 2: 'two', 3: 'Three', 5: 'five', 7: 'Seven', 10: 'ten' }, says = (id, ...all) => { const text = game(id).rules.join(' '); for (const x of all) assert.ok(text.includes(x), `${id} doesn’t say "${x}"`); };
   says('paddle-up', `within ${CLOSE * 100}% of its price and there’s ${money(BONUS)} on top`);
-  says('gumdrop', `start with ${words[BALLS]} gumballs`, `${money(WIN)} or more is a win`, 'worth double');
+  says('gumdrop', `start with ${words[BALLS]} gumballs`, 'costs more and it’s yours', `${money(WIN)} or more from the cups is a win`, 'worth double');
   says('high-water', 'comes up an inch', `sitting at ${DEEP}.`, 'within a dollar', `${PUMPED} inches back out`, `all three, with ${money(DRY)} on top`);
   says('boiling-point', `whistles in ${SECS} seconds`, `between ${money(LEAST)} and ${money(MOST)}`);
   says('paper-or-plastic', `${words[STOPS]} groceries`, `${money(WIDE)} apart`, `win ${money(PRIZE)}`);
@@ -193,11 +193,13 @@ async function dealt({ id, seed }, price) {
   return got;
 }
 test('every prize can be won somewhere, and the garage knows where', async () => {
-  // What each game gives away, going by what it deals. Going Up gives the dearest thing on the way.
-  const gives = Object.fromEntries(GAMES.map(g => [g.id, new Set()]));
+  // What each game gives away, going by what it deals. Going Up gives the dearest thing on the way, and Gumdrop the dearer of
+  // each pair, not counting what turns out to be that in fewer than 1 game in 200.
+  const gives = Object.fromEntries(GAMES.map(g => [g.id, new Set()])), dear = {};
   for (const g of GAMES) if (g.tiers.length) for (let seed = 0; seed < (g.id === 'going-up' ? 12000 : 900); seed++) {
     const items = await dealt({ id: g.id, seed: seed * 7919 + 1 });
-    if (g.id !== 'going-up') for (const x of items) gives[g.id].add(x.item.id);
+    if (g.id === 'gumdrop') for (let k = 0; k < 8; k += 2) { const { id } = dearer(items[k], items[k + 1]).item; dear[id] = (dear[id] || 0) + 1; if (dear[id] > 900 / 200) gives.gumdrop.add(id); }
+    else if (g.id !== 'going-up') for (const x of items) gives[g.id].add(x.item.id);
     else for (const n of [TOP + 1, TOP + WRONG]) gives[g.id].add(items.slice(0, n).reduce((a, b) => (b.price > a.price ? b : a)).item.id);
   }
   for (const i of ITEMS) {
@@ -205,7 +207,7 @@ test('every prize can be won somewhere, and the garage knows where', async () =>
     assert.deepEqual(at.filter(id => !gives[id].has(i.id)), [], `${i.id} never comes up there`);
     assert.deepEqual(GAMES.filter(g => g.id !== 'going-up' && gives[g.id].has(i.id)).map(g => g.id), at.filter(id => id !== 'going-up'), i.id);
   }
-  assert.deepEqual(from(byId.eggs).map(g => g.name), ['Paper or Plastic']);
+  assert.deepEqual(from(byId.eggs).map(g => g.name), ['Gumdrop', 'Paper or Plastic']);
 });
 test('a show has one price for each prize, from the first part to the last', async () => {
   let again = 0; const seen = new Set();
