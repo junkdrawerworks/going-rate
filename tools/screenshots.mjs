@@ -40,7 +40,7 @@ await Promise.all([
   shot('floor'),
   shot('paddle-up', 'paddle-up', async p => { const b = await p.locator('.hold').boundingBox(); await p.mouse.move(b.x + 60, b.y + 20); await p.mouse.down(); await p.waitForFunction(() => document.querySelectorAll('.paddles .down').length >= 1, null, { timeout: 25000 }); await p.waitForTimeout(500); }),
   shot('high-water', 'high-water', async p => { await type(p, 38); await p.waitForTimeout(3400); }),
-  shot('gumdrop', 'gumdrop', async p => { for (let i = 0; i < 4; i++) { await p.locator('.pickme').nth(i % 2).click(); await p.locator('.ctl button').click(); } await p.waitForTimeout(400); await p.locator('.ctl button').click(); await p.waitForTimeout(3600); await p.locator('.ctl button').click({ timeout: 9000 }); await p.waitForTimeout(1000); }),
+  shot('gumdrop', 'gumdrop', async p => { for (let i = 0; i < 4; i++) { await p.locator('.pickme').nth(i % 2).click(); await p.locator('.ctl button').click(); } await p.waitForTimeout(400); await p.locator('.ctl button').click(); await p.waitForSelector('.ctl button', { state: 'detached' }); await p.waitForSelector('.ctl button'); await p.waitForTimeout(500); await p.locator('.ctl button').click(); await p.waitForTimeout(1000); }),
   shot('wrong-number', 'wrong-number', async p => { const d = await p.locator('.spot:not(.dead)').evaluateAll(a => a.map(x => x.dataset.d)); for (const k of [d[2], d[0], d[3], d[1]]) { await p.keyboard.press(k); await p.waitForTimeout(1300); } await p.waitForTimeout(1300); await p.keyboard.press(d[1]); await p.waitForTimeout(260); }),
   shot('moving-day', 'moving-day', async p => { await p.locator('.lawn button').nth(0).click(); await p.locator('.lawn button').nth(3).click(); await p.locator('.lawn button').nth(4).click(); }),
 ]);

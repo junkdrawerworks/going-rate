@@ -3,6 +3,7 @@
 import { Stage } from '../js/stage.js';
 import { mulberry } from '../js/rng.js';
 import { game } from '../js/games/index.js';
+import { deal } from '../js/games/gumdrop.js';
 import { flock } from '../js/games/pecking-order.js';
 import { caller } from '../js/games/wrong-number.js';
 import { ride } from '../js/games/going-up.js';
@@ -13,7 +14,7 @@ import { lineup, prices, current, begin, settle, part, bow, clear } from '../js/
 const num = t => Number((t || '').replace(/[^\d.]/g, ''));
 class Quick extends Stage {
   constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.fresh = false; this.dt = dt; this.gone = 0; this.items = []; this.said = []; this.odd = new Set(); }
-  draw(...a) { const d = super.draw(...a); if (this.items.length + d.length > 8) this.items = []; this.items.push(...d); return d; }
+  draw(...a) { const d = super.draw(...a); this.items.push(...d); return d; }
   say(text) { super.say(text); if (text) this.said.push(text); }
   finish(...a) {
     const pressed = super.finish(...a), e = document.documentElement;
@@ -50,10 +51,10 @@ const players = {
     };
   },
   gumdrop(s, seed, how) {
-    let pair = 0;
+    const eight = deal(mulberry(seed), s.opts.price); let pair = 0;
     return () => {
       const two = [...s.root.querySelectorAll('.pickme:not([disabled])')];
-      if (two.length) { const [a, b] = s.items.slice(pair * 2, pair * 2 + 2), dear = a.price > b.price ? 0 : 1, right = how === 'right' || (how === 'miss one' && pair); pair++; two[right ? dear : 1 - dear].click(); return; }
+      if (two.length) { const [a, b] = eight.slice(pair * 2, pair * 2 + 2), dear = a.price > b.price ? 0 : 1, right = how === 'right' || (how === 'miss one' && pair); pair++; two[right ? dear : 1 - dear].click(); return; }
       s.button()?.click();
     };
   },
@@ -147,7 +148,7 @@ export async function play(id, seed, how, { dt = 1 / 60, eyes, ...opts } = {}) {
   for (let i = 0; !over; i++) { if (i > 5000) throw new Error(`${id} (${how}) never ended: ${s.said.at(-1)}`); s.look(); s.player(); await Promise.race([ran, breath()]); }
   s.close();
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
-  const rnd = mulberry(seed), dealt = { 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
+  const rnd = mulberry(seed), dealt = { gumdrop: () => deal(rnd, opts.price), 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
   return { ...r, settled, said: s.said, shown: s.shown, ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
 }
 // What's wrong with the screen, by where everything on it has ended up. The page is as tall as the window, so what doesn't

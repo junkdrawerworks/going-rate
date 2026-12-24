@@ -7,7 +7,7 @@
 <p align="center">
   <img src="docs/phone-floor.png" alt="The front page: GOING RATE in cream lettering over teal, mustard, orange and red stripes, an orange ticket for today's show, another for a new show, $61,240 won so far, and the first of the games" width="250">
   &nbsp;
-  <img src="docs/phone-paddle-up.png" alt="Paddle Up: a push lawn mower on a plinth with a blank price tag, the bidding at $471, two of three rivals' paddles down at $452 and $432, and a button that says Hold your paddle up" width="250">
+  <img src="docs/phone-paddle-up.png" alt="Paddle Up: a push lawn mower on a plinth with a blank price tag, the bidding at $531, two of three rivals' paddles down at $509 and $486, and a button that says Hold your paddle up" width="250">
   &nbsp;
   <img src="docs/phone-high-water.png" alt="High Water: an orange cat on a stack of furniture in a basement with the water up to 7 inches, and a board game that was guessed at $38 and costs $31" width="250">
 </p>
@@ -16,7 +16,7 @@
   &nbsp;
   <img src="docs/phone-wrong-number.png" alt="Wrong Number: a rotary dial part-way round, a pool table with a blank price tag, and a first call with two of its four digits in the right place" width="250">
   &nbsp;
-  <img src="docs/phone-moving-day.png" alt="Moving Day: six prizes on a lawn, three of them picked, over a box truck with a $22,000 limit" width="250">
+  <img src="docs/phone-moving-day.png" alt="Moving Day: six prizes on a lawn, three of them picked, over a box truck with a $22,900 limit" width="250">
 </p>
 
 ## The show

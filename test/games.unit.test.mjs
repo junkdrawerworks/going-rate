@@ -4,7 +4,7 @@ import { ITEMS, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
 import { GAMES, MIDDLE, game } from '../js/games/index.js';
 import { hammer } from '../js/games/paddle-up.js';
-import { drop, CUPS } from '../js/games/gumdrop.js';
+import { deal, drop, CUPS } from '../js/games/gumdrop.js';
 import { rise } from '../js/games/high-water.js';
 import { where } from '../js/games/paper-or-plastic.js';
 import { layout, swing } from '../js/games/measure-up.js';
@@ -44,6 +44,10 @@ test('Paddle Up: the highest bid that is not over', () => {
   assert.equal(hammer([500, 499, 2, 3], 500), 0);
   assert.equal(hammer([501, 600, 700, 800], 500), -1);
 });
+test('Gumdrop: no pair is a coin toss', () => seeds(3000, (rnd, i) => {
+  const eight = deal(rnd), p = eight.map(x => x.price); assert.equal(new Set(eight.map(x => x.item.id)).size, 8);
+  for (let k = 0; k < 8; k += 2) assert.ok(Math.max(p[k], p[k + 1]) / Math.min(p[k], p[k + 1]) > 1.1, `seed ${i}: ${p[k]} and ${p[k + 1]}`);
+}));
 test('Gumdrop: every ball gets down to a cup, and soon', () => seeds(1500, (rnd, i) => {
   const { cup, secs } = drop(i / 1500 * 320, rnd); assert.ok(cup >= 0 && cup < CUPS.length && secs < 9, `dropped at ${i / 1500 * 320}: cup ${cup} after ${secs}s`);
 }));
@@ -107,11 +111,12 @@ test('every game says how to play and has a record line', () => { for (const g o
 
 // What a part of a show has on its shelves: the game's own opening, up to where it needs a page to draw on.
 async function dealt({ id, seed }, price) {
+  if (id === 'gumdrop') return deal(mulberry(seed), price);
   if (id === 'pecking-order') return flock(mulberry(seed), price);
   if (id === 'going-up') return ride(mulberry(seed), price);
   if (id === 'wrong-number') return [caller(mulberry(seed))];
-  let got = [];
-  const s = { rnd: mulberry(seed), opts: { show: true, price }, draw(...a) { const d = Stage.prototype.draw.apply(this, a); got = id === 'gumdrop' ? d : [...got, ...d]; return d; } };
+  const got = [];
+  const s = { rnd: mulberry(seed), opts: { show: true, price }, draw(...a) { const d = Stage.prototype.draw.apply(this, a); got.push(...d); return d; } };
   await assert.rejects(game(id).play(s));
   return got;
 }
@@ -127,7 +132,7 @@ test('a show has one price for each prize, from the first part to the last', asy
         if (x.id === 'boiling-point') assert.ok(it.price >= 80 && it.price <= 999); if (x.id === 'high-water') assert.ok(it.price >= 12 && it.price <= 65);
         if (x.id === 'wrong-number') assert.match(String(it.price), /^[1-9]{4}$/);
       }
-      if (x.id === 'gumdrop') for (let k = 0; k < 8; k += 2) assert.notEqual(items[k].price, items[k + 1].price);
+      if (x.id === 'gumdrop') for (let k = 0; k < 8; k += 2) assert.ok(Math.max(items[k].price, items[k + 1].price) / Math.min(items[k].price, items[k + 1].price) > 1.1);
       if (x.id === 'moving-day') { const g = items.slice(0, 3).map(v => v.price).sort((a, b) => a - b); assert.ok(g[1] / g[0] >= 1.1 && g[2] / g[1] >= 1.1); }
     }
   }

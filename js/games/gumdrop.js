@@ -1,5 +1,5 @@
 // Gumdrop: earn gumballs by knowing which costs more, then drop them through the pegs of a gumball machine.
-import { r, c, l, p, PAL } from '../items.js';
+import { draw, r, c, l, p, PAL } from '../items.js';
 import { mulberry } from '../rng.js';
 import { card, reveal, money, h, control } from '../stage.js';
 import * as sound from '../sound.js';
@@ -42,16 +42,20 @@ export const onward = (b, pegs) => { b.steps++; return step(b, STEP, pegs); };
 export function drop(x, rnd, pegs) { const b = ball(x, rnd); while (!landed(b)) onward(b, pegs); return { cup: b.y > DOWN ? cupAt(b.x) : -1, secs: b.steps * STEP }; }
 export const fall = (x, rnd) => drop(x, rnd).cup;
 
+// Eight groceries, a pair at a time. No pair's a coin toss: it's dealt again until one of each costs more than 1.1 times the other.
+export function deal(rnd, price) {
+  const near = (a, b) => Math.max(a.price, b.price) / Math.min(a.price, b.price) <= 1.1;
+  let got; do got = draw(rnd, 8, ['shelf'], { price }); while ([0, 2, 4, 6].some(i => near(got[i], got[i + 1])));
+  return got;
+}
 const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O];
 export default {
   id: 'gumdrop', name: 'Gumdrop', hue: 'R', line: 'Win gumballs, then drop them',
   art: r(26, 66, 48, 26, PAL.R, 4) + c(50, 42, 32, PAL.K) + c(50, 42, 28, PAL.L) + [[36, 50, 'R'], [50, 56, 'M'], [63, 49, 'T'], [44, 38, 'G'], [58, 34, 'O']].map(([x, y, f]) => c(x, y, 7.5, PAL[f])).join('') + r(38, 6, 24, 9, PAL.R, 3) + r(42, 74, 16, 12, PAL.K, 2),
   rules: ['Everybody gets one gumball. For each pair off the shelf, pick the one that costs more to earn another, up to five.', 'Slide to aim, then let go. The ball bounces down the pegs into a cup, and the cup pays what it says.', 'Each time a cup pays, it’s worth double to the next ball. $500 or more is a win.'],
-  step, fall,
+  step, fall, deal,
   async play(s) {
-    // Two things at one price can't be a pair: deal again until there aren't any.
-    let pairs, balls = 1;
-    do pairs = s.draw(8, ['shelf']); while ([0, 2, 4, 6].some(i => pairs[i].price === pairs[i + 1].price));
+    const pairs = deal(s.rnd, s.opts.price); let balls = 1;
     // Dice for five balls, whether they're earned or not, so that nothing the player does changes another ball's.
     const dice = Array.from({ length: 5 }, () => mulberry(Math.floor(s.rnd() * 2 ** 32)));
     for (let i = 0; i < 4; i++) {

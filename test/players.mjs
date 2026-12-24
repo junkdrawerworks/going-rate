@@ -3,7 +3,7 @@
 import { draw } from '../js/items.js';
 import { mulberry, normal, shuffle } from '../js/rng.js';
 import { nerve, hammer } from '../js/games/paddle-up.js';
-import { fall, CUPS } from '../js/games/gumdrop.js';
+import { deal, fall, CUPS } from '../js/games/gumdrop.js';
 import { rise, DEEP } from '../js/games/high-water.js';
 import { where, STOPS } from '../js/games/paper-or-plastic.js';
 import { layout } from '../js/games/measure-up.js';
@@ -22,7 +22,7 @@ for (const s of [.12, .2, .35]) {
   // Lets go a little under what they think it's worth.
   const paddle = rate(() => { const p = draw(rnd, 1, ['good', 'grand'])[0].price; return hammer([Math.round(g(p) * .95), nerve(p, rnd), nerve(p, rnd), nerve(p, rnd)], p) === 0; });
   let cash = 0, big = 0;
-  for (let i = 0; i < N / 5; i++) { const w = draw(rnd, 8, ['shelf']); let balls = 1; for (let k = 0; k < 8; k += 2) if ((g(w[k].price) > g(w[k + 1].price)) === (w[k].price > w[k + 1].price)) balls++; const pay = [...CUPS]; let c = 0; while (balls--) { const k = fall(100 + rnd() * 120, rnd); c += pay[k]; pay[k] *= 2; } cash += c; big += c >= 500; }
+  for (let i = 0; i < N / 5; i++) { const w = deal(rnd); let balls = 1; for (let k = 0; k < 8; k += 2) if ((g(w[k].price) > g(w[k + 1].price)) === (w[k].price > w[k + 1].price)) balls++; const pay = [...CUPS]; let c = 0; while (balls--) { const k = fall(100 + rnd() * 120, rnd); c += pay[k]; pay[k] *= 2; } cash += c; big += c >= 500; }
   const water = rate(() => draw(rnd, 3, ['handy']).reduce((w, i) => w > DEEP ? w : rise(w, Math.round(g(i.price)), i.price), 0) <= DEEP);
   const bag = rate(() => { const b = draw(rnd, STOPS, ['shelf']), lo = 24 + Math.floor(rnd() * 13); let t = 0; for (const it of b) { const e = g(it.price), left = b.length - b.indexOf(it) - 1, room = lo + 1 - t; let best = 0, off = Infinity; for (let n = 0; n < 4; n++) { const after = room - n * e, o = after < -1 ? 99 : Math.abs(after) < 1 ? 0 : Math.abs(after - left * 4); if (o < off) { off = o; best = n; } } t += best * it.price; const w = where(t, lo); if (w !== 'under') return w === 'in'; } return 0; });
   const tape = rate(() => { const p = draw(rnd, 1, ['grand'], { not: no })[0].price, { lo, hi, jaw } = layout(p, rnd), slip = () => normal(rnd) * (hi - lo) * .012; const e = Math.min(hi - jaw / 2, Math.max(lo + jaw / 2, g(p))), a = e - jaw / 2 + slip(); if (p >= a && p <= a + jaw) return 1; const f = p > a ? a + jaw * 1.5 : a - jaw / 2, b = f - jaw / 2 + slip(); return p >= b && p <= b + jaw; });
