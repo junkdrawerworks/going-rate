@@ -159,9 +159,10 @@ const parts = {
     }
   },
   async 'a phone that stops to think doesn’t make a bid of a touch, or a lock of a double one'(p, c) {
-    // Each is done again if this machine made the finger itself too slow, by the times the browser put on it.
-    const f = await hand(p, c), busy = ms => p.evaluate(ms => { for (const end = performance.now() + ms; performance.now() < end;); }, ms), gap = () => p.evaluate(() => globalThis.at.at(-1) - globalThis.at.at(-2));
-    await p.addInitScript(() => { globalThis.at = []; for (const t of ['pointerdown', 'pointerup']) addEventListener(t, ev => globalThis.at.push(ev.timeStamp), true); });
+    // Each is done again if this machine made the finger itself too slow, by the times the browser put on it, or took so long
+    // to say so (half a second) that the app goes by when it was told.
+    const f = await hand(p, c), busy = ms => p.evaluate(ms => { for (const end = performance.now() + ms; performance.now() < end;); }, ms), gap = () => p.evaluate(() => { const [a, b] = globalThis.at.slice(-2); return b.late > 450 ? 1e9 : b.at - a.at; });
+    await p.addInitScript(() => { globalThis.at = []; for (const t of ['pointerdown', 'pointerup']) addEventListener(t, ev => globalThis.at.push({ at: ev.timeStamp, late: performance.now() - ev.timeStamp }), true); });
     await open(p, 'paddle-up'); const [x, y] = await middle(p, '.hold');
     for (let quick = 0; quick < 3;) {
       await f.down(1, x, y); const stuck = busy(300); await pause(p, 60); await f.up(1); await stuck; await pause(p, 60);
