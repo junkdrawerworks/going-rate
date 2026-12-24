@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { site } from './site.mjs';
 
-const SIZES = ['390x844', '360x640', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed', '640x360', '640x304', '568x320', '844x340 cards', '667x331 cards']; // only the cards on the last two
+const SIZES = ['390x844', '360x640', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed', '640x360', '640x304', '568x320', '667x331', '844x340 cards']; // only the cards on the last one
 // The notch and the bar at the bottom of an iPhone, on the home screen: top, right, bottom, left.
 const EDGES = { 390: [47, 0, 34, 0], 375: [50, 0, 34, 0], 844: [0, 47, 21, 47] };
 // A phone set to very big print is as good as this narrow. The hens fit it.

@@ -324,7 +324,7 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
   .look { place-items: center; } .look .pic { width: min(100cqw - 34px, 100cqh); } .look .tag { left: auto; right: 0; top: auto; bottom: 0; }
 }
 /* And with the browser's bars showing too: what a thing's called, without the line about it. */
-@media (orientation: landscape) and (max-height: 330px) and (min-width: 560px) {
+@media (orientation: landscape) and (max-height: 335px) and (min-width: 560px) {
   .stage { --entry: 32px; --above: 6px; --below: 6px; } .say { padding-block: 4px; line-height: 1.28; } .prize figcaption span, .rolling > span { display: none; }
   .lawn .pic { min-height: 28px; } .lawn b { font-size: 12.5px; line-height: 1.1; } .lot { --paddle: 38px; } .shaft { --row: clamp(22px, 100cqh / 11, 38px); } .coop { --hen: 32px; --thing: 32px; } .coop .end { line-height: 1; } .perches button { border-bottom-width: 5px; padding-top: 2px; } .cups text, .cups .rich { font-size: 16.5px; } .went:has(+ .won) { gap: 4px; } .went .sum { font-size: 32px; } .curtain .sum { font-size: 33px; }
 }
