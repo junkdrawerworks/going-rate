@@ -74,6 +74,17 @@ const parts = {
     await hold(p, f, 1600); await p.waitForSelector('.ctl .plain'); const was = await dollars(p); assert.ok(was > .5, `${was} in 0.8 s`); await pause(p, 800);
     await hold(p, f, 90); await p.waitForSelector('.last'); assert.ok(await dollars(p) > was);
   },
+  async 'a double tap on a card doesn’t press the next one'(p, c) {
+    // On a phone this size the button that goes on to the next part is where that part's Play comes up.
+    await p.setViewportSize({ width: 360, height: 640 }); const f = await hand(p, c);
+    await p.goto(`${base}#garage`); const show = await p.evaluate(async () => { const { lineup, newShow } = await import('/js/show.js'); let s = 0; while (lineup(s)[1].id !== 'measure-up') s++; return newShow(s); });
+    await p.evaluate(show => localStorage.setItem('going-rate.v1', JSON.stringify({ other: show })), show); await p.goto(`${base}#show`); await p.click('#play');
+    for (let i = 0; i < 3; i++) { await hold(p, f, 700); await p.waitForSelector(i < 2 ? '.ctl .main' : '.last'); await pause(p, 800); if (i < 2) { await p.tap('.ctl .main'); await pause(p, 800); } }
+    await f.double('.last'); await pause(p, 300); assert.ok(await p.locator('#next').count(), 'the result went by unseen');
+    const [x, y] = await middle(p, '#next'); await f.tap(x, y); await pause(p, 60); const play = await p.locator('#play').boundingBox(); await f.tap(x, y); await pause(p, 300);
+    assert.ok(y > play.y && y < play.y + play.height, 'Play isn’t where the button was, so this shows nothing'); assert.equal(await p.locator('.stage').count(), 0, 'the next part started by itself');
+    await pause(p, 500); await f.tap(x, y); await p.waitForSelector('.stage');
+  },
   async 'a second finger doesn’t end a hold'(p, c) {
     const f = await hand(p, c); await open(p, 'paddle-up'); const [x, y] = await middle(p, '.hold');
     await f.down(1, x, y); await pause(p, 400); await f.down(2, x + 80, y); await pause(p, 60); await f.up(2); await pause(p, 200);

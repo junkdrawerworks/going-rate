@@ -21,6 +21,10 @@ const goes = ev => ev.key === 'Enter' || ev.key === ' ';
 globalThis.addEventListener?.('pointerdown', ev => { last = { x: ev.clientX, y: ev.clientY, key: false, go: false, on: ev.target, again: !last.key && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 24 }; }, true);
 globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev) }; }, true);
 const NEW = 350, SHORT = 200; // ms: how long a control is new for, and the shortest hold that was meant
+export const clock = () => performance.now() * FAST();
+// The press going on now is the second half of a double tap, on something that only came up (at `up`) with the first half.
+// A quick press anywhere else counts.
+export const hurried = (up, now = clock()) => last.again && now - up < NEW;
 
 export const tag = (text, cls = '') => `<span class="tag ${cls}"><b>${text}</b></span>`;
 export const card = (it, { price = null, cls = '', blurb = true } = {}) => `<figure class="prize ${cls}" data-id="${it.item.id}">
@@ -55,7 +59,7 @@ export class Stage {
   close() { this.on = false; this.off.abort(); }
   say(text) { this.line.textContent = text; }
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
-  clock() { return performance.now() * FAST(); }
+  clock() { return clock(); }
   // Calls fn(seconds since last time, seconds so far) every frame until it returns true. A slow phone gets all the time
   // that went by, in steps no longer than a slow frame. Time away from the page doesn't count.
   loop(fn) {
@@ -84,9 +88,8 @@ export class Stage {
     this.focus(el.matches('button') ? el : el.querySelector('.main, .hold') || el.querySelector('button'));
   }
   focus(el) { if (last.key) el?.focus({ preventScroll: true }); }
-  // The press going on now is the second half of a double tap, on a control that only came up with the first half. A quick
-  // press anywhere else counts.
-  early() { return last.again && this.clock() - this.up < NEW; }
+  // The press going on now is the second half of a double tap, on a control that only came up with the first half.
+  early() { return hurried(this.up, this.clock()); }
   // Calls fn when button b is pressed. Letting go over it of something pressed elsewhere isn't pressing it.
   press(b, fn) {
     let meant = false;

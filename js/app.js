@@ -1,7 +1,7 @@
 // Gets you round the studio: the floor, a game's card, the game, the show and the garage. Each is a #address, so Back works.
 import { GAMES, game } from './games/index.js';
 import { ITEMS, byId, picture, usual } from './items.js';
-import { Stage, h, money, tag } from './stage.js';
+import { Stage, clock, hurried, h, money, tag } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
 import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
@@ -11,14 +11,14 @@ const icon = g => `<svg viewBox="0 0 100 100" aria-hidden="true">${g.art}</svg>`
 const whole = v => money(Math.round(v));
 const fresh = () => (Math.random() * 2 ** 32) >>> 0;
 // The game being played, the part of a show it is, and what draws this screen again, if another tab can change what's on it.
-let stage = null, going = null, again = null;
+let stage = null, going = null, again = null, came = 0; // and when it came up
 
 const go = to => { if (location.hash === to) route(); else location.hash = to; };
 const bar = (title, right = '') => `<header class="bar"><a class="back" href="#" aria-label="Back to the floor">‹</a><h1${title.length > 16 ? ' class="long"' : ''}>${title}</h1><span class="right">${right}</span></header>`;
 function screen(html, cls) {
   stage?.close(); stage = null; again = null;
   app.className = cls; app.replaceChildren(...h(`<div>${html}</div>`).childNodes);
-  scrollTo(0, 0);
+  scrollTo(0, 0); came = clock();
 }
 const redraw = () => { const y = scrollY; again?.(); scrollTo(0, y); };
 
@@ -143,7 +143,7 @@ function nextPart(s) {
     then: async () => {
       const now = current(slot, s);
       // Another tab has taken the show further. (If it's only that a new day's show is up, that's the one that starts.)
-      if (now.at || now.playing) { if (moved(s, now)) { draw(now); return; } } else s = now;
+      if (s.at || now.at || now.playing) { if (moved(s, now)) { draw(now); return; } } else s = now;
       const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), free };
       let after = null;
       const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
@@ -194,6 +194,8 @@ addEventListener('hashchange', route);
 const back = () => { if (!document.hidden) { look(); redraw(); } };
 document.addEventListener('visibilitychange', back);
 addEventListener('pageshow', ev => { if (ev.persisted) back(); });
+// The second half of a double tap doesn't press what's on the screen that came up with the first. (Keys have a detail of 0.)
+app.addEventListener('click', ev => { if (ev.detail && hurried(came)) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); go(a.getAttribute('href')); } });
 store.onChange(() => { look(); redraw(); });
 // A part left by a tab that's gone is settled before anything's drawn. If another tab still has it, that's not waited for.
