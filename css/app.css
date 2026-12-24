@@ -108,15 +108,18 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 .to-garage { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; color: inherit; } .sum + p:has(.to-garage) { margin-block: -12px; } .curtain h3 + p { align-self: start; margin: -14px 0 -6px; } .curtain .to-garage { padding: 0; }
 .result h3 { font: 400 21px/1.2 Shrikhand, serif; align-self: start; margin-top: 4px; }
 .told { width: 100%; } .told:empty { display: none; } .told textarea { display: block; width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--W); color: inherit; resize: none; }
-/* On a screen shorter than its card, Play stays in sight, and so does the way on to a show's next part. */
-.title #play, .result #next { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); }
+/* On a screen shorter than its card, Play stays in sight, and so does the way on from how a game went: what was won goes
+   by under it. */
+.title #play { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); }
+.card .result:has(.on) { padding-bottom: 0; } .on .row { margin: 0; }
+.on { order: 1; width: 100%; position: sticky; bottom: 0; z-index: 1; padding: 18px 0 calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--sand) 18px); } .on .plain { background: #fffaee; }
 .title .note { font-size: 14px; font-weight: 700; color: #5e4635; margin: 0 auto; text-wrap: balance; }
 .strip { display: flex; gap: 8px; justify-content: center; }
 .strip li { width: 46px; height: 46px; border-radius: 50%; background: #fff6e288; display: grid; place-items: center; font-size: 19px; } .strip svg { width: 28px; opacity: .55; }
 .strip .now { background: var(--W); box-shadow: 0 0 0 3px var(--K); } .strip .now svg { opacity: 1; }
 .strip .mark { width: 30px; opacity: 1; } .strip.marks .mark { width: 24px; } .ticket .mark { display: inline-block; width: 19px; vertical-align: -4px; margin-right: 3px; }
 .strip.marks { gap: min(8px, 2vw); } .strip.marks li { width: min(52px, 16vw); height: auto; padding: 8px 0 6px; border-radius: 12px; justify-items: center; gap: 4px; font-size: 21px; line-height: 1.15; } .strip.marks svg { width: 34px; opacity: 1; }
-.who, .how { display: contents; } .curtain { justify-content: flex-start !important; } .curtain h2 { font-size: min(38px, 9.6vw); } .curtain .btn { padding-inline: 6px; } .curtain #share { grid-column: 1 / 3; }
+.who, .how, .went { display: contents; } .curtain { justify-content: flex-start !important; } .curtain h2 { font-size: min(38px, 9.6vw); } .curtain .btn { padding-inline: 6px; } .curtain #share { grid-column: 1 / 3; }
 
 /* the garage */
 .intro { font-weight: 600; margin-bottom: 14px; }
@@ -274,6 +277,10 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
   .stage { display: grid; grid-template: 1fr auto / minmax(0, 1fr) clamp(230px, 36%, 330px); --entry: 36px; }
   .set { grid-row: 1 / 3; padding: 6px 14px 6px max(14px, env(safe-area-inset-left)); } .say, .ctl { grid-column: 2; padding-inline: 14px max(14px, env(safe-area-inset-right)); } .say { min-height: 0; font-size: 15px; }
   .ctl .btn { padding-inline: 8px; }
+  /* How a game went: what happened and the way on stay on the left, while what was won goes by on the right. */
+  #app:has(.went) { max-width: 900px; } .result:has(.went + .won) { flex-direction: row; align-items: flex-start; gap: 26px; padding: 12px max(20px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  .went:has(+ .won) { flex: 0 0 min(44%, 340px); display: grid; gap: 8px; justify-items: center; position: sticky; top: 12px; } .went + .won { flex: 1; align-self: center; } .result:has(.went) h2 { font-size: 32px; } .went .sum { font-size: 40px; } .went .strip li { width: 40px; height: 40px; }
+  .went:has(+ .won) .on { position: static; padding: 6px 0 0; } .on .btn { min-height: 48px; } .went .art { width: 90px !important; padding: 13px; }
   .result .strip ~ .art { display: none; } .curtain h2 { display: none; } .curtain .sum { font-size: 38px; } .card main.curtain { gap: 8px; padding-top: 10px; } .curtain .row { grid-template-columns: none; grid-auto-columns: 1fr; grid-auto-flow: column; } .curtain #share { grid-column: auto; }
   /* A game's card: what it is on the left, how it goes and Play on the right. */
   #app:has(.how) { max-width: 900px; } .title:has(.how) { flex-direction: row; gap: 26px; padding: 8px max(20px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }

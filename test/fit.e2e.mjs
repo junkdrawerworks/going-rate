@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { site } from './site.mjs';
 
-const SIZES = ['390x844', '360x640', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed'];
+const SIZES = ['390x844', '360x640', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed', '844x340 cards', '667x331 cards']; // only the cards on the last two
 // The notch and the bar at the bottom of an iPhone, on the home screen: top, right, bottom, left.
 const EDGES = { 390: [47, 0, 34, 0], 375: [50, 0, 34, 0], 844: [0, 47, 21, 47] };
 // A phone set to very big print is as good as this narrow. The hens fit it.
@@ -41,12 +41,14 @@ async function cards(p, c, size) {
   await kept({ games: Object.fromEntries(Object.keys(HOWS).map(id => [id, { plays: 9, wins: 4, best: 3 }])) });
   for (const id of Object.keys(HOWS)) { await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await low(id, '#play'); await p.evaluate(() => { document.querySelector('.bar .right').textContent = '$123,456'; }); await low(`${id}, well into a show`, '#play'); }
   for (const [i, seed] of ['a', 'b', 'c', 'd', 'd'].entries()) { await p.goto(`${base}#garage`); await kept({ other: show(seed, i) }); await p.goto(`${base}#show`); await p.waitForSelector('.strip'); await low(`part ${i + 1} of a show`, '#play'); }
-  // How a part went, with everything off the lawn or nothing: what happened and the way on are on the screen.
-  for (const n of [6, 0]) {
-    await p.goto(`${base}#garage`); await kept({ other: show('a', 4) });
-    await p.evaluate(async n => { const { game } = await import('/js/games/index.js'), { byId } = await import('/js/items.js'); game('moving-day').play = async s => { const r = { won: n > 0, items: ['sofa', 'tent', 'piano', 'drums', 'kayak', 'car'].slice(0, n).map(id => ({ item: byId[id], price: byId[id].base })), mark: n ? '🟩' : '🟥', line: '96% full, and the neighbors brought the rest.' }; s.settle(r); return r; }; }, n);
-    await p.evaluate(() => { location.hash = '#show'; }); await p.waitForSelector('#play'); await p.locator('#play').evaluate(b => b.click()); await p.waitForSelector('#next'); assert.equal(await p.locator('.won li').count(), n); await low(`a part that won ${n} prizes`, '#next');
-    if (await p.evaluate(() => document.querySelector('#how').getBoundingClientRect().bottom > document.querySelector('#next').getBoundingClientRect().top)) wrong.push(`${size}, a part that won ${n} prizes: the button's over the line`);
+  // How a game went, by itself and in a show, with anything from nothing to everything off the lawn: what it came to and the
+  // way on are on the screen, neither is over the other, and at the end of the page nothing that was won is under the button.
+  await p.goto(`${base}#garage`); await p.evaluate(async () => { const { game } = await import('/js/games/index.js'), { byId } = await import('/js/items.js'); game('moving-day').play = async s => { const n = globalThis.many, r = { won: n > 0, items: ['sofa', 'tent', 'piano', 'drums', 'kayak', 'car'].slice(0, n).map(id => ({ item: byId[id], price: byId[id].base })), cash: n && 500, mark: n ? '🟩' : '🟥', line: '96% full, and the neighbors brought the rest.' }; s.settle(r); return r; }; });
+  for (const [to, sel] of [['#show', '#next'], ['#moving-day', '#again']]) for (const n of [6, 4, 3, 1, 0]) {
+    await p.goto(`${base}#garage`); await kept({ other: show('a', 4) }); await p.evaluate(([n, to]) => { globalThis.many = n; location.hash = to; }, [n, to]);
+    await p.waitForSelector('#play'); await p.locator('#play').evaluate(b => b.click()); await p.waitForSelector(sel); assert.equal(await p.locator('.won li').count(), n && n + 1); await low(`${n} prizes on ${to}`, sel);
+    const [line, sum, hidden, on] = await p.evaluate(sel => { const box = s => document.querySelector(s)?.getBoundingClientRect(), up = s => { const a = box(s), b = box(sel); return !a || (a.top >= 0 && a.bottom <= b.top); }, now = [up('#how'), up('.sum')]; scrollTo(0, 1e6); const a = box('.won'), b = box(sel); return [...now, !!a && a.bottom > b.top && a.left < b.right, b.bottom - innerHeight]; }, sel);
+    if (!line || !sum || hidden || on > 0) wrong.push(`${size}, ${n} prizes on ${to}: ${[!line && 'the button’s over the line', !sum && 'the button’s over the total', hidden && 'the last prize is under the button', on > 0 && 'the button goes'].filter(Boolean)}`);
   }
   for (const [n, slot] of [[0, 'other'], [3, 'other'], [11, 'today']]) {
     await p.goto(`${base}#garage`); await kept({ shows: 2, bestShow: 99, [slot]: show('a', 5, { today: slot === 'today' ? await p.evaluate(async () => (await import('/js/store.js')).day()) : '', prizes: ['sofa', 'tent', 'piano', 'lamp', 'kayak', 'toaster', 'eggs', 'scooter', 'jigsaw', 'blender', 'backpack'].slice(0, n).map(id => ({ id, price: 800 })) }) });
@@ -54,7 +56,7 @@ async function cards(p, c, size) {
   }
 }
 try {
-  const turns = [...sizes, ...(process.argv[3] ? [] : Object.keys(NARROW).filter(s => !only || NARROW[s] === only))], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { await look(p, c, size); if (!only && !NARROW[size]) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
+  const turns = [...sizes, ...(process.argv[3] ? [] : Object.keys(NARROW).filter(s => !only || NARROW[s] === only))], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { if (!size.includes('cards')) await look(p, c, size); if (!only && !NARROW[size]) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
   await Promise.all([lane(), lane(), lane(), lane()]);
   if (process.env.ALL) { console.log(wrong.join('\n')); wrong.length = 0; } assert.deepEqual(wrong, []); assert.deepEqual(problems, []);
 } finally { await close(); }

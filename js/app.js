@@ -119,19 +119,24 @@ function rows(prizes, cash, ranked) {
   const all = [...won.values()]; if (ranked) all.sort((a, b) => b.sum - a.sum);
   return all.map(x => `<li>${picture(x.item)}<b>${x.n > 1 ? `${x.n} × ` : ''}${x.item.name}${x.first ? ' <em>New</em>' : ''}</b>${tag(money(x.sum))}</li>`).join('') + (cash > 0 ? `<li class="cash"><b>In cash</b>${tag(money(cash))}</li>` : '');
 }
-// `first`: the ids of what's new to the garage.
-const winnings = (r, first = []) => r.items?.length || r.cash ? `<ul class="won">${rows((r.items || []).map(({ item, price }) => ({ id: item.id, price, first: first.includes(item.id) })), r.cash)}</ul><p class="sum" id="sum">${money(store.worth(r))}</p>` : '';
 // How the garage is getting on, given how many of the prizes on this card are new to it.
 function filling(n) {
   const own = owned();
   return `<p><a class="to-garage" href="#garage">${own === ITEMS.length ? (n ? `That’s all ${ITEMS.length}. The garage is full.` : 'Nothing new. The garage is full.') : n ? `${n} new to the garage, ${own} of ${ITEMS.length}` : 'Nothing new for the garage this time.'}</a></p>`;
 }
 const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : r.head || 'No sale'); // the pump's head is the truck it got you
+// The card for how a game went: what happened, what it came to and the way on, which stays in sight, and then what was won.
+// `first` is the ids of what's new to the garage, `over` goes over the verdict, and `foot` under the total.
+function went(g, r, way, { first = [], over = '', foot = '' }) {
+  const items = r.items || [], paid = items.length || r.cash, many = new Set(items.map(x => x.item.id)).size > 3;
+  return `<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})"><div class="went">${over}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${paid ? `<p class="sum" id="sum">${money(store.worth(r))}</p>` : ''}${foot}<div class="on">${way}</div></div>
+    ${paid ? `<ul class="won${many ? ' small' : ''}">${rows(items.map(({ item, price }) => ({ id: item.id, price, first: first.includes(item.id) })), r.cash)}</ul>` : ''}</main>`;
+}
 
 function solo(g) {
   const play = async () => {
     let first; const r = await run(g, fresh(), '', { settle: r => { first = store.record(g.id, r); } });
-    screen(`${bar(g.name)}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r, first)}${first.length ? filling(first.length) : ''}<div class="row n2"><a class="btn plain" href="#">The floor</a><button type="button" class="btn main" id="again">Play again</button></div></main>`, 'card');
+    screen(bar(g.name) + went(g, r, '<div class="row n2"><a class="btn plain" href="#">The floor</a><button type="button" class="btn main" id="again">Play again</button></div>', { first, foot: first.length ? filling(first.length) : '' }), 'card');
     document.getElementById('again').onclick = play;
   };
   titleCard(g, { then: play });
@@ -196,7 +201,7 @@ function nextPart(s) {
       let after = null;
       const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
       if (!after) { onward(slot, s); return; }
-      screen(`${bar(title(s), whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2 aria-describedby="how sum">${verdict(r)}</h2><p id="how">${r.line}</p>${winnings(r, r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [])}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
+      screen(bar(title(s), whole(after.total)) + went(g, r, `<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button>`, { first: r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [], over: strip(after) }), 'card');
       document.getElementById('next').onclick = () => onward(slot, after, after.over);
     },
   });
