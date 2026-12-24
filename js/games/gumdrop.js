@@ -75,7 +75,7 @@ export default {
       if (right) { balls++; sound.ding(); const count = s.set.querySelector('.count'); count.setAttribute('aria-label', `${balls} of 5 gumballs`); count.innerHTML = `${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span>`; } else sound.lose();
       const [mine, other] = got ? [b, a] : [a, b];
       s.say(right ? `Right, ${money(mine.price)} to ${money(other.price)}. That’s another gumball.` : `Other one. That’s ${money(mine.price)} to ${money(other.price)}, so no gumball.`);
-      await s.choose([[i < 3 ? 'Next pair' : `Drop ${balls === 1 ? 'your gumball' : `all ${balls} gumballs`}`, 1, 'main']]);
+      await s.choose([[i < 3 ? 'Next pair' : `Drop ${balls === 1 ? 'your gumball' : balls === 2 ? 'both gumballs' : `all ${balls} gumballs`}`, 1, 'main']]);
     }
     const pay = [...CUPS]; let cash = 0, got = 0;
     s.set.replaceChildren(h(`<svg class="machine" viewBox="-14 -30 ${W + 28} ${H + 44}"><rect x="-14" y="-6" width="${W + 28}" height="${H + 20}" rx="26" fill="${PAL.R}"/><rect x="60" y="-28" width="200" height="30" rx="10" fill="${PAL.K}"/>
