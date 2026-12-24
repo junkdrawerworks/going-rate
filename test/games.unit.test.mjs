@@ -67,7 +67,9 @@ test('Paddle Up: the climb sets off at twice the pace, never jumps, and even the
   // From a tenth of the price up to the price, at the slowest it goes.
   let t = 0; while (climb(t) < Math.log(10)) t += .001; assert.ok(t / pace(() => 0) < 13, `${t / pace(() => 0)} s`);
 });
-test('Paddle Up: no trick does better than knowing what things cost', () => {
+test('Paddle Up: neither copying the first rival out nor multiplying the opening beats knowing what things cost', () => {
+  // The two together do take more than the fair player here, about 50%. But that player lets go at .95 of their guess, and at
+  // .8 of it they'd take about 57%.
   const N = 30000, fair = players(.2, mulberry(7), N).paddle(), t = tricks(mulberry(8), N), copying = t.copying(.3), opening = Math.max(...[1.4, 1.5, 1.6, 1.7, 1.8, 2, 2.2, 2.5].map(t.opening));
   assert.ok(copying < fair + .005, `letting go just after the first paddle takes ${copying} of lots, and the fair player ${fair}`); assert.ok(opening < fair - .03, `a multiple of the opening takes ${opening}, and the fair player ${fair}`);
 });

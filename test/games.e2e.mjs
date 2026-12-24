@@ -114,6 +114,8 @@ const parts = [
           }
           // On the last lot everybody's bid is up, and it went to the highest that isn't over.
           const bids = [...x.shown.matchAll(/<li class="([^"]*)">.*?<i>\$([\d,]+)<\/i>/g)].map(m => [m[1].includes('took'), num(m[2])]), { price } = lots(x)[2], best = Math.max(0, ...bids.map(b => b[1]).filter(b => b <= price)); assert.equal(bids.length, 4); assert.deepEqual(bids.filter(b => b[0]).map(b => b[1]), best ? [best] : [], what);
+          // A screen reader is told how each of the four did.
+          const seats = [...x.shown.matchAll(/<li class="([^"]*)">.*?<span class="sr">([^<]*)<\/span>/g)]; assert.equal(seats.length, 4, what); for (const [, look, told] of seats) assert.equal(told, look.includes('took') ? 'took it' : look.includes('over') ? 'over' : 'short', what);
           assert.ok(x.told.every(t => /^\$[\d,]+$/.test(t)), x.told.join()); if (how === 'greedy') assert.ok(x.told.length, what), assert.equal(x.said.filter(t => t.endsWith('You’re the last one up.') || / still up\.$/.test(t)).length, 3, what);
           // One rival for the first lot, and each one after that brings in another, who's named.
           const opens = x.said.filter(t => t.startsWith('Bidding opens')), joined = opens.slice(1).map(t => t.match(/, and (\w+)’s in too\./)[1]), room = [...x.shown.matchAll(/<b>(\w+)<\/b><i>/g)].map(m => m[1]); assert.equal(opens.length, 3); assert.deepEqual([room.length, ...joined], [4, ...room.slice(2)], what);
