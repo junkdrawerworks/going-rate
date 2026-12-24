@@ -60,7 +60,7 @@ export default {
       if (result) await s.wait(Math.max(600, 2000 - (s.clock() - from)));
       if (deep > DEEP) {
         sound.lose();
-        s.say('That’s one wet cat. It would like you to know this was your fault.');
+        s.say(s.one(['That’s one wet cat. It would like you to know this was your fault.', 'One wet cat. It’s going to sit on your pillow.', 'That’s one wet cat. It isn’t going to discuss it.']));
         // Up to its middle in it, and off across the basement, but it stays put for somebody who's asked for less to move.
         const float = (x, y, turn) => perch.setAttribute('transform', `translate(${x} ${y}) rotate(${turn})`), low = top + 14, high = Math.min(78, low);
         if (calm()) float(178, low, 0); else s.loop((dt, sum) => { const k = Math.max(0, Math.min(1, sum, (30 - sum) / 3)); float(178 + 76 * (1 - Math.exp(-sum / 5)), high + (low - high) * Math.min(1, sum) + Math.sin(sum * 3) * 3 * k, Math.sin(sum * 2) * 7 * k); return sum > 30; });

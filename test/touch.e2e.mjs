@@ -41,7 +41,7 @@ const parts = {
     await p.locator('.perches button').nth(0).tap(); assert.equal(await say(p), 'Now tap the one she trades with.'); assert.equal(await p.locator('.perches [aria-pressed=true]').count(), 1); await p.locator('.perches button').nth(1).tap(); assert.match(await say(p), /Swap some, and have one more go/);
     assert.equal(await chips(), '1st go: 2,1st go: 1,1st go: 3,1st go: 4,1st go: 5'); assert.equal(await p.locator('.moved').count(), 2); assert.equal(await p.locator('.stage > .sr').textContent(), `1st: ${was[1]}. 2nd: ${was[0]}.`); assert.equal(await p.locator('.perches [aria-pressed=true]').count(), 0); await swap(); assert.equal(await p.locator('.moved').count(), 0);
     await swap(); assert.equal(await b.textContent(), 'Final order'); assert.ok(await b.isEnabled());
-    await swap(); assert.ok(await b.isDisabled()); await swap(); await b.tap(); await said(p, /not impressed|is yours/, 20000);
+    await swap(); assert.ok(await b.isDisabled()); await swap(); await b.tap(); await said(p, /^\d of 5\.|is yours/, 20000);
   },
   async 'a price turns over without a jerk, and the name beside it stays put'(p) {
     await open(p, 'measure-up'); const at = () => p.locator('.disc .tag').evaluate(t => { const b = t.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
@@ -220,7 +220,7 @@ const parts = {
   async 'letting go after a spill doesn’t hang up the hose'(p, c) {
     const f = await hand(p, c); await open(p, 'fill-er-up'); const [x, y] = await middle(p, '.hold');
     await f.down(1, x, y); await p.waitForSelector('.last', { timeout: 15000 }); await pause(p, 100); await f.up(1); await pause(p, 400);
-    assert.match(await say(p), /on your shoes/); await p.tap('.last'); await p.waitForSelector('#again');
+    assert.match(await say(p), /^\S+( cents?)? over\./); await p.tap('.last'); await p.waitForSelector('#again');
   },
   async 'four quick digits are those four, and none are taken while the lamps light'(p, c) {
     const f = await hand(p, c);
@@ -355,7 +355,7 @@ const parts = {
   async 'with less motion asked for, nothing drifts after a wet cat or a hen swap'(p) {
     await p.emulateMedia({ reducedMotion: 'reduce' });
     const still = async (sel, what) => { await pause(p, 400); const at = () => p.evaluate(sel => [document.getAnimations().filter(a => a.playState === 'running').length, ...[...document.querySelectorAll(sel)].map(x => { const b = x.getBoundingClientRect(); return `${b.left} ${b.top}`; })], sel), was = await at(); assert.equal(was[0], 0, what); assert.ok(was.length > 1); for (let i = 0; i < 3; i++) { await pause(p, 200); assert.deepEqual(await at(), was, what); } };
-    await open(p, 'high-water'); await p.keyboard.type('99'); await p.keyboard.press('Enter'); await said(p, /one wet cat/, 8000); await still('.perch, .water', 'the cat drifts');
+    await open(p, 'high-water'); await p.keyboard.type('99'); await p.keyboard.press('Enter'); await said(p, /one wet cat/i, 8000); await still('.perch, .water', 'the cat drifts');
     await open(p, 'pecking-order'); await p.locator('.perches button').nth(0).tap(); await p.locator('.perches button').nth(3).tap(); assert.equal(await p.evaluate(() => document.getAnimations().filter(a => a.effect.target.matches('li')).length), 0, 'the hens slide'); await still('.perches li', 'the hens slide');
   },
   async 'the first line goes in after the place it goes in'(p) {
@@ -373,7 +373,7 @@ const parts = {
     const told = (await tree()).filter(n => n[0] === 'button').map(n => n[1]).slice(0, 2), prices = await p.locator('.pickme .tag').allTextContents(); assert.deepEqual(told, shown.map(([a, b], i) => `${a}. ${b} ${prices[i]}`));
     await open(p, 'paddle-up'); assert.match(await words(), /no price yet/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'not in yet,in,in,in');
     await p.locator('.hold').hover(); await p.mouse.down(); await pause(p, 400); assert.match((await p.locator('.paddles .sr').allTextContents()).join(), /^in,/); await p.mouse.up(); await said(p, /Going once/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'out,out,out,out');
-    await open(p, 'going-up'); const here = () => p.locator('.shaft [aria-current]').allTextContents(); assert.deepEqual(await here(), ['LLobby']); for (let i = 0; i < 12 && await p.locator('.ctl .n2').count(); i++) { await p.click('.ctl button'); await said(p, /Going up|twang|goes the cable/); if (/Going up/.test(await say(p))) { assert.match((await here())[0], /^1Notions/); break; } await p.waitForSelector('.ctl button', { timeout: 9000 }); await pause(p, 400); }
+    await open(p, 'going-up'); const here = () => p.locator('.shaft [aria-current]').allTextContents(); assert.deepEqual(await here(), ['LLobby']); for (let i = 0; i < 12 && await p.locator('.ctl .n2').count(); i++) { await p.click('.ctl button'); await said(p, /Going up|One more and it goes|goes the cable/); if (/Going up/.test(await say(p))) { assert.match((await here())[0], /^1Notions/); break; } await p.waitForSelector('.ctl button', { timeout: 9000 }); await pause(p, 400); }
     await p.goto(`${base}#garage`); await names('the garage');
     await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, marks: ['🟩', '🟨', '⬛'] } })); }); await p.goto(`${base}#show`); await names('a show');
     const strip = await p.locator('.strip .sr').allTextContents(); assert.match(strip.join(' | '), /^Part 1, Paddle Up: went well \| Part 2, .+: went all right \| Part 3, .+: walked out \| Part 4, Fill ’Er Up: next \| Part 5, Moving Day$/);
@@ -416,7 +416,7 @@ const parts = {
     await pause(p, 400); await p.focus('.ctl .plain'); await p.keyboard.down(' '); await pause(p, 300); assert.equal(await dollars(p), was, 'Space pumped from Leave it there'); await p.keyboard.up(' '); await p.waitForSelector('.last');
     // Space held past the spill, repeating as a real one does, doesn't press what comes up next.
     await open(p, 'fill-er-up'); await p.keyboard.down(' '); while (!await p.locator('.last').count()) { await p.keyboard.down(' '); await pause(p, 40); }
-    for (let i = 0; i < 5; i++) { await p.keyboard.down(' '); await pause(p, 40); } await p.keyboard.up(' '); await pause(p, 200); assert.match(await say(p), /on your shoes/); assert.ok(await p.locator('.last').count());
+    for (let i = 0; i < 5; i++) { await p.keyboard.down(' '); await pause(p, 40); } await p.keyboard.up(' '); await pause(p, 200); assert.match(await say(p), /^\S+( cents?)? over\./); assert.ok(await p.locator('.last').count());
   },
   async 'two thumbs type every digit, once'(p, c) {
     const f = await hand(p, c), at = {}, entry = () => text(p, '.entry'); await open(p, 'boiling-point');

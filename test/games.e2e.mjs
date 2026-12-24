@@ -16,15 +16,15 @@ const machine = x => ({ n: 0, cash: sum(drops(x)), mark: sum(drops(x)) >= 500 ? 
 const ENDINGS = {
   'paddle-up': [['sharp', x => close1(x) > 1, auction], ['first', x => !sold(x), auction], ['greedy', /^Over/, auction]],
   gumdrop: [['right', x => drops(x).length === 5 && sum(drops(x)) >= 500, machine], ['miss one', x => drops(x).length === 4, machine], ['wrong', /your only gumball/, machine]],
-  'high-water': [['dry', /On the nose/, { n: 3, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, mark: '🟩' }], ['wet', /one wet cat/, { n: 0, mark: '🟥' }]],
-  'boiling-point': [[2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistling/, { n: 1, mark: '🟨' }], [0, /whistling/, { n: 0, mark: '🟥' }]],
+  'high-water': [['dry', /On the nose/, { n: 3, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, mark: '🟩' }], ['wet', /^(That’s o|O)ne wet cat\./, { n: 0, mark: '🟥' }]],
+  'boiling-point': [[2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistl.*The going rate was/, { n: 1, mark: '🟨' }], [0, /whistl.*The going rate was/, { n: 0, mark: '🟥' }]],
   'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the bag/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
   'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /^It was \$/, { n: 0, mark: '🟥' }]],
-  'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /not impressed/, { n: 0, mark: '🟥' }]],
+  'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /^\d of 5\. ./, { n: 0, mark: '🟥' }]],
   'wrong-number': [[1, /got through/, { n: 1, mark: '🟩' }], [2, /got through/, { n: 1, mark: '🟨' }], [0, /Wrong number/, { n: 0, mark: '🟥' }]],
   'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /never really closed/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟥', won: false }]],
-  'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟩' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟨' }], ['over', /on your shoes/, { n: 0, cash: 0, mark: '🟥' }]],
-  'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟨' })], ['over', /the axle/, { n: 0, mark: '🟥' }]],
+  'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟩' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟨' }], ['over', /^\S+( cents?)? over\. ./, { n: 0, cash: 0, mark: '🟥' }]],
+  'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟨' })], ['over', /^\$[\d,]+ too much\. .* axle/, { n: 0, mark: '🟥' }]],
 };
 // What the card says over each: a game has its own words, and none of a game's are for winning and for losing both. In a
 // show, when the pump pays nothing, it's the truck.
@@ -77,17 +77,19 @@ const parts = [
         // An egg for each hen on the right perch, and nobody's told what's under them before it's looked at.
         if (id === 'pecking-order') { assert.equal(x.shown.split('class="egg"').length - 1, how === 0 ? +x.line[0] : 5, what); assert.equal(x.said.at(-2), 'Let’s see what they’re sitting on.'); }
         // Both ends of what's still to go, on every line there's a choice to make by.
-        if (id === 'paper-or-plastic') for (const t of x.said.filter(t => t.includes('How many'))) { const [, a, b] = t.match(/^You need \$?([\d.]+(?: cents?)?) to \$([\d.]+) more/), low = a.includes('cent') ? parseFloat(a) / 100 : +a; assert.ok(Math.abs(b - low - 2) < .001, t); }
+        if (id === 'paper-or-plastic') { const asked = x.said.filter(t => /things? left|the last thing/.test(t)); assert.ok(asked.length); assert.deepEqual(x.said.filter(t => t.includes('How many')), asked.slice(0, 1)); asked.forEach((t, i) => assert.ok(t.includes(i < 6 ? `${7 - i} things left` : 'the last thing'), t));
+          for (const t of asked) { const [, a, b] = t.match(/^(?:You need )?\$?([\d.]+(?: cents?)?) to \$([\d.]+) more/), low = a.includes('cent') ? parseFloat(a) / 100 : +a; assert.ok(Math.abs(b - low - 2) < .001, t); } }
         // How full the truck was, and never 90% of the limit without the neighbors.
         if (id === 'moving-day' && x.won) { const [, pc] = x.line.match(/(\d+)% (?:full, and the neighbors|of the limit)/); assert.equal(+pc, x.score); assert.equal(x.score >= 90, how === 'full', x.line); }
         // Reaching $500 is a win there and then, and a loss says how far off it was.
+        if (id === 'gumdrop') assert.equal(x.said.filter(t => t.includes('glass')).length, 1, `${what}: how to drop one is said once`);
         if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
         // A near miss says how near.
         if (id === 'measure-up' && how === 0) { const [lo, hi] = [...x.said.filter(t => t.startsWith('Locked at')).at(-1).matchAll(/\$([\d,]+)/g)].map(m => num(m[1])), price = x.dealt[0].price, off = Math.max(lo - price, price - hi), told = x.said.at(-1).match(/You missed it by \$([\d,]+)\.$/); if (told) assert.equal(num(told[1]), off, what); else assert.match(x.said.at(-1), /right there\.$/); assert.equal(x.line.includes('missed'), !!told); }
         // Everybody hears which digits were right, not only how many. The player's wrong calls have the first two the wrong way round.
         if (id === 'wrong-number') { assert.deepEqual(x.said.filter(t => /One more call/.test(t)), how === 1 ? [] : ['The 3rd and 4th are right. One more call.']); assert.equal(x.said.at(-2), 'Ringing…'); assert.equal(x.shown.includes('class="hub got"'), how > 0); if (how) assert.equal(x.line, `On the ${how === 1 ? 'first' : 'second'} call.`); else assert.match(x.shown, /aria-label="\d, wrong place"/); }
         // The fare's in money, and the car's at the bottom, with nothing holding it up.
-        if (id === 'going-up' && !want.top) { if (want.cash) assert.ok(x.said.at(-1).endsWith(`your cab fare, $${want.cash}.`), what); assert.match(x.shown, /--f: 0;/); assert.match(x.shown, /data-frayed="gone"/); assert.ok(!x.shown.includes('falling')); assert.ok(x.said.some(t => /went twang\. One more and it goes\.$/.test(t))); }
+        if (id === 'going-up' && !want.top) { if (want.cash) assert.ok(x.said.at(-1).endsWith(`your cab fare, $${want.cash}.`), what); assert.match(x.shown, /--f: 0;/); assert.match(x.shown, /data-frayed="gone"/); assert.ok(!x.shown.includes('falling')); assert.ok(x.said.some(t => /^\$[\d,.]+\. .+\. One more and it goes\.$/.test(t))); }
         // On the roof the doors open on the view, with the dearest thing and its price in front. The last price is told like the rest.
         if (id === 'going-up') { const n = v => `$${v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0 })}`, last = x.dealt[10 + how.length]; assert.equal(x.shown.includes('class="skyline"'), !!want.top, what); if (want.top) { assert.equal(x.said.at(-2), `${n(last.price)}, and that’s the roof.`); assert.equal(x.shown.split('class="skyline"')[1].match(/<b>([^<]+)<\/b>/)[1], n(x.items[0].price), what); } }
         // By ear, every lot: the price as it climbs, who's out at what, and how far off you were.

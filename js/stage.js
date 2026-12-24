@@ -55,6 +55,9 @@ export function reveal(el, price, good) {
 // The button or link a key was pressed on.
 export const control = ev => ev.target.closest?.('button, a, [role=button]') || null;
 
+// How each thing that can be said a few ways was said last time, by the first of them.
+const before = new Map();
+
 export class Stage {
   constructor(root, id, seed, opts = {}) {
     this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.up = this.back = -1e9;
@@ -77,6 +80,12 @@ export class Stage {
   draw(n, tiers, more) { return draw(this.rnd, n, tiers, { price: this.opts.price, ...more }); }
   close() { this.on = false; this.off.abort(); }
   say(text) { this.text = text; if (this.fresh) return; this.line.textContent = text; this.aside.textContent = ''; }
+  // One of a few ways to say the same thing, and never the way it was said last time. It's not the show's dice that pick, or
+  // the rest of the show wouldn't be the same for everyone.
+  one(ways) {
+    const rest = ways.filter(w => w !== before.get(ways[0])), way = rest[Math.floor(Math.random() * rest.length)];
+    before.set(ways[0], way); return way;
+  }
   // For somebody who's listening: what everybody else can see for themselves. The announcer's line stays as it is.
   tell(text) { this.aside.textContent = text; }
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }

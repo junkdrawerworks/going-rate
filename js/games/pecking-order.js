@@ -63,7 +63,7 @@ export default {
           await s.wait(520);
         }
         if (n === 5) sound.win(!go); else sound.lose();
-        s.say(n === 5 ? (go ? `All five. ${top.item.name} is yours.` : 'All five, first time. The whole coop is yours.') : `${n} of 5. The hens are not impressed.`);
+        s.say(n === 5 ? (go ? `All five. ${top.item.name} is yours.` : 'All five, first time. The whole coop is yours.') : `${n} of 5. ${s.one(['The hens are not impressed.', 'There’s been some clucking.', 'One of them has turned her back.'])}`);
         // How they should have stood.
         if (n < 5) { await s.wait(900); order.sort((a, b) => prices[a] - prices[b]); slide(600); await s.wait(300); }
         return s.finish(n === 5 ? 'Collect the eggs' : 'Leave the coop', result);

@@ -61,7 +61,7 @@ export default {
     }
     await s.wait(800);
     if (w === 'over') sound.lose(); else sound.win(w === 'full');
-    s.say(w === 'over' ? `${money(total - limit)} too much. That was the axle.` : w === 'full' ? 'Packed to the doors. Here come the neighbors with the rest of it.' : packed ? 'Nothing else on that lawn would have fit. Nicely packed.' : `${money(limit - total)} of room left. Off it goes.`);
+    s.say(w === 'over' ? `${money(total - limit)} too much. ${s.one(['That was the axle.', 'And that was the sound of the axle.', 'The axle has handed in its notice.'])}` : w === 'full' ? 'Packed to the doors. Here come the neighbors with the rest of it.' : packed ? 'Nothing else on that lawn would have fit. Nicely packed.' : `${money(limit - total)} of room left. Off it goes.`);
     if (w === 'full') {
       // It waits for the rest of the lawn, one at a time.
       for (const i of left) { await s.wait(420); show(i); els[i].setAttribute('aria-pressed', true); sound.thunk(); aboard(i); }

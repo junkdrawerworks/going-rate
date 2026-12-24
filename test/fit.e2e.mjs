@@ -22,7 +22,7 @@ async function look(p, c, size) {
   if (size.includes('installed')) { const [top, right, bottom, left] = EDGES[width]; await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } }); }
   await p.goto(base); await p.waitForSelector('.hero'); await p.evaluate(() => document.fonts.ready);
   for (const [id, hows] of Object.entries(HOWS)) if (!(only || NARROW[size]) || id === (only || NARROW[size])) for (const [seed, how] of [...hows.map((how, i) => [i + 3 + (+process.env.SEED || 0), how]), ...HARD[id] || []]) {
-    const odd = await p.evaluate(async ([id, seed, how]) => { const { play, eyes } = await import('/test/quick.mjs'); return (await play(id, seed, how, { eyes: eyes(), show: seed % 2 > 0, grade: id === 'moving-day' ? seed % 4 : undefined, dt: 1 / 20, price: how === 'each' ? () => 3.29 : undefined })).odd; }, [id, seed, how]);
+    const odd = await p.evaluate(async ([id, seed, how]) => { const { play, eyes } = await import('/test/quick.mjs'); return (await play(id, seed, how, { eyes: eyes(), words: 'longest', show: seed % 2 > 0, grade: id === 'moving-day' ? seed % 4 : undefined, dt: 1 / 20, price: how === 'each' ? () => 3.29 : undefined })).odd; }, [id, seed, how]);
     wrong.push(...odd.map(x => `${size}, ${id}, ${how}: ${x}`));
   }
 }

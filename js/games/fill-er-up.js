@@ -67,7 +67,7 @@ export default {
     s.ctl.replaceChildren(); const { left, g, to, hand, result } = outcome(v);
     if (g !== 1) pump.classList.add(g ? 'good' : 'bad');
     if (g > 1) sound.win(g === 3); else sound.lose();
-    s.say(g === 0 ? `${aloud(-left)} over. It’s on your shoes.${to}` : g === 3 ? `${left ? `${aloud(left)} short. Call that full.` : 'On the dot. That’s a full tank.'}${to}` : `${aloud(left)} short.${g === 2 ? ` That’s good for ${hand}.` : to}`);
+    s.say(g === 0 ? `${aloud(-left)} over. ${s.one(['It’s on your shoes.', 'The attendant is getting the sand.', 'That’s in the gutter now.'])}${to}` : g === 3 ? `${left ? `${aloud(left)} short. Call that full.` : 'On the dot. That’s a full tank.'}${to}` : `${aloud(left)} short.${g === 2 ? ` That’s good for ${hand}.` : to}`);
     return s.finish('Hang up the hose', result);
   },
   record: g => g.best == null ? wins(g) : g.best ? `Closest: ${aloud(g.best)}` : 'Closest: on the dot',

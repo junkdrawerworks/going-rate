@@ -74,7 +74,7 @@ export default {
       els[got].classList.add('chosen');
       if (right) { balls++; sound.ding(); const count = s.set.querySelector('.count'); count.setAttribute('aria-label', `${balls} of 5 gumballs`); count.innerHTML = `${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span>`; } else sound.lose();
       const [mine, other] = got ? [b, a] : [a, b];
-      s.say(right ? `Right, ${money(mine.price)} to ${money(other.price)}. That’s another gumball.` : `Other one. That’s ${money(mine.price)} to ${money(other.price)}, so no gumball.`);
+      s.say(right ? `Right, ${money(mine.price)} to ${money(other.price)}. ${s.one(['That’s another gumball.', 'In the bowl it goes.', 'One more gumball for you.'])}` : `Other one. That’s ${money(mine.price)} to ${money(other.price)}, so no gumball.`);
       await s.choose([[i < 3 ? 'Next pair' : `Drop ${balls === 1 ? 'your gumball' : balls === 2 ? 'both gumballs' : `all ${balls} gumballs`}`, 1, 'main']]);
     }
     const pay = [...CUPS]; let cash = 0, got = 0;
@@ -90,7 +90,8 @@ export default {
     for (let n = 0; n < balls; n++) {
       const f = HUE[n % 5];
       aim.querySelector('circle').setAttribute('fill', f); aim.style.display = ''; place(x); waiting[n].remove();
-      s.say(`${balls - n === 1 ? 'Last one' : `${balls - n} to go`}. ${matchMedia('(pointer: fine)').matches ? 'Slide along the glass or use the arrow keys, then drop it.' : 'Slide along the glass to aim, and let go to drop.'}`);
+      const how = matchMedia('(pointer: fine)').matches ? 'Slide along the glass or use the arrow keys, then drop it.' : 'Slide along the glass to aim, and let go to drop.';
+      s.say(`${balls - n === 1 ? 'Last one' : `${balls - n} to go`}.${n ? '' : ` ${how}`}`); // how it's done is said once
       s.show(h('<div class="row n1"><button type="button" class="btn main">Drop it</button></div>'));
       await new Promise(done => {
         const one = new AbortController(), o = { signal: one.signal }, go = () => { one.abort(); done(); };

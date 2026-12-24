@@ -99,6 +99,11 @@ test('Moving Day: the most that fits', () => {
   assert.equal(best([500, 400, 300], 750), 700); assert.equal(best([500, 400, 300], 900), 900); assert.equal(best([500, 400, 300], 299), 0); assert.equal(best([500, 400, 300], 5000), 1200);
 });
 test('small change is said in cents', () => assert.deepEqual([.19, .01, 0, .995, 1, 1.3, 15.840000000000002, 32].map(aloud), ['19 cents', '1 cent', '0 cents', '$1', '$1', '$1.30', '$15.84', '$32']));
+test('a line with understudies isn’t said the same way twice running, and the show’s dice don’t pick it', () => {
+  const s = { rnd() { throw new Error('the show’s dice'); } }, say = ways => Stage.prototype.one.call(s, ways), ways = ['one', 'two', 'three'], heard = Array.from({ length: 300 }, () => say(ways));
+  heard.forEach((w, i) => assert.ok(ways.includes(w) && w !== heard[i - 1], `${w} after ${heard[i - 1]}`)); assert.equal(new Set(heard).size, 3);
+  assert.deepEqual(new Set([say(['this', 'that']), say(['this', 'that'])]), new Set(['this', 'that']));
+});
 test('a show: same seed, same show; five parts; the pump picks the truck', () => {
   assert.deepEqual(lineup('day 2026-12-24'), lineup('day 2026-12-24'));
   const seen = new Set();

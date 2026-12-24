@@ -22,6 +22,7 @@ class Quick extends Stage {
   draw(...a) { const d = super.draw(...a); this.items.push(...d); return d; }
   say(text) { super.say(text); if (text) this.said.push(text); }
   tell(text) { super.tell(text); this.told.push(text); }
+  one(ways) { return { first: ways[0], longest: [...ways].sort((a, b) => b.length - a.length)[0] }[this.opts.words] ?? super.one(ways); }
   finish(...a) {
     const pressed = super.finish(...a), e = document.documentElement;
     this.ahead = this.gone - this.known; this.shown = this.set.innerHTML; this.spills = [e.scrollWidth - innerWidth, e.scrollHeight - innerHeight];
@@ -221,10 +222,10 @@ export async function season(n) {
     bow(s); T.shows++; T.best = Math.max(T.best, s.total);
   }
 }
-// A whole show for a seed, with Math.random and the screen's speed as they may be on somebody else's phone.
+// A whole show for a seed, said in the first words there are for each thing, with Math.random and the screen's speed as they may be on somebody else's phone.
 const plain = { 'paddle-up': 'greedy', gumdrop: 'right', 'high-water': 'damp', 'boiling-point': 1, 'paper-or-plastic': 'in', 'measure-up': 0, 'pecking-order': 2, 'wrong-number': 2, 'going-up': [3], 'fill-er-up': 'near', 'moving-day': 'some' };
 export async function show(seed, random, dt) {
   const was = Math.random, price = prices(seed), out = []; Math.random = mulberry(random);
-  try { for (const x of lineup(seed)) out.push({ id: x.id, ...await play(x.id, x.seed, plain[x.id], { show: true, price, grade: x.id === 'moving-day' ? 2 : undefined, dt }) }); } finally { Math.random = was; }
+  try { for (const x of lineup(seed)) out.push({ id: x.id, ...await play(x.id, x.seed, plain[x.id], { show: true, price, grade: x.id === 'moving-day' ? 2 : undefined, words: 'first', dt }) }); } finally { Math.random = was; }
   return out;
 }
