@@ -5,7 +5,7 @@ import { mulberry, hashSeed } from '../js/rng.js';
 import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
 import { hammer, nerve, rivals, opening, pace, climb, CLOSE, BONUS } from '../js/games/paddle-up.js';
 import { deal, drop, CUPS, WIN } from '../js/games/gumdrop.js';
-import { rise, DEEP, PUMPED } from '../js/games/high-water.js';
+import { rise, DEEP, PUMPED, PRIZE as DRY } from '../js/games/high-water.js';
 import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
 import { where, WIDE, STOPS, PRIZE } from '../js/games/paper-or-plastic.js';
 import { layout, swing } from '../js/games/measure-up.js';
@@ -164,7 +164,7 @@ test('the amounts in the rules are the ones the games go by', () => {
   const words = { 2: 'two', 3: 'Three', 5: 'five', 7: 'Seven', 10: 'ten' }, says = (id, ...all) => { const text = game(id).rules.join(' '); for (const x of all) assert.ok(text.includes(x), `${id} doesn’t say "${x}"`); };
   says('paddle-up', `within ${CLOSE * 100}% of its price and there’s ${money(BONUS)} on top`);
   says('gumdrop', `${money(WIN)} or more is a win`, 'worth double');
-  says('high-water', 'comes up an inch', `sitting at ${DEEP}.`, 'within a dollar', `${PUMPED} inches back out`);
+  says('high-water', 'comes up an inch', `sitting at ${DEEP}.`, 'within a dollar', `${PUMPED} inches back out`, `all three, with ${money(DRY)} on top`);
   says('boiling-point', `whistles in ${SECS} seconds`, `between ${money(LEAST)} and ${money(MOST)}`);
   says('paper-or-plastic', `${words[STOPS]} groceries`, `${money(WIDE)} apart`, `win ${money(PRIZE)}`);
   says('wrong-number', `${words[CALLS]} calls`);

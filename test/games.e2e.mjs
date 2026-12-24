@@ -24,7 +24,7 @@ const machine = x => { const paid = fell(x.seed, { right: 5, 'miss one': 4, wron
 const ENDINGS = {
   'paddle-up': [['sharp', x => near(x) > 1, auction], ['first', x => !sold(x).length, auction], ['greedy', /^Over/, auction]],
   gumdrop: [['right', x => drops(x).length === 5 && sum(drops(x)) >= 500, machine], ['miss one', x => drops(x).length === 4, machine], ['wrong', /your only gumball/, machine]],
-  'high-water': [['dry', /On the nose/, { n: 3, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, mark: '🟩' }], [[7, 7, 6], /nothing to spare/, { n: 3, mark: '🟩' }], [[6, 7, 8], /wet cat/, { n: 0, mark: '🟥' }], ['wet', /^(That’s o|O)ne wet cat\./, { n: 0, mark: '🟥' }]],
+  'high-water': [['dry', /On the nose/, { n: 3, cash: 500, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, cash: 500, mark: '🟩' }], [[7, 7, 6], /nothing to spare/, { n: 3, cash: 500, mark: '🟩' }], [[6, 7, 8], /wet cat/, { n: 0, mark: '🟥' }], ['wet', /^(That’s o|O)ne wet cat\./, { n: 0, mark: '🟥' }]],
   'boiling-point': [['halves', /exactly/, { n: 2, mark: '🟩' }], [2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistl.*The going rate was/, { n: 1, mark: '🟨' }], [0, /whistl.*The going rate was/, { n: 0, mark: '🟥' }]],
   'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the bag/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
   'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /^It was \$/, { n: 0, mark: '🟥' }]],
@@ -119,7 +119,7 @@ const parts = [
           const opens = x.said.filter(t => t.startsWith('Bidding opens')), joined = opens.slice(1).map(t => t.match(/, and (\w+)’s in too\./)[1]), room = [...x.shown.matchAll(/<b>(\w+)<\/b><i>/g)].map(m => m[1]); assert.equal(opens.length, 3); assert.deepEqual([room.length, ...joined], [4, ...room.slice(2)], what);
         }
         // The cat has the last word, and a loss says what each thing was off by: together, that's how deep it got.
-        if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), { dry: /^Dry as a bone\. It will never/, damp: /^Dry, with 2 inches to spare\. It will never/ }[how] || /^Dry, with nothing to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
+        if (id === 'high-water') { if (x.won) assert.ok(x.line.endsWith(', and there’s $500 on top.'), x.line), assert.match(x.said.at(-1), { dry: /^Dry as a bone\. It will never/, damp: /^Dry, with 2 inches to spare\. It will never/ }[how] || /^Dry, with nothing to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
         // Whichever way a hint points, that's where the price is, and it's told the same way in the list.
         if (id === 'boiling-point') {
           let k = 0, hints = 0; for (const t of x.said) { if (t.startsWith('And this one')) k++; const price = x.dealt[k].price, m = t.match(/^(Higher|Lower) than \$(\d+)\. (?:Between \$(\d+) and \$(\d+)|It has to be \$(\d+))\.$/); if (!m) continue; hints++; assert.ok(m[1] === 'Higher' ? price > m[2] : price < m[2], `${t} It's ${price}`); if (m[5]) assert.equal(+m[5], price, t); else assert.ok(price >= m[3] && price <= m[4], `${t} It's ${price}`); }

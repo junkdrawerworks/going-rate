@@ -3,7 +3,7 @@ import { r, c, e, l, p, PAL } from '../items.js';
 import { calm, card, reveal, money, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
-export const DEEP = 20, PUMPED = 3; // inches before the cat gets wet, and how many the pump takes out
+export const DEEP = 20, PUMPED = 3, PRIZE = 500; // inches before the cat gets wet, how many the pump takes out, and what a dry cat pays with the three things
 export const rise = (water, guess, price) => { const off = Math.abs(guess - price); return off <= 1 ? Math.max(0, water - PUMPED) : water + off; };
 // The cat, sitting on (0, 0). It keeps an eye on the water: calm, wary, on its feet, and wet.
 const MOODS = {
@@ -26,7 +26,7 @@ export default {
   id: 'high-water', name: 'High Water', hue: 'T', line: 'Keep the cat dry',
   art: p('M0 64 Q12 56 25 64 T50 64 T75 64 T100 64 V96 H0Z', PAL.T) + r(30, 50, 40, 30, PAL.B, 3) + `<g transform="translate(48 50)">${cat('calm')}</g>` + p('M0 72 Q12 64 25 72 T50 72 T75 72 T100 72 V96 H0Z', '#1f7f78cc'),
   lost: p('M0 46 Q12 38 25 46 T50 46 T75 46 T100 46 V96 H0Z', PAL.T) + `<g transform="rotate(-16 14 46)">${r(3, 36, 20, 20, PAL.B, 2)}${l('M3 42 H23', '#6d3a21', 1.5)}</g><g transform="translate(54 74) rotate(-6) scale(1.25)">${cat('wet')}</g>` + p('M0 56 Q12 48 25 56 T50 56 T75 56 T100 56 V96 H0Z', '#1f7f78e6'),
-  rules: ['Three things from the basement. Say what each one costs, between $12 and $65.', 'Every dollar you’re off, either way, the water comes up an inch. The cat is sitting at 20.', 'Get within a dollar and the pump kicks in: 3 inches back out. Keep the cat dry and you keep all three.'],
+  rules: ['Three things from the basement. Say what each one costs, between $12 and $65.', 'Every dollar you’re off, either way, the water comes up an inch. The cat is sitting at 20.', 'Get within a dollar and the pump kicks in: 3 inches back out. Keep the cat dry and you keep all three, with $500 on top.'],
   rise, tiers,
   async play(s) {
     const things = s.draw(3, tiers);
@@ -49,7 +49,7 @@ export default {
       const was = deep; deep = rise(deep, guess, it.price);
       const off = Math.abs(guess - it.price); misses.push(off ? `${money(off)} off` : 'on the nose');
       const result = deep > DEEP ? { head: 'One wet cat', won: false, items: [], score: deep, low: true, mark: '🟥', line: `The water got to ${deep} inches: ${misses.join(', ')}.` }
-        : i === 2 ? { head: 'One dry cat', won: true, items: things, score: deep, low: true, mark: '🟩', line: `The cat is dry, with ${inches(DEEP - deep)} to spare.` } : null;
+        : i === 2 ? { head: 'One dry cat', won: true, items: things, cash: PRIZE, score: deep, low: true, mark: '🟩', line: `The cat is dry, with ${inches(DEEP - deep)} to spare, and there’s ${money(PRIZE)} on top.` } : null;
       if (result) s.settle(result);
       reveal(slot, it.price, off <= 5);
       s.say(off <= 1 ? `${money(it.price)}! ${off ? 'Within a dollar' : 'On the nose'}. The pump’s running${was ? '' : ', with nothing to pump'}.` : `You said ${money(guess)}. It’s ${money(it.price)}, so ${off} inches.`);

@@ -34,7 +34,7 @@ Nobody is sent home early. Everything you win goes in the garage, which has a pl
 
 - **Paddle Up.** The price climbs while you hold your paddle up, and letting go is your bid. The highest bid that isn't over the going rate takes the lot. You're up against one rival for the first lot, two for the second and three for the third, and you can watch their paddles.
 - **Gumdrop.** Pick the dearer of two groceries to earn gumballs, then drop them through the pegs. Each time a cup pays, it's worth double to the next ball.
-- **High Water.** Price three things from the basement. Every dollar you're off is an inch of water, and the cat is sitting at 20.
+- **High Water.** Price three things from the basement. Every dollar you're off is an inch of water, and the cat is sitting at 20. Keep it dry and the three things are yours, with $500 on top.
 - **Boiling Point.** Higher or lower, to the dollar, for two prizes before the kettle whistles at 50 seconds.
 - **Paper or Plastic.** Seven groceries come down the belt one at a time. Bag up to three of each and land the total inside a $2 window.
 - **Measure Up.** A hook runs up and down a tape measure marked in dollars. Lock it with the price between its jaws. You get two tries.
