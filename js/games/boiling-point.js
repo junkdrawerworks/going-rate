@@ -35,7 +35,7 @@ export default {
         const v = await Promise.race([pad.next(), whistled]);
         if (v === 'whistle') break;
         state = 'run'; guesses++;
-        if (v === it.price) { got.push(it); reveal(thing, it.price, true); state = 'wait'; sound.win(); s.say(`${money(v)}. That’s it exactly.`); break; }
+        if (v === it.price) { got.push(it); reveal(thing, it.price, true); state = 'wait'; sound.win(i > 0); s.say(`${money(v)}. ${i ? 'That’s both, and it never got to whistle.' : 'That’s it exactly.'}`); break; }
         if (v < it.price) lo = Math.max(lo, v + 1); else hi = Math.min(hi, v - 1);
         sound.tick(.2, v < it.price ? 3400 : 1500);
         s.say(`${v < it.price ? 'Higher' : 'Lower'} than ${money(v)}. ${lo === hi ? `It has to be ${money(lo)}.` : `Between ${money(lo)} and ${money(hi)}.`}`);

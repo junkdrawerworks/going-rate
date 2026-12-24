@@ -9,8 +9,13 @@ import { caller } from '../js/games/wrong-number.js';
 import { ride } from '../js/games/going-up.js';
 import { drip } from '../js/games/fill-er-up.js';
 import { load } from '../js/games/moving-day.js';
+import * as sound from '../js/sound.js';
 import { lineup, prices, current, begin, settle, part, bow, clear } from '../js/show.js';
 
+// A make-believe sound card, turned on, that writes down the pitch of every tone.
+const heard = [], still = { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, node = more => ({ connect: to => to, start() {}, stop() {}, gain: still, Q: {}, frequency: {}, ...more });
+globalThis.AudioContext = class { state = 'running'; currentTime = 0; sampleRate = 100; resume() { return Promise.resolve(); } suspend() { return Promise.resolve(); } createGain() { return node(); } createBiquadFilter() { return node(); } createBufferSource() { return node(); } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } createOscillator() { return node({ frequency: { ...still, setValueAtTime: v => heard.push(v) } }); } };
+sound.setEnabled(true);
 const num = t => Number((t || '').replace(/[^\d.]/g, ''));
 class Quick extends Stage {
   constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.fresh = false; this.dt = dt; this.gone = 0; this.items = []; this.said = []; this.told = []; this.odd = new Set(); }
@@ -145,14 +150,14 @@ const breath = () => new Promise(done => { waiting.push(done); channel.port2.pos
 // One game, played to its end: what it paid, and everything it said and showed.
 export async function play(id, seed, how, { dt = 1 / 60, eyes, ...opts } = {}) {
   const app = document.getElementById('app'); app.className = 'playing'; app.innerHTML = '<header class="bar"><a></a><h1>A game</h1></header><main id="set"></main>';
-  const settled = [], s = new Quick(id, seed, { ...opts, settle: r => { s.known = s.gone; settled.push(structuredClone({ ...r, items: r.items.map(i => ({ id: i.item.id, price: i.price })) })); } }, dt);
+  heard.length = 0; const settled = [], s = new Quick(id, seed, { ...opts, settle: r => { s.known = s.gone; settled.push(structuredClone({ ...r, items: r.items.map(i => ({ id: i.item.id, price: i.price })) })); } }, dt);
   s.player = players[id](s, seed, how); s.eyes = eyes;
   let over = null; const ran = game(id).play(s).then(r => { over = r; });
   for (let i = 0; !over; i++) { if (i > 5000) throw new Error(`${id} (${how}) never ended: ${s.said.at(-1)}`); s.look(); s.player(); await Promise.race([ran, breath()]); }
   s.close();
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
   const rnd = mulberry(seed), dealt = { gumdrop: () => deal(rnd, opts.price), 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
-  return { ...r, settled, said: s.said, told: s.told, shown: s.shown, ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+  return { ...r, settled, said: s.said, told: s.told, shown: s.shown, tune: heard.at(-2), ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
 }
 // What's wrong with the screen, by where everything on it has ended up. The page is as tall as the window, so what doesn't
 // fit isn't off the end of it: it's under the bar or the announcer, or on top of its neighbor. `still` is the picture that

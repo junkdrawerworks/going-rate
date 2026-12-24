@@ -37,7 +37,7 @@ export default {
       // What's in hand, for somebody deciding whether to leave it there.
       const pay = ['', '', '$250', 'the full $1,000'][g], hand = [pay, truck].filter(Boolean).join(' and ');
       const so = `${aloud(left)} to go. ${hand ? `That’s ${hand}${g === 3 ? '' : ' as it stands'}.` : 'One more squeeze, or leave it there.'}`;
-      return { left, g, to, so, result: { head, won: g > 1, items: [], cash: PAYS[g], score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g],
+      return { left, g, to, so, hand, result: { head, won: g > 1, items: [], cash: PAYS[g], score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g],
         line: `${g === 0 ? `${aloud(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${aloud(left)} short.`}${driving}` } };
     };
     for (let go = 0; go < 2; go++) {
@@ -64,9 +64,10 @@ export default {
       v = end; show(); await s.wait(calm() ? 900 : 250); pump.classList.remove('dripping');
       if (last) break;
     }
-    s.ctl.replaceChildren(); const { left, g, to, result } = outcome(v);
+    s.ctl.replaceChildren(); const { left, g, to, hand, result } = outcome(v);
+    if (g !== 1) pump.classList.add(g ? 'good' : 'bad');
     if (g > 1) sound.win(g === 3); else sound.lose();
-    s.say(g === 0 ? `${aloud(-left)} over. It’s on your shoes.${to}` : left === 0 ? `On the dot.${to}` : `${aloud(left)} short.${to}`);
+    s.say(g === 0 ? `${aloud(-left)} over. It’s on your shoes.${to}` : g === 3 ? `${left ? `${aloud(left)} short. Call that full.` : 'On the dot. That’s a full tank.'}${to}` : `${aloud(left)} short.${g === 2 ? ` That’s good for ${hand}.` : to}`);
     return s.finish('Hang up the hose', result);
   },
   record: g => g.best == null ? wins(g) : g.best ? `Closest: ${aloud(g.best)}` : 'Closest: on the dot',

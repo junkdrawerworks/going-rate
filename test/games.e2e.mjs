@@ -35,6 +35,10 @@ const HEADS = {
   'going-up': x => (x.won ? 'The roof' : 'Going down'), 'fill-er-up': (x, how, inShow) => ({ full: 'Full tank', near: 'Close enough', short: inShow ? 'A pickup' : 'Running low', over: inShow ? 'A hatchback' : 'Overfilled' })[how],
   'moving-day': (x, how) => ({ full: 'The whole lawn', over: 'Broken axle' })[how] || 'Off it goes',
 };
+// The last tune of each win is a win's, by the pitch it ends on: a short one, or the big one for the best there is. (An
+// auction can end on somebody else's lot, a gumball after the one that won, and Moving Day with the neighbors.)
+const SHORT_TUNE = 1047, BIG_TUNE = 1568;
+const TUNES = { 'high-water': x => x.score >= 15, 'boiling-point': x => x.items.length > 1, 'paper-or-plastic': () => false, 'measure-up': () => true, 'pecking-order': (x, how) => how === 1, 'wrong-number': () => true, 'going-up': () => true, 'fill-er-up': (x, how) => how === 'full' };
 const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
 // The games that take a while to show how it went. It counts before that, not after.
 const SLOW = ['paddle-up', 'high-water', 'measure-up', 'boiling-point', 'pecking-order', 'wrong-number', 'going-up', 'moving-day'];
@@ -64,7 +68,8 @@ const parts = [
         // Nothing's given twice, but for what was bagged twice: that's worth what the register says.
         assert.equal(x.items.length, want.n, `${what}: prizes`); if (id !== 'paper-or-plastic') assert.equal(new Set(x.items.map(i => i.id)).size, want.n);
         else if (x.won) { assert.equal(sum(x.items.map(i => i.price)), Number(x.line.match(/^\$([\d.]+)/)[1]), `${what}: not what the receipt says`); more ||= x.items.length > new Set(x.items.map(i => i.id)).size; } assert.equal(x.cash || 0, want.cash || 0, `${what}: cash`);
-        assert.equal(x.mark, want.mark, what); assert.equal(x.head, HEADS[id](x, how, inShow), what); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
+        assert.equal(x.mark, want.mark, what); assert.equal(x.head, HEADS[id](x, how, inShow), what);
+        if (!x.won) assert.ok(![SHORT_TUNE, BIG_TUNE].includes(x.tune), `${what}: a win's tune`); else if (TUNES[id] && !(id === 'boiling-point' && how === 1)) assert.equal(x.tune, TUNES[id](x, how) ? BIG_TUNE : SHORT_TUNE, `${what}: the tune`); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
         for (const i of x.items) assert.ok(x.dealt.some(y => y.id === i.id && y.price === i.price), `${what}: ${i.id} at ${i.price}`);
         if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);
         // Hens that were in the wrong order end up in the right one, and the prizes come cheapest first.
@@ -95,6 +100,10 @@ const parts = [
         if (id === 'boiling-point' && how === 0) assert.deepEqual(x.told, ['25 seconds left.', '10 seconds left.'], what);
         // What went on the truck is off the lawn, prices and all: everything, if the neighbors came. It fell out again if the axle went.
         if (id === 'moving-day') { const n = s => x.shown.split(s).length - 1, on = how === 'full' ? 6 : how === 'over' ? 6 : x.items.length; assert.equal(n('class="aboard"'), on, what); assert.equal(n('aria-pressed="true"'), on, what); assert.equal(n('$ ?'), 0, what); assert.equal(n('class="spill"'), +(how === 'over'), what); }
+        // The second prize isn't told like the first.
+        if (id === 'boiling-point') assert.equal(x.said.filter(t => /That’s it exactly\.$/.test(t)).length, Math.min(how, 1), what); if (id === 'boiling-point' && how === 2) assert.match(x.said.at(-1), /^\$\d+\. That’s both, /);
+        // How it ended is on the wheels, and in words: a full tank's a full tank, and what else pays says so.
+        if (id === 'fill-er-up') { assert.equal(x.shown.match(/class="pump *([^"]*)"/)[1], { full: 'good', near: 'good', short: '', over: 'bad' }[how], what); assert.match(x.said.at(-1), { full: /^(On the dot\. That’s a full tank|\d+ cents? short\. Call that full)\./, near: inShow ? / short\. That’s good for \$250 and a box truck\.$/ : / short\. That’s good for \$250\.$/, short: / short\.( That gets you a pickup\.)?$/, over: / over\./ }[how]); }
         // What's in hand after the first squeeze.
         if (id === 'fill-er-up' && how === 'near') assert.match(x.said.join(), inShow ? /\d cents to go\. That’s \$250 and a box truck as it stands\./ : /\d cents to go\. That’s \$250 as it stands\./);
         if (id === 'fill-er-up' && how === 'short') assert.match(x.said.join(), inShow ? /to go\. That’s a pickup as it stands\./ : /to go\. One more squeeze, or leave it there\./);

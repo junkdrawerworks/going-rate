@@ -14,7 +14,7 @@ const HARD = { 'pecking-order': [[0, 0], [1, 0]], gumdrop: [[14, 'right']] };
 // 'each' is one of everything at a price that never gets there, so the receipt has all seven lines.
 const HOWS = {
   'paddle-up': ['sharp', 'greedy'], gumdrop: ['right', 'wrong'], 'high-water': ['damp', 'wet'], 'boiling-point': [2, 0], 'paper-or-plastic': ['in', 'over', 'short', 'each'], 'measure-up': [1, 0],
-  'pecking-order': [0, 1], 'wrong-number': [2, 0], 'going-up': [[], [7, 8]], 'fill-er-up': ['near', 'over'], 'moving-day': ['full', 'some', 'over', 'some', 'over', 'full'],
+  'pecking-order': [0, 1], 'wrong-number': [2, 0], 'going-up': [[], [7, 8]], 'fill-er-up': ['near', 'over', 'full'], 'moving-day': ['full', 'some', 'over', 'some', 'over', 'full'],
 };
 const only = process.argv[2], sizes = process.argv[3]?.split(',') || SIZES, { base, phone, problems, close } = await site(), wrong = [];
 async function look(p, c, size) {
