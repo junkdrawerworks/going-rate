@@ -196,6 +196,11 @@ const parts = {
       for (const k of [3, 2, 1, 0]) await f.tap(...at[d[k]]); await p.waitForSelector('.last', { timeout: 9000 }); assert.equal(await cells(1), [...d].reverse().join('')); return;
     }
   },
+  async 'after a call you’re told which places were right'(p) {
+    await open(p, 'wrong-number'); const d = (await say(p)).match(/\d/g); for (const k of d) await p.keyboard.press(k); await said(p, /^Ringing…$/, 9000); await said(p, /One more call|got through/);
+    const lit = await p.locator('.calls li').first().locator('span').evaluateAll(a => a.map(x => [x.classList.contains('good'), x.getAttribute('aria-label'), x.textContent])), at = lit.flatMap(([ok], i) => (ok ? [['1st', '2nd', '3rd', '4th'][i]] : []));
+    assert.deepEqual(lit.map(x => x[1]), lit.map(([ok, , t]) => `${t}, ${ok ? 'right' : 'wrong'} place`)); if (at.length < 4) assert.equal(await say(p), `${at.length ? `The ${at.join(' and ')} ${at.length > 1 ? 'are' : 'is'} right.` : 'None in the right place.'} One more call.`);
+  },
   async 'the dial turns under a finger, too'(p, c) {
     const f = await hand(p, c), cells = () => p.locator('.calls li').first().locator('span').allTextContents().then(a => a.join('')), wheel = async () => num(((await p.locator('.wheel').getAttribute('transform')) || 'rotate(0').split(' ')[0]);
     for (;;) {

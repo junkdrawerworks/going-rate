@@ -28,7 +28,7 @@ const ENDINGS = {
 };
 const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
 // The games that take a while to show how it went. It counts before that, not after.
-const SLOW = ['high-water', 'measure-up', 'boiling-point', 'pecking-order', 'going-up', 'moving-day'];
+const SLOW = ['high-water', 'measure-up', 'boiling-point', 'pecking-order', 'wrong-number', 'going-up', 'moving-day'];
 const open = async p => { await p.goto(base); await p.waitForSelector('.hero'); };
 
 const parts = [
@@ -70,6 +70,8 @@ const parts = [
         if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
         // A near miss says how near.
         if (id === 'measure-up' && how === 0) { const [lo, hi] = [...x.said.filter(t => t.startsWith('Locked at')).at(-1).matchAll(/\$([\d,]+)/g)].map(m => num(m[1])), price = x.dealt[0].price, off = Math.max(lo - price, price - hi), told = x.said.at(-1).match(/You missed it by \$([\d,]+)\.$/); if (told) assert.equal(num(told[1]), off, what); else assert.match(x.said.at(-1), /right there\.$/); assert.equal(x.line.includes('missed'), !!told); }
+        // Everybody hears which digits were right, not only how many. The player's wrong calls have the first two the wrong way round.
+        if (id === 'wrong-number') { assert.deepEqual(x.said.filter(t => /One more call/.test(t)), how === 1 ? [] : ['The 3rd and 4th are right. One more call.']); assert.equal(x.said.at(-2), 'Ringing…'); assert.equal(x.shown.includes('class="hub got"'), how > 0); if (how) assert.equal(x.line, `Through on the ${how === 1 ? 'first' : 'second'} call.`); else assert.match(x.shown, /aria-label="\d, wrong place"/); }
         // The cat has the last word, and a loss says what each thing was off by: together, that's how deep it got.
         if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), how === 'dry' ? /^Dry as a bone\. It will never/ : /^Dry, with 2 inches to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
         // The kettle's time is said as well as drawn.

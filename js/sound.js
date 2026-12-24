@@ -40,6 +40,8 @@ export const tap = () => burst({ dur: .02, freq: 2000, q: 2, gain: .15 });
 export const tick = (gain = .12, freq = 4200) => burst({ dur: .015, freq, q: 5, gain });
 export const peg = (row = 4) => tone({ freq: 1750 - row * 115 + Math.random() * 250, dur: .06, type: 'triangle', gain: .05 });
 export const drop = () => tone({ freq: 1250 + Math.random() * 350, dur: .06, gain: .07, slide: .55 });
+// A cable letting go of a strand.
+export const twang = () => { tone({ freq: 220, dur: .5, type: 'sawtooth', gain: .07, slide: .55 }); tone({ freq: 660, dur: .3, type: 'triangle', gain: .08, slide: .5 }); burst({ dur: .03, freq: 2500, q: 2, gain: .2 }); };
 export const thunk = () => { tone({ freq: 140, dur: .14, type: 'triangle', gain: .25, slide: .6 }); burst({ dur: .04, freq: 900, q: 2, gain: .2 }); };
 export const ding = () => { tone({ freq: 1319, dur: .5, gain: .12 }); tone({ freq: 2637, dur: .35, gain: .05 }); };
 export const gavel = () => { burst({ dur: .06, freq: 1100, q: 3, gain: .5 }); burst({ dur: .06, freq: 1000, q: 3, gain: .4, at: .16 }); };
@@ -47,6 +49,9 @@ export const splash = () => burst({ dur: .5, freq: 700, q: .6, gain: .18, type: 
 // A little engine that coughs, and then the last of the water going up the hose.
 export const pump = () => { for (let i = 0; i < 9; i++) tone({ freq: 78 + (i % 2) * 14, dur: .09, type: 'square', gain: .05, slide: .7, at: i * .13 }); burst({ dur: 1.1, freq: 420, q: 3, gain: .08, type: 'lowpass', at: .15 }); [300, 240, 330].forEach((f, i) => tone({ freq: f, dur: .09, gain: .06, slide: 1.6, at: 1.1 + i * .1 })); };
 export const whistle = () => { tone({ freq: 1500, dur: 1.2, gain: .09, slide: 1.5 }); tone({ freq: 1520, dur: 1.2, gain: .07, slide: 1.52 }); };
+// A telephone at the other end of the line: two soft rings. And one that's in use.
+export const ring = () => [0, .32].forEach(at => { for (let i = 0; i < 6; i++) tone({ freq: i % 2 ? 480 : 440, dur: .06, gain: .06, at: at + i * .04 }); });
+export const busy = () => [0, .28].forEach(at => tone({ freq: 310, dur: .16, type: 'triangle', gain: .07, at }));
 export const cluck = () => { tone({ freq: 620, dur: .06, type: 'square', gain: .04, slide: .7 }); tone({ freq: 780, dur: .1, type: 'square', gain: .04, slide: .6, at: .09 }); };
 export function win(big = false) {
   const run = big ? [523, 659, 784, 1047, 784, 1047, 1319, 1568] : [523, 659, 784, 1047];

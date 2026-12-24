@@ -1,7 +1,7 @@
 // Wrong Number: the price is a four-digit extension on a rotary phone. You have the digits; dial them in the right order.
 import { pool, r, c, l, p, PAL } from '../items.js';
 import { pick, shuffle } from '../rng.js';
-import { card, reveal, money, h, wins } from '../stage.js';
+import { card, reveal, money, nth as place, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const CALLS = 2;
@@ -21,6 +21,8 @@ const STOP = 120, nth = d => d || 10;
 export const angle = d => 60 - 30 * (nth(d) - 1);
 export const turn = d => STOP - angle(d);
 export const clicks = (d, v) => Math.max(0, nth(d) - Math.floor(v / 30));
+// Which places are right, the way it's said: 'The 1st and 3rd are right.' Never three: that leaves one place for the fourth.
+export const heard = ok => { const at = ok.flatMap((x, i) => (x ? [place(i)] : [])); return at.length ? `The ${at.join(' and ')} ${at.length > 1 ? 'are' : 'is'} right.` : 'None in the right place.'; };
 export default {
   id: 'wrong-number', name: 'Wrong Number', hue: 'K', line: 'Dial the price',
   art: p('M10 34 Q10 16 50 16 Q90 16 90 34 L90 42 L72 42 L68 32 L32 32 L28 42 L10 42Z', PAL.R) + p('M26 44 L74 44 L88 90 L12 90Z', PAL.R) + c(50, 66, 19, PAL.W) + Array.from({ length: 10 }, (_, i) => { const a = angle(i) * Math.PI / 180; return c(Math.round(500 + 130 * Math.sin(a)) / 10, Math.round(660 - 130 * Math.cos(a)) / 10, 2.6, PAL.K); }).join('') + c(50, 66, 5, PAL.O),
@@ -32,7 +34,7 @@ export default {
     const holes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => { const a = angle(d) * Math.PI / 180; return [d, 100 + 68 * Math.sin(a), 100 - 68 * Math.cos(a)]; });
     s.set.replaceChildren(h(`<div class="phone">${card(it, { cls: 'side' })}<ol class="calls">${Array.from({ length: CALLS }, () => `<li>${'<span></span>'.repeat(4)}</li>`).join('')}</ol>
       <svg class="dial" viewBox="0 0 200 200" role="group" aria-label="Dial">${c(100, 100, 98, PAL.R)}${c(100, 100, 90, PAL.W)}${holes.map(([d, x, y]) => `<text x="${x}" y="${y + 7}" font-size="20" font-weight="800" text-anchor="middle" aria-hidden="true" class="num" fill="${mixed.includes(d) ? PAL.K : '#d9cdb4'}">${d}</text>`).join('')}
-      <g class="wheel"><path fill-rule="evenodd" fill="#2b171026" d="M100 10 a90 90 0 1 0 .01 0Z ${holes.map(([, x, y]) => `M${x} ${y - 16} a16 16 0 1 0 .01 0Z`).join(' ')}"/>${holes.map(([d, x, y]) => `<circle class="hole ${mixed.includes(d) ? '' : 'dead'}" cx="${x}" cy="${y}" r="16.500"/>`).join('')}</g>${c(100, 100, 34, PAL.O)}<text aria-hidden="true" x="100" y="107" font-size="19" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">$?</text>${l('M184 153 Q170 153 164 143', PAL.K, 9)}${l('M184 153 Q170 153 164 143', PAL.S, 5)}
+      <g class="wheel"><path fill-rule="evenodd" fill="#2b171026" d="M100 10 a90 90 0 1 0 .01 0Z ${holes.map(([, x, y]) => `M${x} ${y - 16} a16 16 0 1 0 .01 0Z`).join(' ')}"/>${holes.map(([d, x, y]) => `<circle class="hole ${mixed.includes(d) ? '' : 'dead'}" cx="${x}" cy="${y}" r="16.500"/>`).join('')}</g>${c(100, 100, 34, PAL.O)}<text aria-hidden="true" class="hub" x="100" y="107" font-size="19" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">$?</text>${l('M184 153 Q170 153 164 143', PAL.K, 9)}${l('M184 153 Q170 153 164 143', PAL.S, 5)}
       ${holes.map(([d, x, y]) => `<circle class="spot ${mixed.includes(d) ? '' : 'dead'}" data-d="${d}" cx="${x}" cy="${y}" r="15.800" ${mixed.includes(d) ? `tabindex="0" role="button" aria-label="${d}"` : ''}/>`).join('')}</svg></div>`));
     const dial = s.set.querySelector('.dial'), wheel = s.set.querySelector('.wheel'), calls = [...s.set.querySelectorAll('.calls li')];
     // The wheel turns under the fingers, so what's tapped is a ring of spots that stay where they are. A call's digits are
@@ -100,17 +102,21 @@ export default {
         cells[put].textContent = d; cells[put].classList.add('in'); put++; mark();
       }
       calls[n].classList.remove('live'); taken = null; s.ctl.replaceChildren();
-      const ok = hits(got, it.price);
-      for (let i = 0; i < 4; i++) { cells[i].classList.remove('next'); cells[i].classList.add(ok[i] ? 'good' : 'bad'); if (ok[i]) sound.ding(); else sound.thunk(); await s.wait(260); }
-      if (ok.every(Boolean)) {
-        reveal(s.set, it.price, true); sound.win(true); s.say(`${money(it.price)}. You got through.`);
-        return s.finish('Hang up', { won: true, items: [it], score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: `Through on call ${n + 1}.` });
+      const ok = hits(got, it.price), through = ok.every(Boolean);
+      const result = through ? { won: true, items: [it], score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: `Through on the ${n < 1 ? 'first' : 'second'} call.` }
+        : n === CALLS - 1 ? { won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` } : null;
+      if (result) s.settle(result);
+      s.say('Ringing…'); sound.ring(); await s.wait(1300);
+      for (let i = 0; i < 4; i++) { cells[i].classList.remove('next'); cells[i].classList.add(ok[i] ? 'good' : 'bad'); cells[i].setAttribute('role', 'img'); cells[i].setAttribute('aria-label', `${got[i]}, ${ok[i] ? 'right' : 'wrong'} place`); if (ok[i]) sound.ding(); else sound.thunk(); await s.wait(260); }
+      if (through) {
+        const hub = dial.querySelector('.hub'); hub.textContent = money(it.price); hub.classList.add('got');
+        reveal(s.set, it.price, true); sound.win(true); s.say(`Hello? ${money(it.price)}. You got through.`);
+        return s.finish('Hang up', result);
       }
-      const k = ok.filter(Boolean).length;
-      if (!n) say(`${k ? `${k} in the right place` : 'None in the right place'}. One more call.`);
+      if (!result) { sound.busy(); say(`${heard(ok)} One more call.`); continue; }
+      reveal(s.set, it.price, false); sound.lose(); s.say(`Wrong number. It was ${money(it.price)}.`);
+      return s.finish('Hang up', result);
     }
-    reveal(s.set, it.price, false); sound.lose(); s.say(`Wrong number. It was ${money(it.price)}.`);
-    return s.finish('Hang up', { won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` });
   },
   record: g => wins(g) + (g.best == null ? '' : `, best in ${g.best}`),
 };
