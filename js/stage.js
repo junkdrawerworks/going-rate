@@ -22,7 +22,7 @@ const NEW = 350, SHORT = 200; // ms: how long a control is new for, and the shor
 
 export const tag = (text, cls = '') => `<span class="tag ${cls}"><b>${text}</b></span>`;
 export const card = (it, { price = null, cls = '', blurb = true } = {}) => `<figure class="prize ${cls}" data-id="${it.item.id}">
-  <div class="plinth">${picture(it.item)}${tag(price == null ? '$ ?' : money(price), price == null ? 'blank' : '')}</div>
+  <div class="plinth"><div class="disc">${picture(it.item)}${tag(price == null ? '$ ?' : money(price), price == null ? 'blank' : '')}</div></div>
   <figcaption><b>${it.item.name}</b>${blurb ? `<span>${it.item.blurb}</span>` : ''}</figcaption></figure>`;
 export function reveal(el, price, good) {
   const g = el.querySelector('.tag');
@@ -135,19 +135,21 @@ export class Stage {
     if (beside) { const row = h('<div class="row n2"></div>'); row.append(beside, b); this.show(row); } else this.show(b);
     return b;
   }
-  // A number pad. next() gives the next number entered.
+  // A number pad. next() gives the next number entered. In between it's dimmed and stays where it is, until something else
+  // is put up in its place.
   keypad(digits, action = 'Guess') {
     const el = h(`<div class="pad"><output class="entry" aria-label="Your price">$<span></span></output>
-      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, action].map(k => `<button type="button" class="key ${typeof k === 'number' ? '' : k === action ? 'go' : 'del'}" ${k === '⌫' ? 'aria-label="Delete"' : ''}>${k}</button>`).join('')}</div></div>`);
+      <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0, action].map(k => `<button type="button" class="key ${k === 0 ? 'nil' : typeof k === 'number' ? '' : k === action ? 'go' : 'del'}" ${k === '⌫' ? 'aria-label="Delete"' : ''}>${k}</button>`).join('')}</div></div>`);
     const show = el.querySelector('span');
+    const keys = el.querySelectorAll('.key'), idle = on => { el.classList.toggle('idle', on); keys.forEach(b => b.setAttribute('aria-disabled', on)); };
     let text = '', waiting = null, tabbed = false; // tabbed: a key of the pad has the focus, and it got there by keyboard
     const put = k => {
       if (!waiting) return;
-      if (k === 'go') { if (!+text) return; const v = +text, w = waiting; text = ''; waiting = null; show.textContent = ''; el.classList.add('idle'); w(v); return; }
+      if (k === 'go') { if (!+text) return; const v = +text, w = waiting; text = ''; waiting = null; show.textContent = ''; idle(true); w(v); return; }
       if (k === 'del') text = text.slice(0, -1); else if (text.length < digits && !(text === '' && k === '0')) text += k;
       sound.tick(); show.textContent = text;
     };
-    el.querySelectorAll('.key').forEach(b => this.listen(b, 'click', () => put(b.classList.contains('go') ? 'go' : b.classList.contains('del') ? 'del' : b.textContent)));
+    keys.forEach(b => this.listen(b, 'click', () => put(b.classList.contains('go') ? 'go' : b.classList.contains('del') ? 'del' : b.textContent)));
     this.listen(el, 'focusin', () => { tabbed = last.key; });
     this.listen(window, 'keydown', ev => {
       if (!el.isConnected || ev.ctrlKey || ev.metaKey) return;
@@ -155,6 +157,6 @@ export class Stage {
       if (/^\d$/.test(ev.key)) put(ev.key); else if (ev.key === 'Backspace') put('del'); else if (ev.key === 'Enter' && (!on || (el.contains(on) && !tabbed))) { ev.preventDefault(); put('go'); }
     });
     this.ctl.replaceChildren(el); this.up = this.clock();
-    return { el, next: () => new Promise(done => { waiting = done; el.classList.remove('idle'); }), stop() { waiting = null; } };
+    return { el, next: () => new Promise(done => { waiting = done; idle(false); }), stop() { waiting = null; text = show.textContent = ''; idle(true); } };
   }
 }

@@ -15,12 +15,12 @@ export default {
   async play(s) {
     const things = s.draw(3, ['handy']);
     const Y = v => 214 - v * 6.8; // inches to the drawing's height
-    s.set.replaceChildren(h(`<div class="basement"><svg viewBox="0 0 340 236" class="scene" aria-hidden="true"><rect width="340" height="236" fill="#d9b98a"/>${[0, 1, 2, 3, 4].map(i => l(`M0 ${24 + i * 46} H340`, '#c7a472', 1.500)).join('')}
+    s.set.replaceChildren(h(`<div class="basement"><div class="view"><svg viewBox="0 0 340 236" class="scene" aria-hidden="true"><rect width="340" height="236" fill="#d9b98a"/>${[0, 1, 2, 3, 4].map(i => l(`M0 ${24 + i * 46} H340`, '#c7a472', 1.500)).join('')}
       <rect x="28" y="20" width="58" height="32" rx="3" fill="${PAL.L}"/><path d="M57 20 V52" stroke="${PAL.B}" stroke-width="3"/>${l('M300 0 V60 H340', PAL.S, 11)}${l('M300 62 v10', PAL.T, 5)}
       <rect y="214" width="340" height="22" fill="${PAL.D}"/>${r(132, 160, 92, 54, PAL.S, 5)}${c(178, 187, 17, PAL.D)}${c(178, 187, 13, PAL.L)}${r(144, 124, 68, 36, '#c98645', 2)}${l('M144 138 H212 M172 124 v14 h12 v-14', PAL.B, 1.5)}${r(154, 78, 48, 46, PAL.G, 4)}${l('M166 78 q12 -14 24 0', PAL.K, 4)}
       <g class="perch" transform="translate(178 78)">${cat}</g>
       <g class="water"><path d="M-40 0 Q-20 -9 0 0 T40 0 T80 0 T120 0 T160 0 T200 0 T240 0 T280 0 T320 0 T360 0 T400 0 V260 H-40Z" fill="#1f7f78c8"/></g>
-      ${[5, 10, 15, 20].map(v => `<path d="M0 ${Y(v)} h12" stroke="${PAL.K}" stroke-width="2.5"/><text x="16" y="${Y(v) + 5}" font-size="14" font-weight="800" fill="${PAL.K}">${v}″</text>`).join('')}</svg><div class="thing"></div></div>`));
+      ${[5, 10, 15, 20].map(v => `<path d="M0 ${Y(v)} h12" stroke="${PAL.K}" stroke-width="2.5"/><text x="16" y="${Y(v) + 5}" fill="${PAL.K}">${v}″</text>`).join('')}</svg></div><div class="thing"></div></div>`));
     const water = s.set.querySelector('.water'), perch = s.set.querySelector('.perch'), slot = s.set.querySelector('.thing');
     let deep = 0; const put = v => water.setAttribute('transform', `translate(0 ${Y(v)})`); put(0);
     for (let i = 0; i < 3; i++) {
@@ -34,7 +34,6 @@ export default {
       if (result) s.settle(result);
       reveal(slot, it.price, Math.abs(guess - it.price) <= 5);
       const off = Math.abs(guess - it.price);
-      s.ctl.replaceChildren();
       s.say(off <= 1 ? `${money(it.price)}! ${off ? 'Within a dollar' : 'On the nose'}. The pump’s running.` : `You said ${money(guess)}. It’s ${money(it.price)}, so ${off} inches.`);
       if (off <= 1) sound.ding(); else sound.splash();
       await s.glide(was, Math.min(deep, 23), .5 + Math.min(2, off * .09), put);

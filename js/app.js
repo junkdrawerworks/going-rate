@@ -75,7 +75,7 @@ function garage() {
 const rules = g => `<ol class="rules">${g.rules.map(r => `<li>${r}</li>`).join('')}</ol>`;
 function titleCard(g, { over = '', action = 'Play', then, head = '', foot = '' }) {
   const seen = store.get().games[g.id];
-  screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}${rules(g)}${foot}<button type="button" class="btn big main" id="play">${action}</button></main>`, 'card');
+  screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})"><div class="who">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}</div><div class="how">${rules(g)}${foot}<button type="button" class="btn big main" id="play">${action}</button></div></main>`, 'card');
   document.getElementById('play').onclick = () => { sound.tap(); then(); };
 }
 // Plays a game. settle(r) is told what came of it as soon as that's known, before the last button (Stage.finish), and

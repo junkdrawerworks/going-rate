@@ -1,0 +1,41 @@
+// Whether every game fits every screen, at every moment of it:  node test/fit.e2e.mjs [game] [sizes]  (needs Playwright)
+// ALL=1 lists what's wrong without failing, and SEED=n deals different prizes.
+// test/quick.mjs plays each game to a few of its ends, and looks at the screen each time it changes.
+import assert from 'node:assert/strict';
+import { site } from './site.mjs';
+
+const SIZES = ['390x844', '360x640', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed'];
+// The notch and the bar at the bottom of an iPhone, on the home screen: top, right, bottom, left.
+const EDGES = { 390: [47, 0, 34, 0], 375: [50, 0, 34, 0], 844: [0, 47, 21, 47] };
+const HOWS = {
+  'paddle-up': ['sharp', 'greedy'], gumdrop: ['right', 'wrong'], 'high-water': ['damp', 'wet'], 'boiling-point': [2, 0], 'paper-or-plastic': ['in', 'over', 'short'], 'measure-up': [1, 0],
+  'pecking-order': [0, 1], 'wrong-number': [2, 0], 'going-up': [[], [7, 8]], 'fill-er-up': ['near', 'over'], 'moving-day': ['full', 'some', 'over', 'some', 'over', 'full'],
+};
+const only = process.argv[2], sizes = process.argv[3]?.split(',') || SIZES, { base, phone, problems, close } = await site(), wrong = [];
+async function look(p, c, size) {
+  const [width, height] = size.match(/\d+/g).map(Number);
+  if (size.includes('installed')) { const [top, right, bottom, left] = EDGES[width]; await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } }); }
+  await p.goto(base); await p.waitForSelector('.hero'); await p.evaluate(() => document.fonts.ready);
+  for (const [id, hows] of Object.entries(HOWS)) if (!only || id === only) for (const [i, how] of hows.entries()) {
+    const odd = await p.evaluate(async ([id, seed, how]) => { const { play, eyes } = await import('/test/quick.mjs'); return (await play(id, seed, how, { eyes: eyes(), show: seed % 2 > 0, grade: id === 'moving-day' ? seed % 4 : undefined, dt: 1 / 20 })).odd; }, [id, i + 3 + (+process.env.SEED || 0), how]);
+    wrong.push(...odd.map(x => `${size}, ${id}, ${how}: ${x}`));
+  }
+}
+// The cards: Play is on the screen without scrolling, on a game's own card and on one in a show.
+async function cards(p, c, size) {
+  const kept = d => p.evaluate(d => localStorage.setItem('going-rate.v1', JSON.stringify(d)), d), low = async (what, sel) => {
+    const [over, wide, small] = await p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].map(x => x.getBoundingClientRect()); return [Math.max(...b.map(x => x.bottom)) - innerHeight, document.documentElement.scrollWidth - innerWidth, Math.min(...b.map(x => x.height))]; }, sel);
+    if (over > 0 || wide > 0 || small < 43.5) wrong.push(`${size}, ${what}: ${sel} is ${over} under the screen, ${wide} too wide or ${small} high`);
+  };
+  const show = (seed, at, more) => ({ seed, today: '', at, total: 12000, marks: Array(at).fill('🟩'), prizes: [], grade: 1, playing: '', left: 'paper-or-plastic', over: at > 4, filed: true, ...more });
+  await p.goto(base); await p.waitForSelector('.hero');
+  await kept({ games: Object.fromEntries(Object.keys(HOWS).map(id => [id, { plays: 9, wins: 4, best: 3 }])) });
+  for (const id of Object.keys(HOWS)) { await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await low(id, '#play'); }
+  for (const [i, seed] of ['a', 'b', 'c', 'd', 'd'].entries()) { await p.goto(`${base}#garage`); await kept({ other: show(seed, i) }); await p.goto(`${base}#show`); await p.waitForSelector('.strip'); await low(`part ${i + 1} of a show`, '#play'); }
+}
+try {
+  const turns = [...sizes], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { await look(p, c, size); if (!only) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
+  await Promise.all([lane(), lane(), lane(), lane()]);
+  if (process.env.ALL) { console.log(wrong.join('\n')); wrong.length = 0; } assert.deepEqual(wrong, []); assert.deepEqual(problems, []);
+} finally { await close(); }
+console.log('all good');

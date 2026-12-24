@@ -27,8 +27,8 @@ export async function site() {
     p.on('requestfailed', r => problems.push(`failed: ${r.url()}`));
     p.on('request', r => { if (!r.url().startsWith(base) && !r.url().startsWith('data:')) problems.push(`left the site: ${r.url()}`); });
   };
-  const phone = async (fn, { size = TALL, fast = 10, hasTouch = true } = {}) => {
-    const c = await browser.newContext({ viewport: size, hasTouch, serviceWorkers: 'block' });
+  const phone = async (fn, { size = TALL, fast = 10, hasTouch = true, calm = false } = {}) => {
+    const c = await browser.newContext({ viewport: size, hasTouch, serviceWorkers: 'block', reducedMotion: calm ? 'reduce' : 'no-preference' });
     await c.addInitScript(f => { globalThis.GOING_RATE_FAST = f; }, fast);
     c.on('page', watch);
     try { return await fn(await c.newPage(), c); } finally { await c.close(); }
@@ -44,7 +44,7 @@ export async function playOn(p, stop) {
   for (const end = Date.now() + 45000; Date.now() < end;) {
     if (await p.locator(stop).count()) return;
     const now = await p.evaluate(() => {
-      const q = s => document.querySelector(s), live = [...document.querySelectorAll('.ctl button:not([disabled])')];
+      const q = s => document.querySelector(s), live = [...document.querySelectorAll('.ctl button:not([disabled], .idle *)')];
       const over = [document.documentElement.scrollWidth - innerWidth, q('.stage') ? document.documentElement.scrollHeight - innerHeight : 0];
       return { over, pad: !!q('.pad:not(.idle)'), three: !!q('.g-boiling-point'), hold: !!q('.hold'), pick: !!q('.pickme:not([disabled])'), phone: [...document.querySelectorAll('.spot:not(.dead)')].map(x => x.dataset.d), hen: !!q('.perches') && !!q('.ctl button[disabled]'), dialling: !!q('.calls .live'), lawn: !!q('.lawn') && !q('.lawn [aria-pressed=true]'), buttons: live.length, say: q('.say')?.textContent || '' };
     });

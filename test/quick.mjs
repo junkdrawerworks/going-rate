@@ -12,7 +12,7 @@ import { lineup, prices, current, begin, settle, part, bow, clear } from '../js/
 
 const num = t => Number((t || '').replace(/[^\d.]/g, ''));
 class Quick extends Stage {
-  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.dt = dt; this.gone = 0; this.items = []; this.said = []; }
+  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.dt = dt; this.gone = 0; this.items = []; this.said = []; this.odd = new Set(); }
   draw(...a) { const d = super.draw(...a); if (this.items.length + d.length > 8) this.items = []; this.items.push(...d); return d; }
   say(text) { super.say(text); if (text) this.said.push(text); }
   finish(...a) {
@@ -22,8 +22,14 @@ class Quick extends Stage {
   }
   clock() { return this.gone * 1000; } // the game's own seconds, however fast it's played
   wait(ms) { this.gone += ms / 1000; return Promise.resolve(); }
-  async loop(fn) { for (let sum = 0, n = 0; ;) { this.player?.(); sum += this.dt; this.gone += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
+  async loop(fn) { for (let sum = 0, n = 0; ;) { this.look(); this.player?.(); sum += this.dt; this.gone += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
   q(sel) { return this.root.querySelector(sel); }
+  // Has a look at the screen each time it's changed, and notes what doesn't fit.
+  look() {
+    const now = [this.line, this.ctl, this.set].map(e => e.innerHTML).join().replace(/(transform|style)="[^"]*"/g, '');
+    if (!this.eyes || now === this.seen) return;
+    this.seen = now; for (const x of this.eyes(this)) if (this.odd.size < 5) this.odd.add(`${x} | "${this.line.textContent}"`);
+  }
   button(text) { return [...this.ctl.querySelectorAll('button:not([disabled])')].find(b => !text || b.textContent.includes(text)); }
 }
 const point = (el, type) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true }));
@@ -133,16 +139,53 @@ const players = {
 const channel = new MessageChannel(), waiting = []; channel.port1.onmessage = () => waiting.shift()?.();
 const breath = () => new Promise(done => { waiting.push(done); channel.port2.postMessage(0); });
 // One game, played to its end: what it paid, and everything it said and showed.
-export async function play(id, seed, how, { dt = 1 / 60, ...opts } = {}) {
+export async function play(id, seed, how, { dt = 1 / 60, eyes, ...opts } = {}) {
   const app = document.getElementById('app'); app.className = 'playing'; app.innerHTML = '<header class="bar"><a></a><h1>A game</h1></header><main id="set"></main>';
   const settled = [], s = new Quick(id, seed, { ...opts, settle: r => settled.push(structuredClone({ ...r, items: r.items.map(i => ({ id: i.item.id, price: i.price })) })) }, dt);
-  s.player = players[id](s, seed, how);
+  s.player = players[id](s, seed, how); s.eyes = eyes;
   let over = null; const ran = game(id).play(s).then(r => { over = r; });
-  for (let i = 0; !over; i++) { if (i > 5000) throw new Error(`${id} (${how}) never ended: ${s.said.at(-1)}`); s.player(); await Promise.race([ran, breath()]); }
+  for (let i = 0; !over; i++) { if (i > 5000) throw new Error(`${id} (${how}) never ended: ${s.said.at(-1)}`); s.look(); s.player(); await Promise.race([ran, breath()]); }
   s.close();
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
   const rnd = mulberry(seed), dealt = { 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
-  return { ...r, settled, said: s.said, shown: s.shown, spills: s.spills, dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+  return { ...r, settled, said: s.said, shown: s.shown, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+}
+// What's wrong with the screen, by where everything on it has ended up. The page is as tall as the window, so what doesn't
+// fit isn't off the end of it: it's under the bar or the announcer, or on top of its neighbor. `still` is the picture that
+// has to stay where it is while the announcer talks about it.
+const STILL = '.scene, .hob > svg, .dial, .ask, .wheels';
+export function eyes() {
+  const tops = {};
+  return s => {
+    for (const a of document.getAnimations()) if (a.effect.getComputedTiming().endTime < 1e6) a.finish();
+    const out = [], box = e => e.getBoundingClientRect(), name = e => `${e.tagName.toLowerCase()}.${(e.getAttribute('class') || '').split(' ')[0]}`, px = Math.round;
+    const e = document.documentElement, set = box(s.set), bar = box(document.querySelector('.bar')), W = innerWidth, H = innerHeight;
+    if (e.scrollWidth > W || e.scrollHeight > H) out.push(`the page is ${e.scrollWidth} x ${e.scrollHeight}`);
+    if (set.top < bar.bottom - 1 || (box(s.line).top < bar.bottom - 1)) out.push('something is under the bar');
+    if (s.line.scrollHeight > s.line.clientHeight + 1) out.push('the announcer’s line is cut');
+    // Everything on the set is on it, and inside whatever it's part of.
+    for (const x of s.set.querySelectorAll('*')) {
+      if (x.ownerSVGElement || x.closest('.paddles svg, .gone, .broke, .split, .cable, .car, .steam')) continue;
+      const b = box(x); if (!b.width || !b.height || getComputedStyle(x).display === 'inline') continue;
+      if (b.top < set.top - 1 || b.bottom > set.bottom + 1 || b.left < -1 || b.right > W + 1) out.push(`${name(x)} is off the set: ${px(b.top)} to ${px(b.bottom)}, and the set is ${px(set.top)} to ${px(set.bottom)}${b.left < -1 || b.right > W + 1 ? `; ${px(b.left)} to ${px(b.right)} across` : ''}`);
+      else if (!x.closest('.disc .tag, .look .tag, .receipt ol') && x.parentElement !== s.set) { const a = box(x.parentElement); if (b.top < a.top - 1.5 || b.bottom > a.bottom + 1.5) out.push(`${name(x)} sticks out of ${name(x.parentElement)}: ${px(b.top)} to ${px(b.bottom)}, not ${px(a.top)} to ${px(a.bottom)}`); }
+    }
+    // Everything to press is on the screen with nothing over it, and big enough.
+    for (const x of s.root.querySelectorAll('.ctl button, .pickme, .spot:not(.dead), .lawn button, .perches button')) {
+      const b = box(x), dial = x.matches('.spot'), low = dial ? (W > H ? 42 : 35) : 44;
+      if (b.top < 0 || b.bottom > H + .5 || b.left < 0 || b.right > W) { out.push(`${name(x)} "${x.textContent}" is off the screen: ${px(b.top)} to ${px(b.bottom)}`); continue; }
+      if (Math.min(b.width, b.height) < low - .5) out.push(`${name(x)} "${x.textContent}" is ${px(b.width)} x ${px(b.height)}`);
+      for (const y of [b.top + 6, b.bottom - 6]) if (!x.disabled && !x.contains(document.elementFromPoint(b.left + b.width / 2, y))) out.push(`${name(x)} "${x.textContent}" is under something`);
+    }
+    // Words over words.
+    const words = [...s.set.querySelectorAll('p, figcaption b, figcaption span, .tag, .goal, li > b, button > b')].filter(x => box(x).height && !x.closest('.paddles')).map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), trim = b.height * .15; return [x, { left: b.left, right: b.right, top: b.top + trim, bottom: b.bottom - trim }]; });
+    words.forEach(([x, a], i) => { for (const [y, b] of words.slice(i + 1)) if (!x.contains(y) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`${name(x)} "${x.textContent}" is over ${name(y)} "${y.textContent}"`); });
+    // The picture stays put for as long as it's about the same thing.
+    const on = s.set.querySelector(STILL); if (on) { const what = s.set.querySelector('.prize')?.dataset.id, y = box(on).top; tops[what] ??= y; if (Math.abs(y - tops[what]) > .5) out.push(`${name(on)} jumped from ${px(tops[what])} to ${px(y)}`); }
+    // Print you can read.
+    for (const x of s.set.querySelectorAll('.scene text, .shaft li, .cups text')) { const k = x.ownerSVGElement ? x.getScreenCTM().a : 1, size = parseFloat(getComputedStyle(x).fontSize) * k; if (size < (x.closest('.cups') ? 9 : 11.95)) { out.push(`${name(x)} "${x.textContent}" is ${size.toFixed(1)} px`); break; } }
+    return out;
+  };
 }
 // Shows one after another, kept as the app keeps them, with a tally of its own to check against. Each result is handed in
 // twice, as a second tab might, and counts once.

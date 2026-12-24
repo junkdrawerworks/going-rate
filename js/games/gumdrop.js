@@ -70,7 +70,7 @@ export default {
     const pay = [...CUPS]; let cash = 0, got = 0;
     s.set.replaceChildren(h(`<svg class="machine" viewBox="-14 -30 ${W + 28} ${H + 44}"><rect x="-14" y="-6" width="${W + 28}" height="${H + 20}" rx="26" fill="${PAL.R}"/><rect x="60" y="-28" width="200" height="30" rx="10" fill="${PAL.K}"/>
       <rect x="0" y="6" width="${W}" height="${H - 2}" rx="16" fill="#e3f1ea"/><path d="M14 30 Q18 18 34 18 L80 18" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/>
-      ${PEGS.map(([x, y]) => c(x, y, PEG, PAL.B)).join('')}<g class="cups">${CUPS.map((v, i) => `<g><rect x="${i * DIV + 1.500}" y="${CUP_TOP}" width="${DIV - 3}" height="${H - CUP_TOP + 1}" rx="5" fill="${i % 2 ? PAL.M : PAL.O}"/><text x="${(i + .5) * DIV}" y="${H - 20}" font-size="13" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">$${v}</text></g>`).join('')}</g>
+      ${PEGS.map(([x, y]) => c(x, y, PEG, PAL.B)).join('')}<g class="cups">${CUPS.map((v, i) => `<g><rect x="${i * DIV + 1.500}" y="${CUP_TOP}" width="${DIV - 3}" height="${H - CUP_TOP + 1}" rx="5" fill="${i % 2 ? PAL.M : PAL.O}"/><text x="${(i + .5) * DIV}" y="${H - 20}" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">$${v}</text></g>`).join('')}</g>
       <text class="till" x="160" y="-7" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.M}">$0</text><g class="balls"></g><g class="aim"><path d="M0 34 l-6 -9 h12Z" fill="${PAL.K}"/><circle cy="14" r="${R}"/></g></svg>`));
     const svg = s.set.firstElementChild, aim = svg.querySelector('.aim'), cups = [...svg.querySelectorAll('.cups g')], layer = svg.querySelector('.balls');
     let x = W / 2;
@@ -108,7 +108,7 @@ export default {
       got = pay[k]; cash += got; pay[k] *= 2; sound.ding();
       svg.querySelector('.till').textContent = money(cash);
       cups[k].querySelector('text').textContent = `$${pay[k]}`; cups[k].classList.add('hit');
-      if (pay[k] >= 1000) cups[k].querySelector('text').setAttribute('font-size', 11);
+      if (pay[k] >= 1000) cups[k].querySelector('text').classList.add('rich');
       if (n === balls - 1) break;
       s.say(`${money(got)}. That cup pays ${money(pay[k])} now.`);
       await s.wait(1100);

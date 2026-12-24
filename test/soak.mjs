@@ -72,7 +72,7 @@ async function play({ id, habit, fps, n, seed }) {
       if (habit === 'slides off' && R() < .4) { later(80, () => up(x, Math.max(5, y - 200), 1)); return; }
       later(ms, () => up(x, y, 1));
       if (habit === 'twice' || R() < .05) { const gap = ms + 60 + R() * 120; later(gap, () => down(x, y, 1)); later(gap + 60, () => up(x, y, 1)); }
-      const o = habit === 'two fingers' && R() < .5 && any(all('.ctl button:not([disabled]), .pickme, .spot:not(.dead), .lawn button').filter(seen));
+      const o = habit === 'two fingers' && R() < .5 && any(all('.ctl button:not([disabled], .idle *), .pickme, .spot:not(.dead), .lawn button').filter(seen));
       if (o) { const [a, b] = somewhere(o); down(a, b, 2); later(30 + R() * 120, () => up(a, b, 2)); }
     };
     while (true) {
@@ -80,7 +80,7 @@ async function play({ id, habit, fps, n, seed }) {
       if (q('#again')) { out.played++; break; }
       if (!q('.stage')) { wrong('the game went away'); break; }
       // Something to press, or something happening.
-      const live = all('.ctl button:not([disabled]), .pickme:not([disabled])').some(seen) || ((q('.calls .live') || (q('.perches, .lawn') && q('.ctl button'))) && q('.say').textContent);
+      const live = all('.ctl button:not([disabled], .idle *), .pickme:not([disabled])').some(seen) || ((q('.calls .live') || (q('.perches, .lawn') && q('.ctl button'))) && q('.say').textContent);
       if (changed() || live || V.hidden) last = V.t;
       out.quietest = Math.max(out.quietest, V.t - last);
       if (V.t - last > 4000) { wrong('nothing to press and nothing happening for 4 seconds'); break; }
@@ -100,7 +100,7 @@ async function play({ id, habit, fps, n, seed }) {
       }
       if (habit === 'looks away' && R() < .15) { V.hidden = true; till = V.t + 500 + R() * 20000; if (R() < .5) dispatchEvent(new Event('blur')); document.dispatchEvent(new Event('visibilitychange')); continue; }
       const say = q('.say').textContent, m = say.match(/Between \$(\d+) and \$(\d+)/), keys = habit === 'keys'; if (m) [lo, hi] = [+m[1], +m[2]]; if (say.startsWith('And this one')) [lo, hi] = [80, 999];
-      const big = q('.ctl .hold'), buttons = all('.ctl button:not([disabled])');
+      const big = q('.ctl .hold'), buttons = all('.ctl button:not([disabled], .idle *)');
       if (q('.pad:not(.idle)')) {
         const v = q('.g-boiling-point') ? (R() < .75 ? (lo + hi) >> 1 : 1 + Math.floor(R() * 999)) : 10 + Math.floor(R() * 60); let d = 0;
         for (const c of String(v)) later(d += 60, () => (keys ? key(c) : all('.key').find(k => k.textContent === c)?.click())); later(d + 80, () => (keys ? key('Enter') : q('.key.go')?.click())); next = V.t + d + 300 + R() * 1500;

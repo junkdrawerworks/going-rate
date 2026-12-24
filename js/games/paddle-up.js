@@ -29,7 +29,7 @@ export default {
     for (let i = 0; i < 3; i++) {
       const it = lots[i], limits = crowd.map(() => nerve(it.price, s.rnd));
       const start = Math.max(1, Math.round(it.price * (.22 + s.rnd() * .25))), rate = .15 + s.rnd() * .07;
-      s.set.replaceChildren(h(`<div class="lot"><p class="lot-n">Lot ${i + 1} of 3</p>${card(it)}<p class="ask" aria-live="off">${money(start)}</p>
+      s.set.replaceChildren(h(`<div class="lot"><p class="lot-n">Lot ${i + 1} of 3</p>${card(it)}<p class="whose">The bidding</p><p class="ask" aria-live="off">${money(start)}</p>
         <ol class="paddles">${['You', ...crowd].map((n, j) => `<li class="${j ? 'up' : ''}">${paddle(j ? 12 + j * 7 : 7, PAL[HUES[j]])}<b>${n}</b><i></i></li>`).join('')}</ol></div>`));
       const ask = s.set.querySelector('.ask'), seats = [...s.set.querySelectorAll('.paddles li')], bids = [null, null, null, null];
       s.say(`Bidding opens at ${money(start)}. ${i ? 'Hold to get in.' : holdTo('get in')}`);
@@ -57,7 +57,7 @@ export default {
         });
       } while (slipped);
       s.ctl.replaceChildren();
-      ask.textContent = `Your bid: ${money(bids[0])}`;
+      s.set.querySelector('.whose').textContent = 'Your bid'; ask.textContent = money(bids[0]);
       s.say('Going once. Going twice…');
       await s.wait(1300);
       sound.gavel();

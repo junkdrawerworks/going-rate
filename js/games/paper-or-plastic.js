@@ -20,7 +20,7 @@ export default {
     let total = 0, count = 0; const took = [];
     for (let i = 0; i < STOPS; i++) {
       const it = belt[i];
-      slot.innerHTML = `<div class="rolling">${picture(it.item)}${tag('$ ?', 'blank')}<b>${it.item.name}</b></div>`;
+      slot.innerHTML = `<div class="rolling"><b>${it.item.name}</b><span>${it.item.blurb}</span><div class="look">${picture(it.item)}${tag('$ ?', 'blank')}</div></div>`;
       s.say(`${i === STOPS - 1 ? 'Last thing on the belt' : `${STOPS - i} things left on the belt`}. How many go in the bag?`);
       const n = await s.choose([['Pass', 0, 'plain'], ['1', 1], ['2', 2], ['3', 3]]);
       slot.querySelector('.tag').outerHTML = tag(cents(it.price), 'flip');
