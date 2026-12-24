@@ -22,7 +22,7 @@ const ENDINGS = {
   'wrong-number': [[1, /got through/, { n: 1, mark: '🟩' }], [2, /got through/, { n: 1, mark: '🟨' }], [0, /Wrong number/, { n: 0, mark: '🟥' }]],
   'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /cab fare/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟥', won: false }]],
   'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟩' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟨' }], ['over', /on your shoes/, { n: 0, cash: 0, mark: '🟥' }]],
-  'moving-day': [['full', /neighbors|it fits/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['over', /the axle/, { n: 0, mark: '🟥' }]],
+  'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟨' })], ['over', /the axle/, { n: 0, mark: '🟥' }]],
 };
 const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
 const open = async p => { await p.goto(base); await p.waitForSelector('.hero'); };

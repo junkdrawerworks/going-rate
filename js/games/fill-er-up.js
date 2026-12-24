@@ -1,6 +1,6 @@
 // Fill ’Er Up: hold the pump and stop on the dollar. Two squeezes, and the hose always drips a little.
 import { r, c, l, p, PAL } from '../items.js';
-import { cents, h, holdTo } from '../stage.js';
+import { aloud, cents, h, holdTo } from '../stage.js';
 import * as sound from '../sound.js';
 
 // Dollars a second, t seconds into a squeeze: a trickle that opens right up.
@@ -11,8 +11,9 @@ export const grade = left => left < 0 ? 0 : left <= .1 ? 3 : left <= 1 ? 2 : 1;
 export const TRUCKS = [['a hatchback', .35], ['a pickup', .5], ['a box truck', .65], ['an eighteen-wheeler', .8]];
 export default {
   id: 'fill-er-up', name: 'Fill ’Er Up', hue: 'R', line: 'Stop the pump on the dollar',
-  art: r(18, 10, 44, 80, PAL.R, 5) + r(24, 18, 32, 20, PAL.W) + `<text x="40" y="33" font-size="13" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">20.00</text>` + r(12, 88, 56, 5, PAL.K) + c(40, 60, 11, PAL.M) + l('M62 30 Q78 28 76 50 V72 Q76 82 84 80 Q92 78 90 62 L86 40', PAL.K, 5) + p('M80 30 L94 26 L94 40 L84 44Z', PAL.D),
+  art: r(18, 10, 44, 80, PAL.R, 5) + r(24, 18, 32, 20, PAL.W) + `<text x="40" y="32" font-size="10" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">20.00</text>` + r(12, 88, 56, 5, PAL.K) + c(40, 60, 11, PAL.M) + l('M62 30 Q78 28 76 50 V72 Q76 82 84 80 Q92 78 90 62 L86 40', PAL.K, 5) + p('M80 30 L94 26 L94 40 L84 44Z', PAL.D),
   rules: ['Hold the button to pump, and let go to stop. It starts slow and opens up.', 'Get as close to the number on the sign as you can without a cent over. The nozzle drips a bit after you let go.', 'You have two squeezes. Within ten cents fills the tank: $1,000. Within a dollar is $250.'],
+  showRule: 'The closer you stop, the bigger the truck you get for the last part.',
   flow, drip, grade,
   async play(s) {
     // Both squeezes' drips are rolled now, so today's pump is the same pump for everyone.
@@ -23,7 +24,7 @@ export default {
     const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / 3.199).toFixed(3); }; show();
     for (let go = 0; go < 2; go++) {
       let on = false, t = 0, clicks = 0, slipped, answer;
-      s.say(go ? `${cents(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
+      s.say(go ? `${aloud(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
       const start = () => { on = true; slipped = false; pump.classList.add('running'); s.say(''); answer(true); }, stop = () => { on = false; };
       if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.press(leave, () => answer(false)); s.hold('Hold to top it off', start, stop, { beside: leave }); }
       // A tap on the first one isn't a squeeze: the pump goes back to nothing. A short second one is a real top-up.
@@ -42,9 +43,9 @@ export default {
     s.ctl.replaceChildren();
     const left = Math.round((goal - v) * 100) / 100, g = grade(left), cash = [0, 0, 250, 1000][g];
     if (g > 1) sound.win(g === 3); else sound.lose();
-    const to = s.opts.show ? ` That gets you ${TRUCKS[g][0]}.` : '';
-    s.say(g === 0 ? `${cents(-left)} over. It’s on your shoes.${to}` : left === 0 ? `On the dot.${to}` : `${cents(left)} short.${to}`);
-    return s.finish('Hang up the hose', { won: g > 1, items: [], cash, score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g], line: g === 0 ? `${cents(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${cents(left)} short.` });
+    const [to, driving] = s.opts.show ? [` That gets you ${TRUCKS[g][0]}.`, ` You’re driving ${TRUCKS[g][0]}.`] : ['', ''];
+    s.say(g === 0 ? `${aloud(-left)} over. It’s on your shoes.${to}` : left === 0 ? `On the dot.${to}` : `${aloud(left)} short.${to}`);
+    return s.finish('Hang up the hose', { won: g > 1, items: [], cash, score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g], line: `${g === 0 ? `${aloud(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${aloud(left)} short.`}${driving}` });
   },
-  record: g => g.best == null ? '' : `Closest: ${cents(g.best)}`,
+  record: g => g.best == null ? '' : g.best ? `Closest: ${aloud(g.best)}` : 'Closest: on the dot',
 };

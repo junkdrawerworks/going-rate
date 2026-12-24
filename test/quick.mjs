@@ -123,14 +123,14 @@ const players = {
       if (after >= goal + { full: go === 1 ? -2 : -.08, near: -.7, short: -8, over: 1 }[how]) point(b, 'pointerup');
     };
   },
-  // full: at least 90% of the limit. some: the cheapest thing. over: the lot.
+  // full: at least 90% of the limit. best: as much as will fit. some: the cheapest thing. over: the lot.
   'moving-day'(s, seed, how) {
     let done = false;
     return () => {
       if (done || !s.q('.lawn')) { s.button()?.click(); return; }
       const rows = [...s.root.querySelectorAll('.lawn button')], six = rows.map(r => s.items.find(i => i.item.name === r.querySelector('b').textContent).price), limit = num(s.q('.goal b').textContent);
       const sum = m => six.reduce((a, v, k) => a + (m >> k & 1 ? v : 0), 0), masks = Array.from({ length: 63 }, (_, m) => m + 1);
-      const m = how === 'full' ? masks.find(m => load(sum(m), limit) === 'full') || 1 : how === 'over' ? 63 : masks.filter(m => !(m & m - 1)).sort((a, b) => sum(a) - sum(b))[0];
+      const m = how === 'full' ? masks.find(m => load(sum(m), limit) === 'full') || 1 : how === 'over' ? 63 : how === 'best' ? masks.filter(m => sum(m) <= limit).sort((a, b) => sum(b) - sum(a))[0] : masks.filter(m => !(m & m - 1)).sort((a, b) => sum(a) - sum(b))[0];
       rows.forEach((r, k) => { if (m >> k & 1) r.click(); }); done = true;
     };
   },
@@ -180,6 +180,7 @@ export function eyes() {
     // Words over words.
     const words = [...s.set.querySelectorAll('p, figcaption b, figcaption span, .tag, .goal, li > b, button > b')].filter(x => box(x).height && !x.closest('.paddles')).map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), trim = b.height * .15; return [x, { left: b.left, right: b.right, top: b.top + trim, bottom: b.bottom - trim }]; });
     words.forEach(([x, a], i) => { for (const [y, b] of words.slice(i + 1)) if (!x.contains(y) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`${name(x)} "${x.textContent}" is over ${name(y)} "${y.textContent}"`); });
+    const head = s.set.querySelector('.move .goal'); if (head && H > W && W >= 390 && box(head).height > 36) out.push('the heading takes two lines');
     // The picture stays put for as long as it's about the same thing.
     const on = s.set.querySelector(STILL); if (on) { const what = s.set.querySelector('.prize')?.dataset.id, y = box(on).top; tops[what] ??= y; if (Math.abs(y - tops[what]) > .5) out.push(`${name(on)} jumped from ${px(tops[what])} to ${px(y)}`); }
     // Print you can read.

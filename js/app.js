@@ -138,8 +138,8 @@ function elsewhere(s) {
 function nextPart(s) {
   const { game: g } = part(s), slot = slotOf(s);
   titleCard(g, {
-    over: whole(s.total), action: s.at ? 'Next up' : 'Start the show', head: strip(s) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''),
-    foot: s.at ? '' : `<p class="note">${s.today ? 'One go a day. ' : ''}Walk out in the middle of a game and you lose that part.</p>`,
+    over: whole(s.total), action: s.at ? 'Play' : 'Start the show', head: strip(s) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''),
+    foot: g.showRule ? `<p class="note">${g.showRule}</p>` : s.at ? '' : `<p class="note">${s.today ? 'One go a day. ' : ''}Walk out in the middle of a game and you lose that part.</p>`,
     then: async () => {
       const now = current(slot, s);
       // Another tab has taken the show further. (If it's only that a new day's show is up, that's the one that starts.)

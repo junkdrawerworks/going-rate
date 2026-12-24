@@ -10,37 +10,49 @@ export function limitFor(prices, share) {
 }
 // 'over', 'fine', or 'full' (at least 90% of the limit, which brings the rest of the lawn along).
 export const load = (total, limit) => total > limit ? 'over' : total >= limit * .9 ? 'full' : 'fine';
-const truck = `<svg class="truck" viewBox="0 0 220 110" aria-hidden="true">${r(4, 10, 144, 76, PAL.W, 4)}${r(4, 56, 144, 9, PAL.O, 0)}${r(4, 65, 144, 6, PAL.M, 0)}<text x="76" y="42" font-size="18" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">GOING, GONE</text>${p('M150 34 L188 34 L206 60 L214 62 L214 86 L150 86Z', PAL.T)}${p('M160 41 L184 41 L196 60 L160 60Z', PAL.L)}${r(0, 84, 216, 6, PAL.K)}${c(40, 90, 15, PAL.K)}${c(40, 90, 7, PAL.S)}${c(178, 90, 15, PAL.K)}${c(178, 90, 7, PAL.S)}</svg>`;
+// The most that can be loaded without going over.
+export const best = (prices, limit) => { let top = 0; for (let m = 1; m < 1 << prices.length; m++) { const t = prices.reduce((a, v, k) => a + (m >> k & 1 ? v : 0), 0); if (t <= limit && t > top) top = t; } return top; };
+
+const wheels = (q, ...xs) => xs.map(x => c(x, 105 - q, q, PAL.K) + c(x, 105 - q, q * .47, PAL.S)).join('');
+const lettering = (x, y) => `<text x="${x}" y="${y}" font-size="18" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">GOING, GONE</text>`;
+// What the pump got you, smallest first, as in TRUCKS.
+const DRAWN = [
+  p('M28 84 V60 L46 32 H118 L146 58 L184 63 Q194 65 194 76 V84Z', PAL.O) + r(28, 70, 166, 5, PAL.M, 0) + p('M55 39 H80 V58 H42Z', PAL.L) + p('M86 39 H115 L135 58 H86Z', PAL.L) + r(186, 66, 8, 6, PAL.W, 1) + r(22, 82, 176, 6, PAL.K) + wheels(15, 62, 160),
+  r(8, 50, 98, 36, PAL.M, 3) + r(4, 47, 104, 6, PAL.K) + p('M102 86 V28 H146 L168 54 L202 59 Q210 61 210 70 V86Z', PAL.M) + p('M111 36 H142 L157 54 H111Z', PAL.L) + r(8, 66, 202, 7, PAL.O, 0) + r(202, 61, 8, 6, PAL.W, 1) + r(2, 84, 212, 6, PAL.K) + wheels(15, 46, 174),
+  r(4, 10, 144, 76, PAL.W, 4) + r(4, 56, 144, 9, PAL.O, 0) + r(4, 65, 144, 6, PAL.M, 0) + lettering(76, 42) + p('M150 34 L188 34 L206 60 L214 62 L214 86 L150 86Z', PAL.T) + p('M160 41 L184 41 L196 60 L160 60Z', PAL.L) + r(0, 84, 216, 6, PAL.K) + wheels(15, 40, 178),
+  r(2, 18, 152, 64, PAL.W, 3) + r(2, 58, 152, 8, PAL.O, 0) + r(2, 66, 152, 5, PAL.M, 0) + lettering(78, 46) + r(158, 12, 5, 40, PAL.S, 2) + p('M160 84 V34 H188 L194 56 L214 60 Q218 61 218 68 V84Z', PAL.R) + p('M168 41 H184 L189 57 H168Z', PAL.L) + r(0, 81, 219, 5, PAL.K) + wheels(10, 14, 36, 142, 164, 204),
+];
+const truck = g => `<svg class="truck" viewBox="0 0 220 110" aria-hidden="true">${DRAWN[g]}</svg>`;
 export default {
   id: 'moving-day', name: 'Moving Day', hue: 'T', line: 'Load the truck, mind the limit',
   art: r(2, 24, 62, 46, PAL.W, 3) + r(2, 52, 62, 7, PAL.O, 0) + p('M66 38 L84 38 L94 54 L98 56 L98 70 L66 70Z', PAL.T) + p('M71 43 L82 43 L89 54 L71 54Z', PAL.L) + r(0, 69, 99, 5, PAL.K) + c(20, 77, 10, PAL.K) + c(20, 77, 4, PAL.S) + c(80, 77, 10, PAL.K) + c(80, 77, 4, PAL.S),
   rules: ['Six prizes on the lawn, no prices, and a truck that can only take so many dollars’ worth.', 'Tap what you want loaded, then drive off. Stay under the limit and everything on the truck is yours.', 'Go over and the axle breaks: you lose the lot. Load at least 90% of the limit and the neighbors bring over whatever you left behind.'],
-  limitFor, load,
+  limitFor, load, best,
   async play(s) {
     const six = [...s.draw(3, ['grand'], { gap: 1.1 }), ...s.draw(3, ['good'])].sort((a, b) => a.item.name < b.item.name ? -1 : 1);
-    const [name, share] = TRUCKS[s.opts.grade ?? 1 + Math.floor(s.rnd() * 3)], limit = limitFor(six.map(i => i.price), share);
-    s.set.replaceChildren(h(`<div class="move"><p class="goal">Today it’s ${name}. Limit <b>${money(limit)}</b></p><div class="lawn">${six.map(it => `<button type="button" aria-pressed="false">${picture(it.item)}<b>${it.item.name}</b>${tag('$ ?', 'blank')}</button>`).join('')}</div><div class="road">${truck}</div></div>`));
+    const g = s.opts.grade ?? 1 + Math.floor(s.rnd() * 3), [name, share] = TRUCKS[g], limit = limitFor(six.map(i => i.price), share);
+    s.set.replaceChildren(h(`<div class="move"><p class="goal ${g === 3 ? 'long' : ''}">${s.opts.show ? `You got the ${name.slice(name.indexOf(' ') + 1)}` : `Today it’s ${name}`}. Limit <b>${money(limit)}</b></p><div class="lawn">${six.map(it => `<button type="button" aria-pressed="false">${picture(it.item)}<b>${it.item.name}</b>${tag('$ ?', 'blank')}</button>`).join('')}</div><div class="road">${truck(g)}</div></div>`));
     const els = [...s.set.querySelectorAll('.lawn button')], on = new Set(); let open = true;
     els.forEach((el, i) => s.listen(el, 'click', () => { if (!open) return; on.has(i) ? on.delete(i) : on.add(i); el.setAttribute('aria-pressed', on.has(i)); sound.thunk(); go.disabled = !on.size; go.textContent = on.size ? `Drive off with ${on.size}` : 'Load something'; }));
     s.say('Tap a prize to load it, and again to take it off.');
     const go = h('<button type="button" class="btn big main" disabled>Load something</button>'); s.ctl.replaceChildren(go);
     await new Promise(done => s.listen(go, 'click', done));
     open = false; s.ctl.replaceChildren(); sound.tap();
-    const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i)), all = mine.reduce((a, it) => a + it.price, 0), w = load(all, limit);
-    const result = { won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : Math.round(all / limit * 100), mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? 'A full truck, and the neighbors brought the rest.' : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck.` };
+    const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i)), all = mine.reduce((a, it) => a + it.price, 0), w = load(all, limit), packed = w === 'fine' && all === best(six.map(it => it.price), limit);
+    const result = { won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : Math.round(all / limit * 100), mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? 'A full truck, and the neighbors brought the rest.' : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck${packed ? ', and nothing else would have fit' : ''}.` };
     s.settle(result);
     let total = 0;
     s.say('Let’s see what that comes to.');
     for (const i of [...on].sort((a, b) => six[a].price - six[b].price)) {
       await s.wait(950); total += six[i].price; els[i].querySelector('.tag').outerHTML = tag(money(six[i].price), 'flip'); sound.ding();
-      goal.innerHTML = `<b>${money(total)}</b> of ${money(limit)}`; goal.classList.toggle('bad', total > limit);
+      goal.classList.remove('long'); goal.innerHTML = `<b>${money(total)}</b> of ${money(limit)}`; goal.classList.toggle('bad', total > limit);
     }
     await s.wait(800);
     const van = s.set.querySelector('.truck');
     els.forEach((el, i) => { if (!on.has(i)) el.querySelector('.tag').outerHTML = tag(money(six[i].price), 'flip'); });
     van.classList.add(w === 'over' ? 'broke' : 'gone');
     if (w === 'over') sound.lose(); else sound.win(w === 'full');
-    s.say(w === 'over' ? `${money(total - limit)} too much. That was the axle.` : w === 'full' ? (on.size === 6 ? 'Everything on the lawn, and it fits.' : 'Packed to the doors, so here come the neighbors with the rest of it.') : `${money(limit - total)} of room left. Off it goes.`);
+    s.say(w === 'over' ? `${money(total - limit)} too much. That was the axle.` : w === 'full' ? 'Packed to the doors, so here come the neighbors with the rest of it.' : packed ? 'Nothing else on that lawn would have fit. Nicely packed.' : `${money(limit - total)} of room left. Off it goes.`);
     await s.wait(900); return s.finish(w === 'over' ? 'Call a tow' : 'Wave goodbye', result);
   },
   record: g => g.best == null ? '' : `Fullest truck: ${g.best}%`,

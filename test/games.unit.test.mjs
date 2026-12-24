@@ -12,9 +12,9 @@ import { placed, flock } from '../js/games/pecking-order.js';
 import { extension, hits, caller } from '../js/games/wrong-number.js';
 import { ride, TOP, WRONG } from '../js/games/going-up.js';
 import { flow, drip, grade } from '../js/games/fill-er-up.js';
-import { limitFor, load } from '../js/games/moving-day.js';
+import { limitFor, load, best } from '../js/games/moving-day.js';
 import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
-import { Stage } from '../js/stage.js';
+import { Stage, aloud } from '../js/stage.js';
 
 const seeds = (n, f) => { for (let i = 0; i < n; i++) f(mulberry(i * 7919 + 1), i); };
 
@@ -76,6 +76,10 @@ test('Moving Day: something always fits, and the edges are right', () => {
   seeds(500, rnd => { const p = draw(rnd, 6, ['good', 'grand']).map(i => i.price); for (const s of [.35, .5, .65, .8]) assert.ok(limitFor(p, s) >= Math.min(...p)); });
   assert.deepEqual([1000, 1001, 900, 899].map(t => load(t, 1000)), ['full', 'over', 'full', 'fine']);
 });
+test('Moving Day: the most that fits', () => {
+  assert.equal(best([500, 400, 300], 750), 700); assert.equal(best([500, 400, 300], 900), 900); assert.equal(best([500, 400, 300], 299), 0); assert.equal(best([500, 400, 300], 5000), 1200);
+});
+test('small change is said in cents', () => assert.deepEqual([.19, .01, 0, .995, 1, 1.3, 15.840000000000002, 32].map(aloud), ['19 cents', '1 cent', '0 cents', '$1', '$1', '$1.30', '$15.84', '$32']));
 test('a show: same seed, same show; five parts; the pump picks the truck', () => {
   assert.deepEqual(lineup('day 2026-12-24'), lineup('day 2026-12-24'));
   const seen = new Set();
