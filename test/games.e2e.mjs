@@ -81,6 +81,14 @@ const parts = [
       assert.equal(five.length, 5); assert.deepEqual(four, five.slice(0, 4)); assert.deepEqual(one, five.slice(0, 1));
     }
   }],
+  // Twenty shows end to end without a reload, a few parts walked out of, and nothing is lost, doubled or left over.
+  [async p => {
+    await open(p); await quick(p, 'season', 20); const s = await saved(p), n = o => Object.values(o).reduce((a, b) => a + b, 0);
+    const { shows, haul, cash, prizes, plays, best, walked } = await p.evaluate(() => globalThis.SEASON);
+    assert.equal(shows, 20); assert.equal(s.shows, shows); assert.equal(s.bestShow, best); assert.ok(Math.abs(s.haul - haul) < .005); assert.equal(s.cash, cash);
+    assert.equal(n(s.garage), prizes); assert.equal(sum(Object.values(s.games).map(g => g.plays)), plays); assert.equal(plays + walked, 100); assert.ok(walked > 5);
+    assert.equal(s.streak, 0); assert.equal(s.today, null); assert.deepEqual([s.other.playing, s.other.left, s.other.over, s.other.filed], ['', '', true, true]);
+  }],
 ];
 try {
   await Promise.all(parts.map(([fn, opts]) => phone(fn, opts)));

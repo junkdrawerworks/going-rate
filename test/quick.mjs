@@ -8,7 +8,7 @@ import { caller } from '../js/games/wrong-number.js';
 import { ride } from '../js/games/going-up.js';
 import { drip } from '../js/games/fill-er-up.js';
 import { load } from '../js/games/moving-day.js';
-import { lineup, prices } from '../js/show.js';
+import { lineup, prices, current, begin, settle, part, bow, clear } from '../js/show.js';
 
 const num = t => Number((t || '').replace(/[^\d.]/g, ''));
 class Quick extends Stage {
@@ -141,6 +141,25 @@ export async function play(id, seed, how, { dt = 1 / 60, ...opts } = {}) {
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
   const rnd = mulberry(seed), dealt = { 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
   return { ...r, settled, said: s.said, shown: s.shown, spills: s.spills, dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+}
+// Shows one after another, kept as the app keeps them, with a tally of its own to check against. Each result is handed in
+// twice, as a second tab might, and counts once.
+export async function season(n) {
+  const T = globalThis.SEASON = { shows: 0, haul: 0, cash: 0, prizes: 0, plays: 0, best: 0, walked: 0 }, rnd = mulberry(9);
+  const hows = { 'paddle-up': ['sharp', 'first'], gumdrop: ['right', 'wrong'], 'high-water': ['dry', 'wet'], 'boiling-point': [2, 1, 0], 'paper-or-plastic': ['in', 'over'], 'measure-up': [1, 0], 'pecking-order': [1, 2, 0], 'wrong-number': [1, 2, 0], 'going-up': [[], [1, 2]], 'fill-er-up': ['full', 'near', 'short', 'over'], 'moving-day': ['full', 'some', 'over'] };
+  for (let i = 0; i < n; i++) {
+    clear(); let s = current('other'), total = 0;
+    while (!s.over) {
+      const { id, seed } = part(s), how = hows[id][Math.floor(rnd() * hows[id].length)], go = begin(s, `${i} ${s.at}`), left = rnd() < .12;
+      const r = left ? null : await play(id, seed, how, { show: true, price: prices(s.seed), grade: id === 'moving-day' ? s.grade : undefined });
+      const paid = r && { ...r, items: r.items.map(x => ({ item: { id: x.id }, price: x.price })) };
+      s = settle(go, paid); if (settle(go, paid)) throw new Error('settled twice');
+      if (!r) { T.walked++; continue; }
+      const got = r.items.reduce((a, x) => a + x.price, 0) + (r.cash || 0); total += got; T.haul += got; T.cash += r.cash || 0; T.prizes += r.items.length; T.plays++;
+    }
+    if (Math.abs(total - s.total) > .005 || s.marks.length !== 5) throw new Error(`show ${i} came to ${s.total}, not ${total}`);
+    bow(s); T.shows++; T.best = Math.max(T.best, s.total);
+  }
 }
 // A whole show for a seed, with Math.random and the screen's speed as they may be on somebody else's phone.
 const plain = { 'paddle-up': 'greedy', gumdrop: 'right', 'high-water': 'damp', 'boiling-point': 1, 'paper-or-plastic': 'in', 'measure-up': 0, 'pecking-order': 2, 'wrong-number': 2, 'going-up': [3], 'fill-er-up': 'near', 'moving-day': 'some' };

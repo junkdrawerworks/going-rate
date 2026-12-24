@@ -44,7 +44,7 @@ export default {
         limits.forEach((m, j) => { if (bids[j + 1] == null && at >= m) drop(j + 1); });
         if (!up && bids[0] == null) drop(0);
         // Once you're out, the rest of the room settles quickly.
-        if (bids[0] != null) { limits.forEach((m, j) => { if (bids[j + 1] == null) drop(j + 1); }); return true; }
+        if (bids[0] != null) { for (const j of [1, 2, 3]) if (bids[j] == null) drop(j); return true; }
         return at > it.price * 2.2 && (drop(0), true);
       });
       s.ctl.replaceChildren();

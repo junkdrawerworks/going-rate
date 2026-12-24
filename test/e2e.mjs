@@ -1,8 +1,8 @@
 // Uses the app in Chromium through the real page:  node test/e2e.mjs  (needs Playwright)
 // Plays every game to its end and a whole show, on phones of two sizes, and checks that it opens offline.
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { readFile, readdir } from 'node:fs/promises';
+import { join, extname, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { pw, root, TYPES, TALL, SHORT, site, saved, playOn } from './site.mjs';
@@ -196,6 +196,9 @@ await games;
 // index.html; the first 8 hex of the sha1 of those).
 const sw = await readFile(join(root, 'sw.js'), 'utf8');
 const shell = [...sw.match(/SHELL = \[([^\]]*)\]/)[1].replace(/\/\/.*/g, '').matchAll(/'([^']*)'/g)].map(m => m[1]);
+// Everything in these folders is in the list, or it wouldn't open offline.
+const inside = async dir => (await readdir(join(root, dir), { withFileTypes: true, recursive: true })).filter(f => f.isFile()).map(f => relative(root, join(f.parentPath, f.name)));
+assert.deepEqual([...await inside('js'), ...await inside('css'), ...await inside('fonts')].filter(f => /\.(js|css|woff2)$/.test(f) && !shell.includes(f)), [], 'left out of the offline copy: run node tools/sw-files.mjs');
 const all = createHash('sha1');
 for (const f of shell) all.update(createHash('sha1').update(await readFile(join(root, f.endsWith('/') ? f + 'index.html' : f))).digest());
 const files = all.digest('hex').slice(0, 8);
