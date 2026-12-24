@@ -60,7 +60,9 @@ export function settle({ slot, seed, game: id, id: go }, r) {
   });
 }
 // The closing card has been up, and has said what there was to say.
-export const bow = s => store.update(d => { const t = d[slotOf(s)]; if (t?.seed === s.seed) t.left = ''; });
+export const bow = s => store.update(d => { const t = d[slotOf(s)]; if (t?.seed === s.seed) { t.left = ''; t.bowed = true; } });
+// Another show makes way for a new one.
+export const clear = () => store.update(d => { d.other = null; });
 // A show that's over goes on the record, once.
 function file(d, s) {
   if (!s.over || s.filed) return;

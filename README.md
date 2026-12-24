@@ -28,7 +28,7 @@ Today's show is the same for everyone and you get one go a day. Another show is 
 3. **Fill 'Er Up**, the gas pump. How close you stop decides how big a truck you get.
 4. **Moving Day**, where you load that truck.
 
-Nobody is sent home early. Everything you win goes in the garage, which has a place for all 88 prizes. Leave today's show in the middle of a game and you lose that part, and the show carries on from the next one.
+Nobody is sent home early. Everything you win goes in the garage, which has a place for all 88 prizes. Leave either show in the middle of a game and you lose that part, and the show carries on from the next one. Leave between games, or close the page, and it's waiting where you left it: today's until midnight, the other for as long as you like.
 
 ## The games
 

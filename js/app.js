@@ -4,7 +4,7 @@ import { ITEMS, byId, picture, usual } from './items.js';
 import { Stage, h, money, tag } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, current, moved, begin, settle, bow, slotOf, part, shareText } from './show.js';
+import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, shareText } from './show.js';
 
 const app = document.getElementById('app');
 const icon = g => `<svg viewBox="0 0 100 100" aria-hidden="true">${g.art}</svg>`;
@@ -24,20 +24,26 @@ const redraw = () => { const y = scrollY; again?.(); scrollTo(0, y); };
 
 // ---- the floor
 const gone = s => (s.left ? `You walked out of ${game(s.left).name}, so that part’s gone.` : '');
+const sofar = t => (t.left ? `${gone(t)} Part ${t.at + 1} of 5 is next,` : `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''},`) + ` with ${whole(t.total)} so far.`;
 function todayLine() {
   const t = current('today'), d = store.day();
   if (!t.at && !t.playing) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
   if (t.over) return [title(t), `${gone(t) || t.marks.join('')} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
-  if (t.left) return [title(t), `${gone(t)} Part ${t.at + 1} of 5 is next, with ${whole(t.total)} so far.`, 'Back to it'];
-  return [title(t), `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''}, with ${whole(t.total)} so far.`, 'Back to it'];
+  return [title(t), sofar(t), 'Back to it'];
+}
+// Another show, if there's one under way, or one that's over with its closing card still to come.
+function otherLine() {
+  const t = store.get().other;
+  return t && (t.over ? `${gone(t) || t.marks.join('')} You took home ${whole(t.total)}. See how it went.` : sofar(t));
 }
 function floor() {
-  const d = store.get(), own = ITEMS.filter(i => d.garage[i.id]).length, [a, b, c] = todayLine();
+  if (store.get().other?.bowed) clear();
+  const d = store.get(), other = otherLine(), own = ITEMS.filter(i => d.garage[i.id]).length, [a, b, c] = todayLine();
   const streak = d.streak > 1 && d.lastDay >= store.dayBefore(store.day()) ? `<em>${d.streak} days in a row</em>` : '';
   screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M${-20} ${40 + i * 20} H${250 - i * 20} Q${330 - i * 20} ${40 + i * 20} ${330 - i * 20} ${120 + i * 1} V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
       <h1 class="logo"><span>Going</span><span>Rate</span></h1><p>Eleven games about what things cost, and a whole show made of them.</p></header>
     <main><section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
-      <a class="ticket" href="#show"><h2>Another show</h2><p>A new one every time. Play as many as you like.</p></a></section>
+      <div class="ticket other"><a href="#show"><h2>Another show</h2><p>${other || 'A new one every time. Play as many as you like.'}</p></a>${other ? '<button type="button" class="btn plain" id="new">Start a new one</button>' : ''}</div></section>
     <a class="haul" href="#garage"><span><b>${whole(d.haul)}</b> won so far</span><span>The garage: ${own} of ${ITEMS.length} ›</span></a>
     <h2 class="aisle">Or play one by itself</h2>
     <nav class="games" aria-label="The games">${GAMES.map(g => `<a href="#${g.id}" class="g-${g.id}" style="--hue:var(--${g.hue})"><span class="art">${icon(g)}</span><b>${g.name}</b><span class="line">${g.line}</span>${d.games[g.id] ? `<i>${g.record(d.games[g.id])}</i>` : ''}</a>`).join('')}</nav></main>
@@ -45,6 +51,7 @@ function floor() {
       <p class="note">The brands are made up. The prices are about what things like these cost in the US in late 2026, and they move a little from one show to the next. Nothing here costs money or pays any.</p>
       <p><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> <span aria-hidden="true">·</span> <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></footer>`, 'floor');
   document.getElementById('sound').onclick = ev => { sound.setEnabled(!sound.enabled()); ev.target.textContent = `Sound: ${sound.enabled() ? 'on' : 'off'}`; };
+  if (other) document.getElementById('new').onclick = () => { clear(); go('#show'); };
   again = floor;
 }
 
@@ -145,7 +152,7 @@ function curtain(s) {
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p></main>`, 'card');
   sound.win(true); bow(s);
   const more = document.getElementById('more'), share = document.getElementById('share');
-  if (more) more.onclick = () => { store.update(d => { d.other = null; }); onward('other'); };
+  if (more) more.onclick = () => { clear(); onward('other'); };
   if (share) share.onclick = async () => {
     const text = shareText(s), told = document.querySelector('.told');
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (err) { if (err.name === 'AbortError') return; }

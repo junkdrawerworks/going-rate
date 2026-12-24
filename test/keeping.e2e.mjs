@@ -95,6 +95,32 @@ const parts = {
     const s = await saved(p); assert.equal(s.shows, 7); assert.equal(s.streak, 7); assert.equal(s.lastDay, '2026-12-24'); assert.equal(s.bestShow, 5200);
     assert.match(await text(p, '.ticket.today p'), /^Five games/); assert.match(await text(p, '.ticket.today h2'), /7 days in a row/);
   },
+  async 'another show carries on after a reload, on a card or in the middle of a game'(p) {
+    await p.goto(`${base}#show`); await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); await now(p, '#play');
+    const s = (await saved(p)).other, strip = await p.locator('.strip').innerHTML();
+    await p.reload(); await now(p, '#play'); assert.equal(await p.locator('.strip').innerHTML(), strip); assert.deepEqual((await saved(p)).other, s);
+    await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /^You’re on part 2 of 5, with \$[\d,]+ so far\.$/);
+    assert.equal(await p.locator('.ticket.other a button').count(), 0);
+    await p.click('.ticket.other a'); await p.click('#play'); await now(p, '.stage'); await p.reload(); await now(p, '#play');
+    assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 3 of 5'); assert.match(await text(p, '.gone'), /^You walked out of /);
+    await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /^You walked out of .+ Part 3 of 5 is next, with /); await p.click('.ticket.other a');
+    for (let i = 2; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
+    await now(p, '.curtain'); assert.equal((await saved(p)).shows, 1);
+    await p.reload(); await now(p, '.curtain'); const t = await saved(p); assert.equal(t.shows, 1); assert.equal(t.bestShow, t.other.total); assert.equal(t.haul, t.other.total);
+    // Its closing card has been up, so the floor has a new one.
+    await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /^A new one every time/); assert.equal((await saved(p)).other, null);
+    assert.equal((await saved(p)).today, null);
+  },
+  async 'another show can be dropped for a new one'(p) {
+    await p.goto(`${base}#show`); await p.click('#play'); await now(p, '.lot'); await p.click('.back');
+    const { seed } = (await saved(p)).other; await p.click('#new'); await now(p, '#play');
+    assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 1 of 5'); assert.equal(await p.locator('.gone').count(), 0);
+    await p.click('#play'); await now(p, '.lot'); assert.notEqual((await saved(p)).other.seed, seed);
+    // Walked out of the last part: it's on the record, and its closing card is still to come.
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('going-rate.v1')); Object.assign(d.other, { at: 4, marks: ['🟩', '🟩', '🟩', '🟩'], total: 900 }); localStorage.setItem('going-rate.v1', JSON.stringify(d)); });
+    await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /You walked out of Moving Day, so that part’s gone\. You took home \$900\. See how it went\./); assert.equal((await saved(p)).shows, 1);
+    await p.click('.ticket.other a'); await now(p, '.curtain'); await p.click('#more'); await now(p, '#play'); assert.equal((await saved(p)).shows, 1); assert.equal((await saved(p)).other, null);
+  },
   async 'a clock put back shows the day that’s been played'(p, c) {
     await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
     await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 2, streak: 2, lastDay: '2026-12-24', today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, total: 5200, marks: ['🟩', '🟩', '🟩', '🟩', '🟩'], prizes: [], grade: 1, playing: '', over: true, filed: true } })));
