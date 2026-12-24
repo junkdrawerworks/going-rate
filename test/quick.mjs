@@ -183,6 +183,8 @@ export function eyes() {
     const head = s.set.querySelector('.move .goal'); if (head && H > W && W >= 390 && box(head).height > 36) out.push('the heading takes two lines');
     // The picture stays put for as long as it's about the same thing.
     const on = s.set.querySelector(STILL); if (on) { const what = s.set.querySelector('.prize')?.dataset.id, y = box(on).top; tops[what] ??= y; if (Math.abs(y - tops[what]) > .5) out.push(`${name(on)} jumped from ${px(tops[what])} to ${px(y)}`); }
+    // A gumball that's landed isn't on top of what its cup pays.
+    if (s.line.textContent) for (const x of s.set.querySelectorAll('.balls circle')) for (const t of s.set.querySelectorAll('.cups text')) { const a = box(x), k = t.getScreenCTM(), low = t.getAttribute('y') * k.d + k.f; if (a.left < box(t).right && a.right > box(t).left && a.top < low) out.push(`a gumball is on top of "${t.textContent}"`); }
     // Print you can read.
     for (const x of s.set.querySelectorAll('.scene text, .shaft li, .cups text')) { const k = x.ownerSVGElement ? x.getScreenCTM().a : 1, size = parseFloat(getComputedStyle(x).fontSize) * k; if (size < (x.closest('.cups') ? 9 : 11.95)) { out.push(`${name(x)} "${x.textContent}" is ${size.toFixed(1)} px`); break; } }
     return out;
