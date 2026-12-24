@@ -3,6 +3,7 @@ import { GAMES, from, game } from './games/index.js';
 import { ITEMS, about, byId, picture } from './items.js';
 import { Stage, byKey, clock, control, hurried, h, money, sr, tag, timed } from './stage.js';
 import * as store from './store.js';
+import * as drive from './drive.js';
 import * as sound from './sound.js';
 import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, newShow, slotOf, second, part, prices, compared, seat, shareText, take, had, points, standings, MOST, ROUNDS } from './show.js';
 import { opened as sentShow, print, ready, same, sendText } from './send.js';
@@ -15,6 +16,7 @@ const owned = () => ITEMS.filter(i => store.get().garage[i.id]).length; // how m
 const fresh = () => (Math.random() * 2 ** 32) >>> 0;
 // The game being played, the part of a show it is, and what draws this screen again, if another tab can change what's on it.
 let stage = null, going = null, again = null, came = 0, redrawing = false; // and when it came up, and whether it's only being drawn again
+drive.playing.id = () => going?.id || '';
 
 // The pages there are. Any other address is the floor.
 const NAMES = new Map([...GAMES.map(g => [g.id, g.name]), ['garage', 'The garage'], ['today', 'Today’s show'], ['show', 'Another show']]);
@@ -75,8 +77,8 @@ function floor(note = '') {
   const d = store.get(), other = otherLine(), own = owned(), [a, b, c] = todayLine();
   const streak = d.streak > 1 && d.lastDay >= store.dayBefore(store.day()) ? `<em>${d.streak} days in a row</em>` : '';
   screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M-900 ${40 + i * 20} H230 A${100 - i * 20} ${100 - i * 20} 0 0 1 ${330 - i * 20} 140 V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
-      <h1 class="logo"><span>Going</span><span>Rate</span></h1><p>Eleven games about what things cost, and a whole show made of them.</p></header>
-    <main>${note && `<p class="warn" role="alert">${note}</p>`}<section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
+      <h1 class="logo"><span>Going</span><span>Rate</span></h1><p>Eleven games about what things cost, and a whole show made of them.</p><button type="button" class="cloud" id="cloud" hidden></button></header>
+    <main>${note && `<p class="warn" role="alert">${note}</p>`}<div class="behind"></div><section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
       <div class="ticket other"><a href="#show"><h2>Another show</h2><p>${other || 'A new one every time, for one to four of you.'}</p></a>${other ? '<button type="button" class="btn plain" id="new">Start a new one</button>' : ''}</div></section>
     <a class="haul" href="#garage"><span><b>${whole(d.haul)}</b> won so far</span><span>The garage: ${own} of ${ITEMS.length} ›</span></a>
     ${store.keeps() ? '' : '<p class="warn">This browser isn’t saving anything, so your winnings go when you close the page.</p>'}<div class="aisle"><h2>Or play one by itself</h2><div class="switches"><button type="button" class="btn plain" id="sound">Sound: ${sound.enabled() ? 'on' : 'off'}</button><button type="button" class="btn plain" id="easy">${unhurried()}</button></div><p class="easy" role="status">${eased()}</p></div>
@@ -85,6 +87,7 @@ function floor(note = '') {
       <p><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> <span aria-hidden="true">·</span> <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></footer>`, 'floor');
   document.getElementById('sound').onclick = ev => { sound.setEnabled(!sound.enabled()); ev.target.textContent = `Sound: ${sound.enabled() ? 'on' : 'off'}`; };
   document.getElementById('easy').onclick = ev => { store.setEasy(!store.easy()); sound.tap(); ev.target.textContent = unhurried(); app.querySelector('.easy').textContent = eased(); };
+  drive.cloud(document.getElementById('cloud')); drive.behind(app.querySelector('.behind'), 'Sync, and what you’ve played on your other devices is here too.');
   if (other) document.getElementById('new').onclick = () => { clear(); go('#show'); };
   again = () => floor(note);
 }
@@ -109,13 +112,13 @@ function told(i, n) {
 // `on` is the id of the place that's being told about.
 function garage(on = '') {
   const d = store.get(), own = owned();
-  screen(`${bar('The garage', `${own} of ${ITEMS.length}`)}<main><p class="intro">${d.haul ? `Everything you’ve ever won, ${whole(d.haul)} of it${d.cash ? `, ${whole(d.cash)} in cash` : ''}.` : 'Nothing in here yet. Whatever you win gets parked here.'}${d.shows ? ` Best show: ${whole(d.bestShow)}.` : ''}</p>
+  screen(`${bar('The garage', `${own} of ${ITEMS.length}`)}<main><p class="intro">${d.haul ? `Everything you’ve ever won, ${whole(d.haul)} of it${d.cash ? `, ${whole(d.cash)} in cash` : ''}.` : 'Nothing in here yet. Whatever you win gets parked here.'}${d.shows ? ` Best show: ${whole(d.bestShow)}.` : ''}</p><section class="drive"></section>
     <ul class="shelf">${[...ITEMS].sort((a, b) => b.base - a.base).map(i => { const n = d.garage[i.id]; return `<li><button type="button" id="p-${i.id}" class="${n ? '' : 'none'}">${picture(i)}<b>${n ? i.name : 'Not yet'}</b>${n ? `<span>About ${money(about(i))}</span>${n > 1 ? `<span>Won ${n}×</span>` : ''}` : ''}</button></li>`; }).join('')}</ul></main><p class="tell" role="status">${on ? '' : 'Tap anything for what it is, or where to win it.'}</p>`, 'garage');
   const line = app.querySelector('.tell'), pick = id => {
     for (const b of app.querySelectorAll('.shelf [aria-current]')) b.removeAttribute('aria-current');
     document.getElementById(`p-${id}`).setAttribute('aria-current', 'true'); on = id; line.innerHTML = `<span>${told(byId[id], store.get().garage[id])}</span>`;
   };
-  if (on) pick(on);
+  if (on) pick(on); drive.card(app.querySelector('.drive'));
   app.querySelector('.shelf').onclick = ev => { const b = ev.target.closest('button'); if (b) { sound.tap(); pick(b.id.slice(2)); } };
   again = () => garage(on);
 }
@@ -253,9 +256,10 @@ function nextPart(s) {
   if (g.showRule) notes.push(g.showRule); if (g.leaving) notes.push(g.leaving);
   titleCard(g, {
     over: whole(s.total), action: s.playing ? 'Go on from here' : s.moves ? 'Go on' : s.at ? 'Play' : 'Start the show', head: strip(s) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''),
-    foot: (asks(s) ? picker(1) : '') + notes.map(x => `<p class="note">${x}</p>`).join(''), then: () => playPart(s),
+    foot: (asks(s) ? picker(1) : '') + (s.today && untouched(s) ? '<div class="behind"></div>' : '') + notes.map(x => `<p class="note">${x}</p>`).join(''), then: () => playPart(s),
   });
   if (asks(s)) repick(s);
+  const late = app.querySelector('.behind'); if (late) drive.behind(late, 'If you’ve played this one on another device, sync first.');
 }
 async function playPart(s) {
   const { game: g, seed, who, price = prices(s.seed) } = part(s), slot = slotOf(s), now = current(slot, s);

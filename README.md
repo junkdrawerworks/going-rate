@@ -64,7 +64,18 @@ The brands are invented. Each price is a judgment of what a thing like that cost
 
 `node test/players.mjs` plays the games with simulated players who know prices well, fairly and badly, the way the regulars do, and says how often each wins. The fair one wins about three times in four at High Water, Pecking Order, Measure Up, Going Up and Boiling Point, and about two in five at Paper or Plastic. Then it tries the obvious tricks, like letting go just after the first rival drops out or loading all but the dearest thing, and marks the ones that do as well as knowing prices.
 
-No account and no server. Your winnings stay in your browser. It works offline and installs to a phone's home screen.
+No account and no server. Your winnings stay in your browser, and in your own Google Drive if you turn that on. It works offline and installs to a phone's home screen.
+
+## Saving to Google Drive
+
+It's optional, and only at [going-rate.junkdrawer.works](https://going-rate.junkdrawer.works/): the card at the top of the garage turns it on, on each phone or computer you play on. Nothing is asked of Google until you open the garage or have it turned on, and everything works without it.
+
+- **What goes in Drive.** One small file in a "Going Rate" folder in your own Google Drive: the garage, your winnings, your streak and records, how many times you've played each game (which is how the show knows when to skip its rules), and today's show and another show, with where you are in them. Going Rate asks only for permission to see the files that junkdrawer.works makes (Google's `drive.file`), so it can't see anything else in your Drive.
+- **What stays on each device.** Sound, Take your time, and a show you're passing the phone round for.
+- **How two devices add up.** Every prize, win and dollar counts once, whichever order the devices sync in. A day's show played on one is played on all of them, and one that's part-way goes on from whichever device got furthest. If two devices played the same part of a show while they were out of touch, it counts as one play, with what you won on either. The streak goes by the days whose shows were finished, on any device.
+- **When it syncs.** As the page opens, a few seconds after you win or leave something (then at most every 30 seconds), when you leave the page and come back, and every 5 minutes. The cloud on the front page shows a green dot when it's synced, amber while it's syncing, and red when it wants a tap: Google signs you out after an hour, and one tap signs you back in and syncs. When it's been a while, the front page and the first card of today's show offer to sync before you play. The games never wait for Drive.
+- **Your Google account.** The page reads your Google account's email address, to show where it's saving and to make sure a device doesn't save into a different account's Drive.
+- **Stopping.** **Stop saving on this device** stops it there and leaves the file in your Drive for your other devices. To take the permission back altogether, remove junkdrawer.works under Third-party apps & services in your Google Account.
 
 ## Running it
 
@@ -93,7 +104,9 @@ GitHub Pages serves it from `main`, at the address in `CNAME`.
 - `js/send.js`: the link to a show you've played, and what it takes to open one
 - `js/app.js`: the floor, title cards, results and the garage
 - `js/store.js`, `js/books.js`: what's saved, and how it's kept so that two devices' copies can be put together
+- `js/drive.js`: saving to Google Drive
 - `js/sound.js`, `js/rng.js`: the sounds, and dice that can be rolled again
-- `fonts/`: Shrikhand and Figtree, both SIL Open Font License, served from here so nothing loads from elsewhere
+- `fonts/`: Shrikhand and Figtree, both SIL Open Font License, served from here, so nothing loads from elsewhere but Google's sign-in, if you save to Drive
+- `test/fake-google.mjs`: a stand-in for Google, so `test/drive.e2e.mjs` can try the saving without an account
 
 MIT licensed.

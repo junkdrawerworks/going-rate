@@ -7,11 +7,11 @@
 // refreshed only when a page that loads it is visited online, and the copy could mix two releases. So FILES is a
 // fingerprint of every file in SHELL: change any of them and test/e2e.mjs fails until FILES is changed to match (it
 // says what to), which changes this file, so every copy is made whole again at once.
-const CACHE = 'going-rate-v5'; // bump the number when the file list changes
-const FILES = '43a55e95'; // test/e2e.mjs checks this
+const CACHE = 'going-rate-v6'; // bump the number when the file list changes
+const FILES = '903dc0e8'; // test/e2e.mjs checks this
 const SHELL = [
   './', 'css/app.css', 'fonts/figtree.woff2', 'fonts/shrikhand.woff2', 'icon-180.png', 'icon-192.png', 'icon.svg',
-  'index.html', 'js/app.js', 'js/books.js', 'js/games/boiling-point.js', 'js/games/fill-er-up.js',
+  'index.html', 'js/app.js', 'js/books.js', 'js/drive.js', 'js/games/boiling-point.js', 'js/games/fill-er-up.js',
   'js/games/going-up.js', 'js/games/gumdrop.js', 'js/games/high-water.js', 'js/games/index.js',
   'js/games/measure-up.js', 'js/games/moving-day.js', 'js/games/paddle-up.js', 'js/games/paper-or-plastic.js',
   'js/games/pecking-order.js', 'js/games/wrong-number.js', 'js/items.js', 'js/regulars.js', 'js/rng.js',
