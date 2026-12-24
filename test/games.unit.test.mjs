@@ -16,6 +16,7 @@ import { flow, pumped, drip, grade, FULL, NEAR, PAYS } from '../js/games/fill-er
 import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js';
 import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
 import { Stage, aloud, money } from '../js/stage.js';
+import { dayAfter } from '../js/store.js';
 import { players, tricks } from './players.mjs';
 
 const seeds = (n, f) => { for (let i = 0; i < n; i++) f(mulberry(i * 7919 + 1), i); };
@@ -142,6 +143,16 @@ test('a show: same seed, same show; five parts; the pump picks the truck', () =>
   advance(s, { mark: '🟨' }, 0);
   assert.ok(s.over); assert.equal(s.total, 2300);
   assert.equal(shareText(s), 'Going Rate, December 24\n🟩⬛🟥🟩🟨 $2,300 won\nhttps://going-rate.junkdrawer.works/');
+});
+test('today’s show takes turns through the eight middle games', () => {
+  const on = Array.from({ length: 4000 }, (_, i) => lineup(`day ${dayAfter('2025-12-31', i)}`).slice(1, 3).map(x => x.id)), last = {}, away = [];
+  on.forEach((two, i) => { assert.equal(new Set(two).size, 2); for (const id of two) { if (id in last) away.push(i - last[id] - 1); last[id] = i; } });
+  assert.equal(Math.min(...away), 1); assert.equal(Math.max(...away), 6); // days off between one turn and the next: never none
+  // Each comes up once in the same four days, all the way along, and not in the same order every time.
+  const from = [0, 1, 2, 3].filter(k => { for (let i = k; i + 4 <= on.length; i += 4) if (new Set(on.slice(i, i + 4).flat()).size < 8) return false; return true; }); assert.equal(from.length, 1);
+  assert.ok(new Set(on.map(two => [...two].sort().join())).size > 25, 'the same pairs keep coming up');
+  // Another show still picks freely: the odds of a game that was in the last one are what they'd be by chance, 13 in 28.
+  const other = Array.from({ length: 4000 }, (_, i) => lineup(i).slice(1, 3).map(x => x.id)), again = other.filter((two, i) => i && two.some(id => other[i - 1].includes(id))).length / 4000; assert.ok(Math.abs(again - 13 / 28) < .04, `${again}`);
 });
 test('Going Up’s record goes on counting after the first time on the roof', () => {
   const says = (plays, wins, best) => game('going-up').record({ plays, wins, best });

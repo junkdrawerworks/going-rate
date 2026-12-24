@@ -4,9 +4,19 @@ import { tagged } from './items.js';
 import { MIDDLE, game } from './games/index.js';
 import * as store from './store.js';
 
-// The running order for a seed. The same seed is the same show for everyone.
+// Today's two middle games. The eight take turns: every four days they're shuffled into four pairs, so each comes up once.
+// A pair with a game from the day before waits its turn. It's never the last pair that moves, so the last day of the four
+// before can be told from their own shuffle.
+const DAYS = MIDDLE.length / 2;
+function turns(day) {
+  const n = Math.floor(Date.parse(day) / 864e5), four = Math.floor(n / DAYS), pairs = k => { const all = shuffle(mulberry(hashSeed(`days ${k}/order`)), MIDDLE); return Array.from({ length: DAYS }, (_, i) => all.slice(i * 2, i * 2 + 2)); };
+  const before = pairs(four - 1).at(-1), now = pairs(four), first = now.findIndex(two => !two.some(g => before.includes(g)));
+  now.unshift(...now.splice(first, 1)); return now[n - four * DAYS];
+}
+// The running order for a seed. The same seed is the same show for everyone. Today's is `day 2026-12-24`, and any other seed
+// picks its two games freely.
 export function lineup(seed) {
-  const two = shuffle(mulberry(hashSeed(`${seed}/order`)), MIDDLE).slice(0, 2);
+  const [, day] = /^day (\d{4}-\d\d-\d\d)$/.exec(seed) || [], two = day ? turns(day) : shuffle(mulberry(hashSeed(`${seed}/order`)), MIDDLE).slice(0, 2);
   return ['paddle-up', ...two.map(g => g.id), 'fill-er-up', 'moving-day'].map((id, i) => ({ id, seed: hashSeed(`${seed}/${i}/${id}`) }));
 }
 // What things cost in a show: one price for each, all the way through, so one you've been told is worth remembering. Wrong

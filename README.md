@@ -24,7 +24,7 @@
 Today's show is the same for everyone and you get one go a day. Another show is a new one every time. Both have five parts:
 
 1. **Paddle Up**, three lots at auction.
-2. **Two games** from the middle of the floor.
+2. **Two games** from the middle of the floor. In today's show the eight there take turns, so each comes up once every four days and never two days running.
 3. **Fill 'Er Up**, the gas pump. How close you stop decides how big a truck you get.
 4. **Moving Day**, where you load that truck.
 
