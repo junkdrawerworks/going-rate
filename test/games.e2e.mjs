@@ -56,6 +56,9 @@ const parts = [
         if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);
         // Hens that were in the wrong order end up in the right one, and the prizes come cheapest first.
         if (id === 'pecking-order') for (const a of [[...x.shown.matchAll(/<b>\$([\d,]+)<\/b>/g)].map(m => num(m[1])), x.items.map(i => i.price)]) assert.deepEqual(a, [...a].sort((p, q) => p - q), what);
+        // What's in hand after the first squeeze.
+        if (id === 'fill-er-up' && how === 'near') assert.match(x.said.join(), inShow ? /\d cents to go\. That’s \$250 and a box truck as it stands\./ : /\d cents to go\. That’s \$250 as it stands\./);
+        if (id === 'fill-er-up' && how === 'short') assert.match(x.said.join(), inShow ? /to go\. That’s a pickup as it stands\./ : /to go\. One more squeeze, or leave it there\./);
         paid.push({ id, ...x });
       }
       assert.ok(got, `never got ${id} to end with ${how}`);

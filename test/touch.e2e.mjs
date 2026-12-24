@@ -95,6 +95,13 @@ const parts = {
       for (const [line, v] of seen.slice(seen.findLastIndex(x => x[0] === 'Drip…') + 1)) { assert.equal(v, end); assert.match(line, /to go/); }
     }
   },
+  async 'a pump that pays nothing in a show is still a truck'(p, c) {
+    const f = await hand(p, c); await p.goto(`${base}#garage`);
+    await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, marks: ['🟥', '🟥', '🟥'] } })); });
+    await p.goto(`${base}#show`); await p.click('#play'); await hold(p, f, 700); await p.waitForSelector('.ctl .plain'); assert.match(await say(p), /to go\. That’s a pickup as it stands\.$/);
+    await pause(p, 400); await p.tap('.ctl .plain'); await p.waitForSelector('.last'); await pause(p, 400); await p.tap('.last'); await p.waitForSelector('#next');
+    assert.equal(await text(p, 'main h2'), 'A pickup'); assert.match(await text(p, '.result'), /Stopped \$[\d.]+ short\. That’s your truck for the last part\./);
+  },
   async 'a double tap on a card doesn’t press the next one'(p, c) {
     // On a phone this size the button that goes on to the next part is where that part's Play comes up.
     await p.setViewportSize({ width: 360, height: 640 }); const f = await hand(p, c);

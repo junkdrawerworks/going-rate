@@ -88,7 +88,7 @@ function run(g, seed, right, opts) {
   return new Promise(done => { g.play(mine).then(r => { if (mine.on) done(r); }).catch(err => { if (mine.on) stumble(err); }); });
 }
 const winnings = r => r.items?.length || r.cash ? `<ul class="won">${(r.items || []).map(({ item, price }) => `<li>${picture(item)}<b>${item.name}</b>${tag(money(price))}</li>`).join('')}${r.cash ? `<li class="cash"><b>In cash</b>${tag(money(r.cash))}</li>` : ''}</ul><p class="sum">${money(store.worth(r))}</p>` : '';
-const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : 'No sale');
+const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : r.head || 'No sale'); // the pump's head is the truck it got you
 
 function solo(g) {
   const play = async () => {

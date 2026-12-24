@@ -27,12 +27,17 @@ export default {
     const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / 3.199).toFixed(3); }; show();
     // What it comes to with this much on the pump.
     const outcome = v => {
-      const left = Math.round((goal - v) * 100) / 100, g = grade(left), [to, driving] = s.opts.show ? [` That gets you ${TRUCKS[g][0]}.`, ` You’re driving ${TRUCKS[g][0]}.`] : ['', ''];
-      return { left, g, to, result: { won: g > 1, items: [], cash: PAYS[g], score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g], line: `${g === 0 ? `${aloud(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${aloud(left)} short.`}${driving}` } };
+      const left = Math.round((goal - v) * 100) / 100, g = grade(left), truck = s.opts.show ? TRUCKS[g][0] : '';
+      const to = truck && ` That gets you ${truck}.`, driving = truck && (PAYS[g] ? ` You’re driving ${truck}.` : ' That’s your truck for the last part.');
+      // What's in hand, for somebody deciding whether to leave it there.
+      const pay = ['', '', '$250', 'the full $1,000'][g], hand = [pay, truck].filter(Boolean).join(' and ');
+      const so = `${aloud(left)} to go. ${hand ? `That’s ${hand}${g === 3 ? '' : ' as it stands'}.` : 'One more squeeze, or leave it there.'}`;
+      return { left, g, to, so, result: { head: truck && truck[0].toUpperCase() + truck.slice(1), won: g > 1, items: [], cash: PAYS[g], score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g],
+        line: `${g === 0 ? `${aloud(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${aloud(left)} short.`}${driving}` } };
     };
     for (let go = 0; go < 2; go++) {
       const had = v; let off = Infinity, t = 0, clicks = 0, slipped, answer;
-      s.say(go ? `${aloud(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
+      s.say(go ? outcome(v).so : `Stop at ${cents(goal)}, and not a cent over. ${holdTo('pump')}`);
       const start = () => { off = Infinity; slipped = false; pump.classList.add('running'); s.say(''); answer(true); }, stop = at => { off = at; };
       // The button that pumps is in the same place both times, so a thumb that's still there pumps again. Somebody who holds
       // the other one down meant to pump too.
