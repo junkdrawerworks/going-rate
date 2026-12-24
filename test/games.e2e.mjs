@@ -24,7 +24,7 @@ const machine = x => { const paid = fell(x.seed, { right: 5, 'miss one': 4, wron
 // unless it says otherwise.
 const ENDINGS = {
   'paddle-up': [['sharp', x => near(x) > 1, auction], ['first', x => !sold(x).length, auction], ['greedy', /^Over/, auction]],
-  gumdrop: [['right', x => drops(x).length === 5 && sum(drops(x)) >= 500, machine], ['miss one', x => drops(x).length === 4, machine], ['wrong', /your only gumball/, machine]],
+  gumdrop: [['right', x => drops(x).length === 5 && sum(drops(x)) >= 500, machine], ['miss one', x => drops(x).length === 4, machine], ['wrong', /the only gumball you had left/, machine]],
   'high-water': [['dry', /On the nose/, { n: 3, cash: 500, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, cash: 500, mark: '🟩' }], [[7, 7, 6], /nothing to spare/, { n: 3, cash: 500, mark: '🟩' }], [[6, 7, 8], /wet cat/, { n: 0, mark: '🟥' }], ['wet', /^(That’s o|O)ne wet cat\./, { n: 0, mark: '🟥' }]],
   'boiling-point': [['halves', /exactly/, { n: 2, mark: '🟩' }], [2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistl.*The going rate was/, { n: 1, mark: '🟨' }], [0, /whistl.*The going rate was/, { n: 0, mark: '🟥' }]],
   'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the bag/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
@@ -98,7 +98,7 @@ const parts = [
           assert.equal(gauge[0].replace(/<[^>]+>/g, ''), top < 90 ? `Most: ${top}%` : '90%', what); assert.ok(gauge[0].includes(`aria-label="${x.score}% of the limit. The ${top < 90 ? `most this lawn could do was ${top}%` : 'neighbors come at 90%'}."`), gauge[0]);
           assert.equal(x.told.filter(t => /% of the limit\.$/.test(t)).length, how === 'full' ? x.told.length : x.items.length, what); }
         // Reaching $500 is a win there and then, and a loss says how far off it was.
-        if (id === 'gumdrop') assert.equal(x.said.filter(t => t.includes('glass')).length, 1, `${what}: how to drop one is said once`);
+        if (id === 'gumdrop') assert.equal(x.said.filter(t => t.includes('glass')).length, 1, `${what}: how to drop one is said once`), assert.equal(x.said.filter(t => t.endsWith('there goes a gumball.')).length, 5 - drops(x).length, `${what}: one goes for each wrong pick`);
         if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
         // The first lock's miss says which way the price is from there.
         if (id === 'measure-up' && how !== 1) { const [lo, hi] = [...x.said.find(t => t.startsWith('Locked at')).matchAll(/\$([\d,]+)/g)].map(m => num(m[1])), { price } = x.dealt[0]; assert.ok(price < lo || price > hi); assert.ok(x.said.includes(`Not in there. The price is ${price > hi ? 'higher' : 'lower'}. One more lock.`), `${price}, after ${lo} to ${hi}: ${x.said}`); }
@@ -184,7 +184,7 @@ const parts = [
       });
     }
     assert.ok(seen.has('gumdrop') && seen.size > 8);
-    // Each gumball has its own dice, so earning one fewer doesn't change where the others land.
+    // Each gumball has its own dice, so losing one doesn't change where the others land.
     for (let seed = 1; seed < 9; seed++) {
       const [five, four, one] = [await quick(p, 'play', 'gumdrop', seed, 'right'), await quick(p, 'play', 'gumdrop', seed, 'miss one'), await quick(p, 'play', 'gumdrop', seed, 'wrong')].map(drops);
       assert.equal(five.length, 5); assert.deepEqual(four, five.slice(0, 4)); assert.deepEqual(one, five.slice(0, 1));

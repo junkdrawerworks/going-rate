@@ -368,7 +368,7 @@ const parts = {
     const words = async () => (await tree()).map(n => n[1]).join(' | ');
     await p.goto(base); await names('the floor'); const ids = await p.locator('.games a').evaluateAll(a => a.map(x => x.hash.slice(1)));
     for (const id of ids) { await p.goto('about:blank'); await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await names(`${id}'s card`); await p.click('#play'); await said(p, /\w/); if (id !== 'fill-er-up') assert.doesNotMatch(await words(), /\$ ?\?/, `a tag in ${id}`); await names(id); }
-    await open(p, 'gumdrop'); assert.match(await words(), /1 of 5 gumballs/); const two = (await names('gumdrop')).slice(1), shown = await p.locator('.pickme').evaluateAll(a => a.map(x => [x.querySelector('figcaption b').textContent, x.querySelector('figcaption span').textContent]));
+    await open(p, 'gumdrop'); assert.match(await words(), /5 of 5 gumballs/); const two = (await names('gumdrop')).slice(1), shown = await p.locator('.pickme').evaluateAll(a => a.map(x => [x.querySelector('figcaption b').textContent, x.querySelector('figcaption span').textContent]));
     assert.deepEqual(two, shown.map(([a, b]) => `${a}. ${b}`)); await p.locator('.pickme').first().click(); await p.waitForSelector('.ctl button');
     const told = (await tree()).filter(n => n[0] === 'button').map(n => n[1]).slice(0, 2), prices = await p.locator('.pickme .tag').allTextContents(); assert.deepEqual(told, shown.map(([a, b], i) => `${a}. ${b} ${prices[i]}`));
     await open(p, 'paddle-up'); assert.match(await words(), /no price yet/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'not in yet,in');

@@ -4,7 +4,7 @@
 import { draw } from '../js/items.js';
 import { mulberry, normal, shuffle } from '../js/rng.js';
 import { nerve, hammer, rivals, opening, pace, climb } from '../js/games/paddle-up.js';
-import { deal, fall, CUPS } from '../js/games/gumdrop.js';
+import { deal, fall, CUPS, BALLS } from '../js/games/gumdrop.js';
 import { rise, DEEP } from '../js/games/high-water.js';
 import { where, STOPS } from '../js/games/paper-or-plastic.js';
 import { layout } from '../js/games/measure-up.js';
@@ -39,7 +39,7 @@ export function players(s, rnd, N) {
     outbid: () => rate(() => !auction(rnd, p => g(p) * .95).some(Boolean)),
     gumballs() {
       let cash = 0, big = 0;
-      for (let i = 0; i < N / 5; i++) { const w = deal(rnd); let balls = 1; for (let k = 0; k < 8; k += 2) if ((g(w[k].price) > g(w[k + 1].price)) === (w[k].price > w[k + 1].price)) balls++; const pay = [...CUPS]; let c = 0; while (balls--) { const k = fall(100 + rnd() * 120, rnd); c += pay[k]; pay[k] *= 2; } cash += c; big += c >= 500; }
+      for (let i = 0; i < N / 5; i++) { const w = deal(rnd); let balls = BALLS; for (let k = 0; k < 8; k += 2) if ((g(w[k].price) > g(w[k + 1].price)) !== (w[k].price > w[k + 1].price)) balls--; const pay = [...CUPS]; let c = 0; while (balls--) { const k = fall(100 + rnd() * 120, rnd); c += pay[k]; pay[k] *= 2; } cash += c; big += c >= 500; }
       return [big / (N / 5), cash / (N / 5)];
     },
     water: () => rate(() => draw(rnd, 3, ['handy']).reduce((w, i) => w > DEEP ? w : rise(w, Math.round(g(i.price)), i.price), 0) <= DEEP),
