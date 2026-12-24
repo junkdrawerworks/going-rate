@@ -86,7 +86,7 @@ export default {
       const w = hammer(bids, it.price), off1 = Math.abs(it.price - bids[0]), over = bids[0] > it.price, close = !over && off1 <= it.price * CLOSE;
       if (!over) best = Math.min(best ?? Infinity, off1);
       if (w === 0) { won.push(it); if (close) cash += BONUS; }
-      const result = i < 2 ? null : { head: ['Outbid', 'Sold', 'Sold', 'Clean sweep'][won.length], won: won.length > 0, items: won, cash, score: best, low: true, mark: won.length ? '🟩' : '🟥', line: won.length === 3 ? 'You took all three lots.' : won.length ? `You took ${won.length === 1 ? 'one' : 'two'} of the three lots.` : 'All three lots went to somebody else.' };
+      const result = i < 2 ? null : { head: ['Outbid', 'Sold', 'Sold', 'Clean sweep'][won.length], won: won.length > 0, items: won, cash, score: best, low: true, mark: ['🟥', '🟨', '🟨', '🟩'][won.length], line: won.length === 3 ? 'You took all three lots.' : won.length ? `You took ${won.length === 1 ? 'one' : 'two'} of the three lots.` : 'All three lots went to somebody else.' };
       if (result) s.settle(result);
       down(0); s.ctl.replaceChildren();
       s.set.querySelector('.whose').textContent = 'Your bid'; ask.textContent = money(bids[0]);

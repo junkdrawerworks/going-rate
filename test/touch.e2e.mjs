@@ -376,11 +376,14 @@ const parts = {
     await open(p, 'going-up'); const here = () => p.locator('.shaft [aria-current]').allTextContents(); assert.deepEqual(await here(), ['LLobby']); for (let i = 0; i < 12 && await p.locator('.ctl .n2').count(); i++) { await p.click('.ctl button'); await said(p, /Going up|One more and it goes|goes the cable/); if (/Going up/.test(await say(p))) { assert.match((await here())[0], /^1Notions/); break; } await p.waitForSelector('.ctl button', { timeout: 9000 }); await pause(p, 400); }
     await p.goto(`${base}#garage`); await names('the garage');
     await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, marks: ['🟩', '🟨', '⬛'] } })); }); await p.goto(`${base}#show`); await names('a show');
-    const strip = await p.locator('.strip .sr').allTextContents(); assert.match(strip.join(' | '), /^Part 1, Paddle Up: went well \| Part 2, .+: went all right \| Part 3, .+: walked out \| Part 4, Fill ’Er Up: next \| Part 5, Moving Day$/);
+    const strip = await p.locator('.strip .sr').allTextContents(); assert.match(strip.join(' | '), /^Part 1, Paddle Up: as good as it gets \| Part 2, .+: won something \| Part 3, .+: walked out \| Part 4, Fill ’Er Up: next \| Part 5, Moving Day$/);
   },
   async 'right and wrong are a shape as well as a color'(p) {
     await p.goto(`${base}#garage`); await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 4, marks: ['🟩', '🟨', '🟥', '⬛'] } })); }); await p.goto(`${base}#show`); await p.waitForSelector('.strip');
     assert.equal(new Set(await p.locator('.strip .mark path').evaluateAll(a => a.map(x => x.getAttribute('d')))).size, 4);
+    // At the end of a show there's a line under them that says what they mean, with the same shapes.
+    await p.goto(`${base}#garage`); await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 5, marks: ['🟩', '🟨', '🟥', '⬛', '🟩'], over: true, filed: true } })); }); await p.goto(`${base}#show`); await p.waitForSelector('.curtain');
+    const shapes = sel => p.locator(sel).evaluateAll(a => a.map(x => x.getAttribute('d'))); assert.deepEqual(await shapes('.legend path'), (await shapes('.strip .mark path')).slice(0, 3)); assert.deepEqual(await p.locator('.legend span').allTextContents(), ['As good as it gets', 'Won something', 'Won nothing']);
     await open(p, 'wrong-number');
     const [a, b, c, d] = await p.evaluate(() => { const [x, y] = document.querySelectorAll('.calls span'), tag = document.querySelector('.tag'), shape = (e, at) => getComputedStyle(e, at).backgroundImage; x.classList.add('good'); y.classList.add('bad'); tag.className = 'tag good'; const good = shape(tag, '::before'); tag.className = 'tag bad'; return [shape(x, '::after'), shape(y, '::after'), good, shape(tag, '::before')]; });
     assert.match(a, /svg/); assert.match(b, /svg/); assert.notEqual(a, b); assert.equal(c, a); assert.equal(d, b);

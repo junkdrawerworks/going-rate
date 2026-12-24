@@ -13,7 +13,7 @@ const num = t => Number(t.replace(/,/g, ''));
 // Each lot: what you bid, what it's worth, and whether the gavel said it was yours.
 const lots = x => { const bids = x.said.filter(t => t.startsWith('You’re out at')).map(t => num(t.match(/\$([\d,]+)/)[1])), ends = x.said.filter(t => /The going rate is|^Sold/.test(t)); return ends.map((t, k) => ({ said: t, bid: bids[k], price: x.dealt[k].price, sold: t.startsWith('Sold to you') })); };
 const sold = x => lots(x).filter(l => l.sold), near = x => sold(x).filter(l => l.price - l.bid <= l.price / 100).length;
-const auction = x => ({ n: sold(x).length, cash: 500 * near(x), mark: sold(x).length ? '🟩' : '🟥' });
+const auction = x => ({ n: sold(x).length, cash: 500 * near(x), mark: ['🟥', '🟨', '🟨', '🟩'][sold(x).length] });
 // What each gumball paid. The one that wins it is told by what's in the till.
 const drops = x => { let till = 0; return x.said.filter(t => /^\$/.test(t)).map(t => { const v = dollars(t), paid = t.includes('That’s a win') ? v - till : v; till += paid; return paid; }); };
 // What they should have: the same dice, let go over the middle, into the cups the machine has painted on it. Each one that pays is worth double after.
@@ -30,8 +30,8 @@ const ENDINGS = {
   'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /^It was \$/, { n: 0, mark: '🟥' }]],
   'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /^\d of 5\. ./, { n: 0, mark: '🟥' }]],
   'wrong-number': [[1, /got through, first time\. That’s \$1,000 on top\.$/, { n: 1, cash: 1000, mark: '🟩' }], [2, /got through\.$/, { n: 1, mark: '🟨' }], [0, /Wrong number/, { n: 0, mark: '🟥' }]],
-  'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /never really closed/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟥', won: false }]],
-  'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟩' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟨' }], ['over', /^\S+( cents?)? over\. ./, { n: 0, cash: 0, mark: '🟥' }]],
+  'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /never really closed/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟨', won: false }]],
+  'fill-er-up': [['full', x => x.score != null && x.score <= .1, { n: 0, cash: 1000, mark: '🟩' }], ['near', x => x.score > .1 && x.score <= 1, { n: 0, cash: 250, mark: '🟨' }], ['short', x => x.score > 1, { n: 0, cash: 0, mark: '🟥' }], ['over', /^\S+( cents?)? over\. ./, { n: 0, cash: 0, mark: '🟥' }]],
   'moving-day': [['full', /neighbors/, { n: 6, mark: '🟩' }], ['some', /room left/, { n: 1, mark: '🟨' }], ['best', /Nicely packed/, x => ({ n: x.items.length, mark: '🟨' })], ['over', /^\$[\d,]+ too much\. .* axle/, { n: 0, mark: '🟥' }]],
 };
 // What the card says over each: a game has its own words, and none of a game's are for winning and for losing both. In a
@@ -76,7 +76,7 @@ const parts = [
         // Nothing's given twice, but for what was bagged twice: that's worth what the register says.
         assert.equal(x.items.length, want.n, `${what}: prizes`); if (id !== 'paper-or-plastic') assert.equal(new Set(x.items.map(i => i.id)).size, want.n);
         else if (x.won) { assert.equal(sum(x.items.map(i => i.price)), Number(x.line.match(/^\$([\d.]+)/)[1]), `${what}: not what the receipt says`); more ||= x.items.length > new Set(x.items.map(i => i.id)).size; } assert.equal(x.cash || 0, want.cash || 0, `${what}: cash`);
-        assert.equal(x.mark, want.mark, what); assert.equal(x.head, HEADS[id](x, how, inShow), what);
+        assert.equal(x.mark, want.mark, what); assert.equal(x.mark === '🟥', !x.items.length && !x.cash, `${what}: red is for winning nothing, and nothing else`); assert.equal(x.head, HEADS[id](x, how, inShow), what);
         if (!x.won) assert.ok(![SHORT_TUNE, BIG_TUNE].includes(x.tune), `${what}: a win's tune`); else if (TUNES[id] && !(id === 'boiling-point' && how === 1)) assert.equal(x.tune, TUNES[id](x, how) ? BIG_TUNE : SHORT_TUNE, `${what}: the tune`); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
         for (const i of x.items) assert.ok(x.dealt.some(y => y.id === i.id && y.price === i.price), `${what}: ${i.id} at ${i.price}`);
         if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);

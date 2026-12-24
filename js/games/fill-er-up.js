@@ -38,7 +38,7 @@ export default {
       // What's in hand, for somebody deciding whether to leave it there.
       const pay = ['', '', '$250', 'the full $1,000'][g], hand = [pay, truck].filter(Boolean).join(' and ');
       const so = `${aloud(left)} to go. ${hand ? `That’s ${hand}${g === 3 ? '' : ' as it stands'}.` : 'One more squeeze, or leave it there.'}`;
-      return { left, g, to, so, hand, result: { head, won: g > 1, items: [], cash: PAYS[g], score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g],
+      return { left, g, to, so, hand, result: { head, won: g > 1, items: [], cash: PAYS[g], score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟥', '🟨', '🟩'][g],
         line: `${g === 0 ? `${aloud(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${aloud(left)} short.`}${driving}` } };
     };
     for (let go = 0; go < 2; go++) {

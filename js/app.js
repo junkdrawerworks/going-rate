@@ -162,8 +162,8 @@ function solo(g) {
 // ---- the show
 // Today's by name, or by its date once that has gone by.
 const title = s => (!s.today ? 'The show' : s.today === store.day() ? 'Today’s show' : `${store.dayName(s.today)}’s show`);
-// How a part went, for somebody listening.
-const WENT = { '🟩': 'went well', '🟨': 'went all right', '🟥': 'went badly', '⬛': 'walked out' };
+// How a part went, for somebody listening. A color means the same thing in every game, and each game picks its own by that.
+const WENT = { '🟩': 'as good as it gets', '🟨': 'won something', '🟥': 'won nothing', '⬛': 'walked out' };
 const partly = (s, x, i) => sr(`Part ${i + 1}, ${game(x.id).name}${i < s.at ? `: ${WENT[s.marks[i]]}` : i === s.at ? ': next' : ''}`);
 // The mark itself: a tick, a dash, a cross or an empty ring, so it doesn't take telling green from red. What's shared as
 // text has the squares.
@@ -171,6 +171,8 @@ const MARKS = { '🟩': ['#4d7a1f', '#fff', 'M5.5 10.5l3 3 6-7'], '🟨': ['#f0a
 const mark = m => { const [fill, ink, d] = MARKS[m] || MARKS['⬛']; return `<svg class="mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" fill="${fill}" stroke="#2b1710" stroke-width="${d ? 1 : 2.5}"/><path d="${d}" fill="none" stroke="${ink}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
 // All of a show's, for a line on the floor.
 const marks = s => `<span role="img" aria-label="${s.marks.map((m, i) => `Part ${i + 1} ${WENT[m]}`).join(', ')}.">${s.marks.map(mark).join('')}</span>`;
+// What they mean, under a whole show's. (Somebody listening has just been told, part by part.)
+const legend = `<p class="legend" aria-hidden="true">${['🟩', '🟨', '🟥'].map(m => `<span>${mark(m)}${WENT[m][0].toUpperCase()}${WENT[m].slice(1)}</span>`).join(' ')}</p>`;
 const strip = s => `<ol class="strip" aria-label="Part ${Math.min(5, s.at + 1)} of 5">${lineup(s.seed).map((x, i) => `<li class="${i < s.at ? 'done' : i === s.at ? 'now' : ''}">${i < s.at ? mark(s.marks[i]) : icon(game(x.id))}${partly(s, x, i)}</li>`).join('')}</ol>`;
 // While a part is being played its tab holds a lock, which the browser drops when the tab goes, however it goes. So
 // another tab can tell a part that's still being played from one that's been walked out of.
@@ -236,7 +238,7 @@ function curtain(s, just) {
   const list = rows(prizes, cash, true), best = `Your best is ${whole(d.bestShow)}.`;
   const [head, line] = !s.total ? ['So that was the show', first ? 'Your first show. It only goes up from here.' : `You came with nothing and you kept all of it.${d.bestShow ? ` ${best}` : ''}`]
     : top ? ['What a show', 'Your best show yet.'] : ['That’s the show', first ? 'Your first show. That’s the one to beat.' : best];
-  screen(`${bar(title(s))}<main class="result curtain ${s.total ? 'good' : ''}"><h2 aria-describedby="sum how">${head}</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}${mark(s.marks[i])}${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${line}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
+  screen(`${bar(title(s))}<main class="result curtain ${s.total ? 'good' : ''}"><h2 aria-describedby="sum how">${head}</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}${mark(s.marks[i])}${partly(s, x, i)}</li>`).join('')}</ol>${legend}${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${line}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
     ${list && `<h3>What you took home</h3>${filling(new Set(prizes.filter(x => x.first).map(x => x.id)).size)}<ul class="won small">${list}</ul>`}</main>`, 'card');
   if (just && s.total) sound.win(top);

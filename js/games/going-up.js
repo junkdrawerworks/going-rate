@@ -51,7 +51,7 @@ export default {
       else { wrong++; sound.twang(); cable.style.setProperty('--at', floor); cable.dataset.frayed = wrong === WRONG ? 'gone' : wrong; cable.innerHTML = sr(wrong === WRONG ? 'The cable’s gone' : 'The cable’s frayed'); s.say(`${money(b.price)}. ${wrong < WRONG ? `${s.one(['Something up there went twang.', 'That was a noise you don’t want in an elevator.', 'The cable has let go of a strand.'])} One more and it goes.` : 'And there goes the cable.'}`); }
       const best = line.slice(0, i + 1).reduce((x, y) => (y.price > x.price ? y : x));
       const result = floor === TOP ? { head: 'The roof', won: true, items: [best], cash: TOP * FARE, score: TOP, mark: wrong ? '🟨' : '🟩', line: `All the way up with ${wrong ? 'one' : 'nothing'} wrong.` }
-        : wrong === WRONG ? { head: 'Going down', won: false, items: [], cash: floor * FARE, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: floor ? `You got to floor ${floor}, and the cable went.` : 'You never left the lobby.' } : null;
+        : wrong === WRONG ? { head: 'Going down', won: false, items: [], cash: floor * FARE, score: floor, mark: floor ? '🟨' : '🟥', line: floor ? `You got to floor ${floor}, and the cable went.` : 'You never left the lobby.' } : null;
       if (result) s.settle(result);
       await s.wait(wrong === WRONG ? 600 : 1700);
       if (floor === TOP) {
