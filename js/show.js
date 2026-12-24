@@ -93,68 +93,68 @@ export function compared({ total, regulars: all }) {
 export const shareText = show => `Going Rate, ${store.dayName(show.today)}\n${show.marks.join('')} $${Math.round(show.total).toLocaleString('en-US')} won\n${show.regulars ? `${compared(show).shared}\n` : ''}${SITE}`;
 export const part = (show, i = show.at) => { const x = parts(show)[i]; return { ...x, game: game(x.id) }; };
 
-// Two shows are kept: today's, and another one. The kept one is the one that counts, because another tab may have taken
-// it further than the copy this tab last drew: every change below is made to it, and a part is filed only once.
-export const slotOf = s => (s.today ? 'today' : 'other');
-// Whether day `a` is one the clock hasn't come to yet because it's been put back, by a flight west or by hand. More than
-// a week off, and the clock was wrong before.
-const ahead = (a, day) => a > day && store.daysTo(day, a) <= 7;
+// Today's show is kept, and another one, and one that's being passed round, which stays on this phone. The kept one is the one that
+// counts, because another tab or another device may have taken it further than the copy this tab last drew: every change below is made
+// to it, and a part is filed only once.
+export const slotOf = s => (s.today ? 'today' : s.players ? 'round' : 'other');
+const kept = (d, slot, seed) => (slot !== 'round' ? d.on[seed] : d.round?.seed === seed ? d.round : undefined);
+// The one that's up at "Another show": one that's being passed round, or else the other one.
+export const second = () => { const d = store.get(); return d.round || d.other; };
 // The show to go on with, given the last one drawn, if any. With the clock put back, that's still the last day's: a day
 // that's been played isn't offered twice.
 export function current(slot, s) {
-  const t = store.get()[slot];
-  if (slot === 'other') return t || (s && !s.at ? s : newShow((Math.random() * 2 ** 32) >>> 0));
-  const day = store.day();
-  return t && (t.today === day || ahead(t.today, day) || t.seed === s?.seed) ? t : newShow(`day ${day}`, day);
+  const d = store.get(), own = s && kept(d, slotOf(s), s.seed), day = store.day();
+  if (own) return own;
+  if (slot !== 'today') return (s?.players ? d.round : d.round || d.other) || (s && !s.at ? s : newShow((Math.random() * 2 ** 32) >>> 0));
+  return d.today && (d.today.today === day || store.ahead(d.today.today, day)) ? d.today : newShow(`day ${day}`, day);
 }
 export const moved = (s, t) => s.seed !== t.seed || s.at !== t.at || s.playing !== t.playing || !s.moves !== !t.moves || s.over !== t.over;
 // The next part begins, or goes on from where it was left. `id` names whoever's playing it: once somebody else is, what the
-// one before does no longer counts.
+// one before does no longer counts. `n` and `when` are for telling which of two devices has the later copy (books.js), and `from` is how
+// many moves there were.
 export function begin(s, id) {
   const slot = slotOf(s), { moves, draft } = store.update(d => {
-    const t = d[slot], { left, ...now } = t?.seed === s.seed && t.at === s.at ? t : s;
-    return d[slot] = { ...now, playing: id, moves: now.moves || [], draft: now.draft ?? null, left: '' };
-  });
+    const t = kept(d, slot, s.seed), { left, ...was } = t?.at === s.at ? t : s, now = { ...was, playing: id, moves: was.moves || [], draft: was.draft ?? null, left: '', when: Date.now(), from: was.moves?.length || 0 };
+    if (slot === 'round') d.round = now; else { now.n ??= d.log[s.seed]?.x || 0; d.on[s.seed] = now; store.tidy(d, store.day()); }
+    return now;
+  }, true);
   return { slot, seed: s.seed, at: s.at, sent: s.beat != null, passed: !!s.players, game: part(s).id, id, moves, draft };
 }
 // Keeps how far it's got.
-export const jot = ({ slot, id }, moves, draft) => store.update(d => { const s = d[slot]; if (s?.playing === id) Object.assign(s, { moves, draft }); });
+export const jot = ({ slot, seed, id }, moves, draft) => store.update(d => { const s = kept(d, slot, seed); if (s?.playing === id) Object.assign(s, { moves, draft, when: Date.now() }); }, true);
 // Leaves it where it is, for later. With `anew` it starts from the beginning. True if it was theirs to leave.
-export const release = ({ slot, id }, anew) => store.update(d => { const s = d[slot]; if (s?.playing !== id) return false; s.playing = ''; if (anew) s.moves = s.draft = null; return true; });
+export const release = ({ slot, seed, id }, anew) => store.update(d => { const s = kept(d, slot, seed); if (s?.playing !== id) return false; s.playing = ''; if (anew) { s.moves = s.draft = null; s.redo = (s.redo || 0) + 1; } return true; });
 // Whether somebody else has gone on with it.
-export const taken = ({ slot, seed, id }) => { const s = store.get()[slot]; return s?.seed === seed && s.playing !== id; };
+export const taken = ({ slot, seed, id }) => { const s = kept(store.get(), slot, seed); return !!s && s.playing !== id; };
 // A show that came by a link (one with a total to `beat`) can be opened again, and so can one that was sent. What's in it goes in the
-// garage once all the same: this is how many of its parts have counted. The last 500 shows are remembered.
-export const had = (d, seed) => d.sent.find(([x]) => x === seed)?.[1] || 0;
-export const counted = (d, seed, parts) => { d.sent = [...d.sent.filter(([x]) => x !== seed), [seed, Math.max(parts, had(d, seed))]].slice(-500); };
+// garage once all the same: this is how many of its parts have counted.
+export const had = (d, seed) => d.log[seed]?.p.length || 0;
 // Files what came of a part: r, or nothing when it went wrong. Returns the show as it stands now, or nothing if
 // another tab had gone on with that part, and then r doesn't count. (If the whole show has made way for a new one,
 // the game counts by itself.) With the phone being passed round nothing's anybody's to keep: it's the squares that count.
 export function settle({ slot, seed, at, sent, passed, game: id, id: go }, r) {
   return store.update(d => {
-    const s = d[slot], mine = s?.playing === go, over = sent && at < had(d, seed), counts = r && !over && !passed && (mine || s?.seed !== seed), first = counts ? store.count(d, id, r) : [];
-    if (counts && sent) counted(d, seed, at + 1);
+    const s = kept(d, slot, seed), mine = s?.playing === go, over = sent && at < had(d, seed), counts = r && !over && !passed && (mine || !s), first = counts ? store.count(d, id, r, seed, at) : [];
     if (!mine) return null;
     if (over) s.again = true;
-    advance(s, passed && r ? { ...r, items: [] } : r, r && !passed ? store.worth(r) : 0, first); file(d, s);
+    advance(s, passed && r ? { ...r, items: [] } : r, r && !passed ? store.worth(r) : 0, first); s.when = Date.now(); file(d, s);
     return structuredClone(s);
   });
 }
 // What the regulars came home with, put with the day's show it was. A new version may play them differently, and this one's been told.
-export const seat = (s, totals) => store.update(d => { const t = d.today; return t?.seed === s.seed ? t.regulars ??= totals : totals; });
+export const seat = (s, totals) => store.update(d => { const t = d.on[s.seed]; return t ? t.regulars ??= totals : totals; });
 // The closing card has been up, and has said what there was to say.
-export const bow = s => store.update(d => { const t = d[slotOf(s)]; if (t?.seed === s.seed) { t.left = ''; t.bowed = true; } });
-// Another show makes way for a new one.
-export const clear = () => store.update(d => { d.other = null; });
+export const bow = s => store.update(d => { const t = kept(d, slotOf(s), s.seed); if (t) { t.left = ''; t.bowed = true; } });
+// Another show makes way for a new one, on every device. If there are two of them, from two devices, the other one is up next.
+export const clear = (s = second()) => store.update(d => { if (!s) return; if (s.players) d.round = null; else if (d.on[s.seed]) { store.entry(d, s.seed).x = (d.on[s.seed].n || 0) + 1; delete d.on[s.seed]; } });
 // The show somebody sent, for the other one: { seed, beat, print } (send.js). If that's the one that's on already it goes on from
 // where it was, with the new total to beat. One you've played yourself and are only looking at again stays as it is.
-export const take = ({ seed, beat, print }) => store.update(d => {
-  const t = d.other; if (t?.seed !== seed) d.other = { ...newShow(seed), beat, print }; else if (t.beat != null) t.beat = beat;
-});
+export function take({ seed, beat, print }) {
+  const s = second(); if (s?.seed !== seed || s.players) clear(s);
+  store.update(d => { const t = d.on[seed]; if (!t) d.on[seed] = { ...newShow(seed), beat, print, n: d.log[seed]?.x || 0, when: Date.now() }; else { if (t.beat != null) t.beat = beat; t.when = Date.now(); } });
+}
 // A show that's over goes on the record, once, unless some of it has been played before or it was passed round.
 function file(d, s) {
   if (!s.over || s.filed) return;
-  s.filed = true; if (s.again || s.players) return; d.shows++; d.bestShow = Math.max(d.bestShow, s.total);
-  // The streak goes by the shows' own days, not by when they were finished.
-  if (s.today && s.today !== d.lastDay && !ahead(d.lastDay, s.today)) { d.streak = d.lastDay === store.dayBefore(s.today) ? d.streak + 1 : 1; d.lastDay = s.today; }
+  s.filed = true; if (!s.again && !s.players) store.entry(d, s.seed).t = s.total;
 }

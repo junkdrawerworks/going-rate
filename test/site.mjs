@@ -29,13 +29,20 @@ export async function site() {
   };
   const phone = async (fn, { size = TALL, fast = 10, hasTouch = true, calm = false } = {}) => {
     const c = await browser.newContext({ viewport: size, hasTouch, serviceWorkers: 'block', reducedMotion: calm ? 'reduce' : 'no-preference' });
-    await c.addInitScript(f => { globalThis.GOING_RATE_FAST = f; }, fast);
+    await c.addInitScript(f => { globalThis.GOING_RATE_FAST = f; globalThis.otherShow = () => { const d = JSON.parse(localStorage.getItem('going-rate.v1')); return d.other || d.round || Object.values(d.on)[0]; }; }, fast);
     c.on('page', watch);
     try { return await fn(await c.newPage(), c); } finally { await c.close(); }
   };
   return { base, browser, phone, problems, close: async () => { await browser.close(); server.close(); } };
 }
-export const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('going-rate.v1')));
+// What's kept, as the app sees it, less what only tells one device's copy of a show from another's. Tests put it there the way it was
+// kept before there were books, which is shorter, and has to go on working (old in books.js).
+export const saved = p => p.evaluate(async () => {
+  const { today, other, round, on, ...d } = (await import('/js/store.js')).get(), bare = s => { if (!s) return null; const { n, redo, when, from, ...rest } = s; return rest; };
+  return { ...d, today: bare(today), other: bare(round || other) };
+});
+// Changes the show that's on, behind the app's back.
+export const change = (p, slot, more) => p.evaluate(async ([slot, more]) => { const { get, update } = await import('/js/store.js'), { seed } = get()[slot]; update(d => { Object.assign(d.on[seed], more); }); }, [slot, more]);
 // Presses a button on a card, once the card has been up longer than the app takes for a double tap. On a clock that's run
 // fast that's a moment, and a press in the same place as the last one could be in time to be thrown away.
 export async function press(p, sel) { const b = p.locator(sel).first(); await b.evaluate(() => new Promise(done => setTimeout(done, 400 / (globalThis.GOING_RATE_FAST || 1)))); await b.click(); }

@@ -505,7 +505,7 @@ for (const two of [['gumdrop', 'measure-up'], ['pecking-order', 'fill-er-up'], [
     await p.evaluate(([other, next]) => { localStorage.setItem('going-rate.v1', JSON.stringify({ games: { [next]: { plays: 3, wins: 1, best: null } }, other })); location.hash = '#garage'; }, [other, next]); await p.waitForSelector('.shelf'); await p.evaluate(() => { location.hash = '#show'; });
     await p.waitForSelector('#play'); await pause(p, 800); await p.tap('#play'); await p.waitForSelector('.last'); await pause(p, 800); await p.tap('.last'); await p.waitForSelector('#next'); await pause(p, 800);
     const [x, y] = await middle(p, '#next'); await f.tap(x, y); await pause(p, 60); await f.tap(x, y); await p.waitForSelector('.stage'); await pause(p, 700);
-    assert.deepEqual(await p.evaluate(() => { const { at, moves, draft } = JSON.parse(localStorage.getItem('going-rate.v1')).other; return { at, moves, draft }; }), { at: other.at + 1, moves: [], draft: null }, `${next} was played by the second tap`); assert.equal(await p.locator('.entry span:not(:empty)').count(), 0, `${next}: the second tap typed something`);
+    assert.deepEqual(await p.evaluate(() => { const { at, moves, draft } = otherShow(); return { at, moves, draft }; }), { at: other.at + 1, moves: [], draft: null }, `${next} was played by the second tap`); assert.equal(await p.locator('.entry span:not(:empty)').count(), 0, `${next}: the second tap typed something`);
   }
 };
 const only = process.argv[2];

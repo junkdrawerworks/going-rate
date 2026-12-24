@@ -49,7 +49,7 @@ const everyStep = id => phone(async (p, c) => {
   await quiet(p);
   for (let n = 0; ; n++) {
     assert.ok(n < 60, `${id} never ends`);
-    const part = await act(p, id, n); await p.waitForFunction(([at, was, part]) => { const s = JSON.parse(localStorage.getItem('going-rate.v1')).other; return s.at > at || (part ? s.draft : s.moves.length > was); }, [at, before.length, part], { timeout: 5000 });
+    const part = await act(p, id, n); await p.waitForFunction(([at, was, part]) => { const s = otherShow(); return s.at > at || (part ? s.draft : s.moves.length > was); }, [at, before.length, part], { timeout: 5000 });
     const s = await kept(p); if (s.at > at) { assert.deepEqual([s.moves, s.draft, s.marks.length], [null, null, at + 1]); break; }
     assert.deepEqual(s.moves.slice(0, before.length), before, `${id}: something settled has changed`); assert.equal(s.moves.length, before.length + (part ? 0 : 1)); before = s.moves;
     const looks = [];
@@ -71,9 +71,9 @@ const held = (id, sel, way) => phone(async (p, c) => {
   await p.mouse.move(b.x + 60, b.y + 20); await p.mouse.down();
   await p.waitForFunction(([sel, from]) => Number(document.querySelector(sel).textContent.replace(/[^\d.]/g, '')) > from * 1.2 + 1, [sel, from]);
   // Well after what it's got to was last saved, so what counts is the letting go.
-  if (way !== 'dies') await p.evaluate(() => new Promise(done => { const at = () => JSON.parse(localStorage.getItem('going-rate.v1')).other.moves[0], was = at(), t = setInterval(() => { if (at() !== was) { clearInterval(t); setTimeout(done, 150); } }, 5); }));
+  if (way !== 'dies') await p.evaluate(() => new Promise(done => { const at = () => otherShow().moves[0], was = at(), t = setInterval(() => { if (at() !== was) { clearInterval(t); setTimeout(done, 150); } }, 5); }));
   const got = num(await p.locator(sel).textContent());
-  if (way === 'dies') { await p.waitForFunction(() => JSON.parse(localStorage.getItem('going-rate.v1')).other.moves[0] > 0); const other = { ...await kept(p) }; await p.mouse.up(); await p.close(); p = await c.newPage(); await put(p, other); await p.goto(`${base}#show`); await go(p, 'Go on'); }
+  if (way === 'dies') { await p.waitForFunction(() => otherShow().moves[0] > 0); const other = { ...await kept(p) }; await p.mouse.up(); await p.close(); p = await c.newPage(); await put(p, other); await p.goto(`${base}#show`); await go(p, 'Go on'); }
   else p = await WAYS[way](p, c);
   const { moves } = await kept(p); assert.equal(moves.length, 1, `${id}, ${way}: ${moves}`);
   const now = await quiet(p); assert.deepEqual((await kept(p)).moves, moves);

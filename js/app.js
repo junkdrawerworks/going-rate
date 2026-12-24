@@ -4,7 +4,7 @@ import { ITEMS, about, byId, picture } from './items.js';
 import { Stage, byKey, clock, control, hurried, h, money, sr, tag, timed } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, newShow, slotOf, part, prices, compared, seat, shareText, take, had, counted, points, standings, MOST, ROUNDS } from './show.js';
+import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, newShow, slotOf, second, part, prices, compared, seat, shareText, take, had, points, standings, MOST, ROUNDS } from './show.js';
 import { opened as sentShow, print, ready, same, sendText } from './send.js';
 import { REGULARS, totals } from './regulars.js';
 
@@ -63,7 +63,7 @@ function todayLine() {
 }
 // Another show, if there's one under way, or one that's over with its closing card still to come.
 function otherLine() {
-  const t = store.get().other; if (t?.players) return roundLine(t);
+  const t = second(); if (t?.players) return roundLine(t);
   return t && (t.over ? `${gone(t) || marks(t)} You took home ${whole(t.total)}. See how it went.` : t.beat != null && untouched(t) ? `Somebody sent you this one, with ${whole(t.beat)} to beat.` : sofar(t));
 }
 // The switch for somebody whose hands aren't as quick as they were, and what it does, once it's on.
@@ -71,7 +71,7 @@ const unhurried = () => `Take your time: ${store.easy() ? 'on' : 'off'}`;
 const eased = () => (store.easy() ? 'The auction, the tape and the pump run at half speed. The prizes, the prices and what you win are the same.' : '');
 // `note` is a line for the top, when something has gone wrong.
 function floor(note = '') {
-  if (store.get().other?.bowed) clear();
+  if (second()?.bowed) clear();
   const d = store.get(), other = otherLine(), own = owned(), [a, b, c] = todayLine();
   const streak = d.streak > 1 && d.lastDay >= store.dayBefore(store.day()) ? `<em>${d.streak} days in a row</em>` : '';
   screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M-900 ${40 + i * 20} H230 A${100 - i * 20} ${100 - i * 20} 0 0 1 ${330 - i * 20} 140 V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
@@ -198,9 +198,9 @@ function watch(slot) {
   const s = store.get()[slot], go = s?.playing;
   if (!go || go === going?.id || watched.has(go)) return null;
   watched.add(go);
-  return navigator.locks?.request(lock(go), () => { watched.delete(go); if (release({ slot, id: go })) redraw(); }).catch(() => {});
+  return navigator.locks?.request(lock(go), () => { watched.delete(go); if (release({ slot, seed: s.seed, id: go })) redraw(); }).catch(() => {});
 }
-const look = () => Promise.all(['today', 'other'].map(watch));
+const look = () => Promise.all(['today', 'other', 'round'].map(watch));
 // Leaving in the middle of a part keeps it as it is.
 function walkOut() { if (going) { const go = going; stage?.leave(); going = null; release(go); go.free(); } }
 // Another tab has gone on with the part this one was playing, so this one stops.
@@ -212,7 +212,7 @@ const draw = safely((s, just) => {
   const slot = slotOf(s);
   if (s.over) { if (s.players) podium(s, just); else curtain(s, just); return; }
   // The prices may have changed since it was sent, if it's been waiting.
-  if (s.beat != null && untouched(s) && !same(s)) { clear(); shut(CLOSED); return; }
+  if (s.beat != null && untouched(s) && !same(s)) { clear(s); shut(CLOSED); return; }
   // With the phone going round, it's the scores once everybody's been, and otherwise the card for whoever's go it is.
   if (!s.players) nextPart(s); else if (s.at && !(s.at % s.players) && !s.moves && !s.playing) scores(s); else passTo(s);
   again = () => { const t = current(slot, s); if (moved(s, t)) draw(t); };
@@ -230,7 +230,7 @@ function arrive(to) {
     if (since(opened) > 6e4 && store.keeps() && navigator.onLine) location.reload(); else shut(navigator.onLine ? CLOSED : UNSURE);
     return;
   }
-  const t = store.get().other, start = () => { take(sent); step('replaceState', history.state?.up, '#show'); };
+  const t = second(), start = () => { take(sent); step('replaceState', history.state?.up, '#show'); };
   document.title = 'Another show · Going Rate';
   if (!t || t.bowed || t.seed === sent.seed) { start(); return; }
   screen(`${bar('Another show')}<main class="result asking"><h2 aria-describedby="how">You’ve one on already</h2><p id="how">Somebody sent you a show, with ${whole(sent.beat)} to beat. You can have one of these on at a time.</p>
@@ -285,7 +285,7 @@ function repick(s) {
     const n = +ev.target.closest('button')?.id.slice(1); if (!n || n === (s.players || 1)) return;
     // Unless it's been started in another tab since.
     sound.tap(); const t = current('other', s); if (moved(s, t)) { draw(t); return; }
-    clear(); redraw(() => draw(newShow(fresh(), '', n)));
+    redraw(() => draw(newShow(fresh(), '', n)));
   };
 }
 const named = who => `Player ${who + 1}`, pts = n => `${n || 'No'} point${n === 1 ? '' : 's'}`;
@@ -335,7 +335,7 @@ function podium(s, just) {
   screen(`${bar('The show')}<main class="result podium ${top.points ? 'good' : ''}"><h2 aria-describedby="how">${winner(s)}</h2><p id="how">${!top.points ? 'The prices win this one.' : `${pts(top.points)} out of ${2 * ROUNDS}${n > 1 ? ' each' : ''}.`}</p>${tally(s)}
     <div class="on"><div class="row n2"><button type="button" class="btn main" id="more">Play again</button><a class="btn plain" href="#">The floor</a></div></div></main>`, 'card');
   if (just && top.points) sound.win(true);
-  bow(s); document.getElementById('more').onclick = () => { clear(); draw(current('other', newShow(fresh(), '', s.players))); };
+  bow(s); document.getElementById('more').onclick = () => { clear(s); draw(current('other', newShow(fresh(), '', s.players))); };
 }
 // When the next one is, on the closing card of a day's show.
 function tomorrow(s, d) {
@@ -382,10 +382,9 @@ function curtain(s, just) {
   if (just && good) sound.win(top);
   bow(s); const seated = app.querySelector('.regulars:empty'); if (seated) neighbors(s).then(all => { if (all) seated.innerHTML = board(s); });
   const more = document.getElementById('more'), share = document.getElementById('share');
-  if (more) more.onclick = () => { clear(); onward('other'); };
+  if (more) more.onclick = () => { clear(s); onward('other'); };
   if (share) share.onclick = async () => { if (!s.regulars) await neighbors(s); hand(shareText(s)); };
-  // Once it's out there it may come back, and it's been played.
-  if (sends) document.getElementById('send').onclick = () => { store.update(d => counted(d, s.seed, 5)); hand(sendText(s)); };
+  if (sends) document.getElementById('send').onclick = () => hand(sendText(s));
 }
 
 // ---- a new version
@@ -437,7 +436,7 @@ app.addEventListener('keydown', ev => { if (ev.repeat && (ev.key === 'Enter' || 
 app.addEventListener('click', ev => { if (ev.detail && hurried(came, timed(ev))) { ev.preventDefault(); ev.stopPropagation(); } }, true);
 document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); go(a.getAttribute('href')); } });
 // A move in another tab changes nothing that's on the screen here.
-const gist = () => JSON.stringify(store.get(), (k, v) => (k === 'moves' && v ? [] : k === 'draft' ? null : v)); let was = gist();
+const UNSEEN = new Set(['log', 'on', 'draft', 'when', 'from']), gist = () => JSON.stringify(store.get(), (k, v) => (k === 'moves' && v ? [] : UNSEEN.has(k) ? null : v)); let was = gist();
 store.onChange(() => { const now = gist(); yieldIt(); if (now === was) return; was = now; look(); redraw(); });
 // A part left by a tab that's gone is there to go on with before anything's drawn. If another tab still has it, that's not waited for.
 Promise.race([look(), new Promise(done => setTimeout(done, 200))]).then(route, route);

@@ -60,10 +60,10 @@ test('what’s new to the garage is said once, the first time it’s won', async
 });
 
 // ---- today's show, by the calendar
-const show = async () => import('../js/show.js');
+const show = async () => import('../js/show.js'), books = await import('../js/store.js');
 mock.timers.enable({ apis: ['Date'] });
 const at = when => mock.timers.setTime(new Date(when).getTime());
-const kept1 = () => JSON.parse(kept.get('going-rate.v1'));
+const kept1 = () => structuredClone(books.get());
 // Plays what's left of today's show, with the last part finished at `end`.
 async function play(start, end = start) {
   at(start);
@@ -82,16 +82,16 @@ test('a show keeps which of its prizes were new, one mark for each', async () =>
 test('a show that’s passed round leaves the garage and the records alone, even once it has made way for another', async () => {
   fresh(); at('2026-12-22T20:00');
   const { newShow, begin, settle, clear } = await show(), won = { won: true, items: [{ item: { id: 'sofa' }, price: 1300 }], cash: 500, mark: '🟩' }; (await tab()).record('gumdrop', { won: false, cash: 100 });
-  const { other: _, ...before } = kept1(); let s = newShow(5, '', 2);
+  const { round: _, ...before } = kept1(); let s = newShow(5, '', 2);
   while (!s.over) s = settle(begin(s, `go ${s.at}`), won);
   assert.deepEqual([s.at, s.total, s.prizes, s.marks.join('')], [6, 0, [], '🟩'.repeat(6)]);
   clear(); const go = begin(newShow(6, '', 2), 'left'); clear(); assert.equal(settle(go, won), null);
-  const { other, ...after } = kept1(); assert.equal(other, null); assert.deepEqual(after, before);
+  const { round, ...after } = kept1(); assert.equal(round, null); assert.deepEqual(after, before);
 });
-test('days: the one before, and how far', async () => {
-  const { dayBefore, dayAfter, daysTo, day } = await tab();
+test('days: the one before and the one after', async () => {
+  const { dayBefore, dayAfter, day } = await tab();
   assert.deepEqual(['2026-12-23', '2027-01-01', '2027-03-01', '2028-03-01', '2027-03-15', '2027-03-14', '2026-11-02', '2026-11-01'].map(dayBefore), ['2026-12-22', '2026-12-31', '2027-02-28', '2028-02-29', '2027-03-14', '2027-03-13', '2026-11-01', '2026-10-31']);
-  assert.equal(dayAfter('2026-12-31'), '2027-01-01'); assert.equal(daysTo('2027-03-13', '2027-03-15'), 2); assert.equal(daysTo('2026-11-02', '2026-10-31'), -2);
+  assert.equal(dayAfter('2026-12-31'), '2027-01-01');
   at('2027-03-14T00:30'); assert.equal(day(), '2027-03-14');
 });
 test('the streak goes by the day the show was for', async () => {

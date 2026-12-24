@@ -92,7 +92,8 @@ GitHub Pages serves it from `main`, at the address in `CNAME`.
 - `js/regulars.js`: Marge, Walt and Gus, and how they play each game
 - `js/send.js`: the link to a show you've played, and what it takes to open one
 - `js/app.js`: the floor, title cards, results and the garage
-- `js/store.js`, `js/sound.js`, `js/rng.js`: what's saved, the sounds, and dice that can be rolled again
+- `js/store.js`, `js/books.js`: what's saved, and how it's kept so that two devices' copies can be put together
+- `js/sound.js`, `js/rng.js`: the sounds, and dice that can be rolled again
 - `fonts/`: Shrikhand and Figtree, both SIL Open Font License, served from here so nothing loads from elsewhere
 
 MIT licensed.

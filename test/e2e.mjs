@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { pw, root, TYPES, TALL, SHORT, site, saved, playOn, press } from './site.mjs';
+import { pw, root, TYPES, TALL, SHORT, site, saved, change, playOn, press } from './site.mjs';
 import { regulars } from '../js/regulars.js';
 
 // The server answers the way GitHub Pages does: a browser may keep each file for ten minutes, and asks again by its
@@ -120,7 +120,7 @@ async function playGames() {
       const board = () => p.locator('.board li').allTextContents(); assert.deepEqual(await board(), up); assert.equal(await p.locator('.board .you').count(), 1);
       await p.reload(); await p.waitForSelector('.curtain', { timeout: 5000 }); assert.equal((await saved(p)).shows, 1, 'today’s show could be played twice'); assert.deepEqual(await board(), up);
       // One that's come this far without them has them worked out there and then, and what it was told once, it's told again.
-      const seated = async all => { await p.evaluate(all => { const s = JSON.parse(localStorage.getItem('going-rate.v1')); s.today.regulars = all; localStorage.setItem('going-rate.v1', JSON.stringify(s)); }, all); await p.reload(); await p.waitForSelector('.board'); return board(); };
+      const seated = async all => { await change(p, 'today', { regulars: all }); await p.reload(); await p.waitForSelector('.board'); return board(); };
       assert.deepEqual(await seated(undefined), up); assert.deepEqual((await seated([3, 2, 1])).filter(t => !t.startsWith('You')), ['Marge$3', 'Walt$2', 'Gus$1']);
       await p.click('.back'); await p.waitForSelector('.ticket.today'); assert.match(await p.locator('.ticket.today').textContent(), /See how it went/);
       await p.click('.haul'); await p.waitForSelector('.shelf'); assert.equal(await p.locator('.shelf li').count(), 88);
