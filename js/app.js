@@ -231,12 +231,14 @@ function tomorrow(s, d) {
 function curtain(s, just) {
   const d = store.get(), prizes = s.prizes.filter(x => byId[x.id]); // one may have gone from the shelves since
   // What isn't prizes was cash. The parts' own cards have said so one by one.
-  const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2;
+  const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2, top = !first && s.total && s.total >= d.bestShow;
   const list = rows(prizes, cash, true), best = `Your best is ${whole(d.bestShow)}.`;
-  screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}${mark(s.marks[i])}${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : !s.total ? `Nothing for the garage this time.${d.bestShow ? ` ${best}` : ''}` : s.total >= d.bestShow ? 'Your best show yet.' : best}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
+  const [head, line] = !s.total ? ['So that was the show', first ? 'Your first show. It only goes up from here.' : `You came with nothing and you kept all of it.${d.bestShow ? ` ${best}` : ''}`]
+    : top ? ['What a show', 'Your best show yet.'] : ['That’s the show', first ? 'Your first show. That’s the one to beat.' : best];
+  screen(`${bar(title(s))}<main class="result curtain ${s.total ? 'good' : ''}"><h2 aria-describedby="sum how">${head}</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}${mark(s.marks[i])}${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${line}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
     ${list && `<h3>What you took home</h3>${filling(new Set(prizes.filter(x => x.first).map(x => x.id)).size)}<ul class="won small">${list}</ul>`}</main>`, 'card');
-  if (just && s.total) sound.win(true);
+  if (just && s.total) sound.win(top);
   bow(s);
   const more = document.getElementById('more'), share = document.getElementById('share');
   if (more) more.onclick = () => { clear(); onward('other'); };

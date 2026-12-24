@@ -183,10 +183,25 @@ parts['a screen that can’t be drawn gives way to the floor'] = async (p, c) =>
   for (const said of [/reading 'filter'/, /oh no/]) { assert.ok(problems.some(x => said.test(x)), `${said} was never said`); for (let i; (i = problems.findIndex(x => said.test(x))) >= 0;) problems.splice(i, 1); }
 };
 parts['a show that won nothing says so, and what there is to beat'] = async p => {
-  for (const [bestShow, line] of [[0, 'Nothing for the garage this time.'], [14876, 'Nothing for the garage this time. Your best is $14,876.']]) {
+  for (const [bestShow, line] of [[0, 'You came with nothing and you kept all of it.'], [14876, 'You came with nothing and you kept all of it. Your best is $14,876.']]) {
     await p.goto(`${base}#garage`); await p.evaluate(bestShow => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 3, bestShow, other: { seed: 7, today: '', at: 5, total: 0, marks: ['🟥', '🟥', '🟥', '🟥', '🟥'], prizes: [], grade: 0, playing: '', left: '', over: true, filed: true } })), bestShow);
     await p.goto(`${base}#show`); await now(p, '.curtain'); assert.equal(await text(p, '#how'), line); assert.equal(await p.locator('.curtain h3, .to-garage').count(), 0);
   }
+};
+parts['the closing card goes by how the show went, and so does its tune'] = async (p, c) => {
+  await p.addInitScript(() => { localStorage.setItem('going-rate.sound', 'on'); globalThis.notes = 0; const make = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { globalThis.notes++; return make.call(this); }; });
+  // Into the last part with so much, and off with a truck that's over its limit, so that's what the show comes to.
+  const ends = async (total, shows, bestShow) => {
+    await p.goto(`${base}#garage`); await p.evaluate(d => localStorage.setItem('going-rate.v1', JSON.stringify(d)), { shows, bestShow, other: { seed: 7, today: '', at: 4, total, marks: ['🟥', '🟥', '🟥', '🟥'], prizes: [], grade: 1, playing: '', left: '', over: false } });
+    await p.goto(`${base}#show`); await press(p, '#play'); for (const b of await p.locator('.lawn button').all()) await b.click(); await p.click('.ctl button'); await playOn(p, '#next'); assert.equal(await text(p, '.result h2'), 'Broken axle');
+    const was = await p.evaluate(() => globalThis.notes); assert.ok(was, 'the sound isn’t on'); await press(p, '#next'); await now(p, '.curtain');
+    return [await text(p, '.curtain h2'), await text(p, '#how'), await p.locator('.curtain.good').count(), (await p.evaluate(() => globalThis.notes)) - was];
+  };
+  assert.deepEqual(await ends(0, 0, 0), ['So that was the show', 'Your first show. It only goes up from here.', 0, 0]);
+  assert.deepEqual(await ends(0, 3, 900), ['So that was the show', 'You came with nothing and you kept all of it. Your best is $900.', 0, 0]);
+  assert.deepEqual(await ends(700, 0, 0), ['That’s the show', 'Your first show. That’s the one to beat.', 1, 8]);
+  assert.deepEqual(await ends(700, 3, 900), ['That’s the show', 'Your best is $900.', 1, 8]);
+  assert.deepEqual(await ends(950, 3, 900), ['What a show', 'Your best show yet.', 1, 16]);
 };
 parts['the floor is where you left it, and one Back from there leaves'] = async p => {
   const at = () => p.evaluate(() => scrollY), hero = () => now(p, '.hero'), home = async y => { await hero(); assert.equal(await at(), y); }, leaves = async () => { await p.goBack(); assert.equal(p.url(), 'about:blank'); };

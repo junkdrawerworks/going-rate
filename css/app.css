@@ -101,7 +101,7 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 .rules li { counter-increment: r; padding-left: 34px; position: relative; font-size: 15.500px; text-wrap: pretty; }
 .rules li::before { content: counter(r); position: absolute; left: 0; top: 1px; width: 23px; height: 23px; border-radius: 50%; background: var(--K); color: var(--W); font: 800 13px/23px Figtree, sans-serif; text-align: center; }
 .result p { font-weight: 600; text-wrap: balance; } .result .row { width: 100%; margin-top: 8px; }
-.sum { font: 400 46px/1.1 Shrikhand, serif; color: var(--T); font-weight: 400 !important; }
+.sum { font: 400 46px/1.1 Shrikhand, serif; color: var(--T); font-weight: 400 !important; } .curtain:not(.good) .sum { color: inherit; }
 .won { width: 100%; display: grid; gap: 6px; }
 .won li { display: grid; grid-template-columns: 54px 1fr auto; gap: 12px; align-items: center; text-align: left; background: var(--W); border-radius: 12px; padding: 6px 12px 6px 8px; }
 .won li.cash { grid-template-columns: 1fr auto; padding-left: 14px; min-height: 48px; } .won .pic { width: 54px; padding: 4px; border-radius: 8px; background: var(--sand); } /* white things don't show on white */ .won b { line-height: 1.2; } .won .tag { background: var(--sand); box-shadow: none; }

@@ -102,13 +102,13 @@ async function playGames() {
       let s = await saved(p); assert.equal(s.today.at, 1); assert.deepEqual(s.today.marks, ['⬛']);
       for (let i = 1; i < 5; i++) { await press(p, '#play'); await playOn(p, '#next'); if (i < 4) await press(p, '#next'); }
       const quiet = await notes(); assert.ok(quiet, 'the sound isn’t on'); await press(p, '#next');
-      assert.equal(await p.locator('.curtain h2').textContent(), 'That’s the show');
+      const { total } = (await saved(p)).today; assert.equal(await p.locator('.curtain h2').textContent(), total ? 'That’s the show' : 'So that was the show');
       const adds = async () => { const all = (await p.locator('.curtain .sum, .won .tag').allTextContents()).map(t => Number(t.replace(/[$,]/g, ''))); assert.ok(Math.abs(all[0] - all.slice(1).reduce((a, b) => a + b, 0)) <= .5, `the closing card lists ${all.slice(1)} under ${all[0]}`); };
       const got = Object.keys((await saved(p)).garage).length; if (got) { assert.equal(await p.locator('.won em').count(), got); assert.equal(await p.locator('.to-garage').textContent(), `${got} new to the garage, ${got} of 88`); }
       const amounts = (await p.locator('.won li:not(.cash) .tag').allTextContents()).map(t => Number(t.replace(/[$,]/g, ''))); assert.deepEqual(amounts, [...amounts].sort((a, b) => b - a), 'the dearest isn’t first');
       // The fanfare is for getting there, not for looking again.
-      const loud = await notes(); assert.equal(loud > quiet, (await saved(p)).today.total > 0); await p.click('.back'); await p.click('.ticket.today'); await p.waitForSelector('.curtain'); assert.equal(await notes(), loud, 'the fanfare played again');
-      await adds(); assert.match(await p.locator('.curtain').textContent(), /Your first show\. That’s the one to beat\. There’s a new one at midnight\./);
+      const loud = await notes(); assert.equal(loud > quiet, total > 0); await p.click('.back'); await p.click('.ticket.today'); await p.waitForSelector('.curtain'); assert.equal(await notes(), loud, 'the fanfare played again');
+      await adds(); assert.equal(await p.locator('#how').textContent(), `Your first show. ${total ? 'That’s the one to beat' : 'It only goes up from here'}. There’s a new one at midnight.`);
       s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.equal(s.today.marks.length, 5);
       await p.evaluate(() => { delete Navigator.prototype.share; }); await p.click('#share'); await p.waitForFunction(() => document.querySelector('.told').textContent);
       assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^Going Rate, .*\n.+ \$[\d,]+ won\nhttps:\/\/going-rate\.junkdrawer\.works\/$/);
