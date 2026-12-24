@@ -1,6 +1,6 @@
 // Moving Day: six prizes on the lawn and a truck with a limit in dollars. Everything you load is yours if it doesn't go over.
 import { r, c, l, p, PAL, picture } from '../items.js';
-import { money, tag, h, wins } from '../stage.js';
+import { calm, money, tag, h, wins } from '../stage.js';
 import { TRUCKS } from './fill-er-up.js';
 import * as sound from '../sound.js';
 
@@ -43,17 +43,33 @@ export default {
     const result = { won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : filled, mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? `${filled}% full, and the neighbors brought the rest.` : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck, ${filled}% of the limit${packed ? ', and nothing else would have fit' : ''}.` };
     s.settle(result);
     let total = 0;
+    const van = s.set.querySelector('.truck'), road = s.set.querySelector('.road'), left = els.map((_, i) => i).filter(i => !on.has(i));
+    const show = i => { els[i].querySelector('.tag').outerHTML = tag(money(six[i].price), 'flip'); };
+    // A small copy of the picture goes from the lawn to the back of the truck, and what's left on the lawn is its price.
+    const aboard = i => {
+      els[i].classList.add('aboard'); if (calm()) return;
+      const pic = els[i].querySelector('.pic'), [a, b, z] = [pic, van, s.set.firstElementChild].map(x => x.getBoundingClientRect()), k = .22;
+      const fly = pic.cloneNode(true); fly.setAttribute('class', 'fly'); Object.assign(fly.style, { left: `${a.left - z.left}px`, top: `${a.top - z.top}px`, width: `${a.width}px`, height: `${a.height}px` }); s.set.firstElementChild.append(fly);
+      const x = b.left + b.width * .36 - a.left - a.width / 2, y = b.top + b.height * .5 - a.top - a.height / 2;
+      fly.animate([{ transform: 'none' }, { transform: `translate(${x * .4}px, ${y * .4 - 26}px) scale(.8)`, offset: .45 }, { transform: `translate(${x}px, ${y}px) scale(${k})` }], { duration: 350, easing: 'ease-in', fill: 'forwards' });
+      s.wait(350).then(() => { fly.remove(); van.classList.remove('sinks'); void van.getBoundingClientRect(); van.classList.add('sinks'); });
+    };
     s.say('Let’s see what that comes to.');
     for (const i of [...on].sort((a, b) => six[a].price - six[b].price)) {
-      await s.wait(950); total += six[i].price; els[i].querySelector('.tag').outerHTML = tag(money(six[i].price), 'flip'); sound.ding();
+      await s.wait(950); total += six[i].price; show(i); sound.ding(); aboard(i);
       goal.classList.remove('long'); goal.innerHTML = `<b>${money(total)}</b> of ${money(limit)}`; goal.classList.toggle('bad', total > limit);
     }
     await s.wait(800);
-    const van = s.set.querySelector('.truck');
-    els.forEach((el, i) => { if (!on.has(i)) el.querySelector('.tag').outerHTML = tag(money(six[i].price), 'flip'); });
-    van.classList.add(w === 'over' ? 'broke' : 'gone');
     if (w === 'over') sound.lose(); else sound.win(w === 'full');
-    s.say(w === 'over' ? `${money(total - limit)} too much. That was the axle.` : w === 'full' ? 'Packed to the doors, so here come the neighbors with the rest of it.' : packed ? 'Nothing else on that lawn would have fit. Nicely packed.' : `${money(limit - total)} of room left. Off it goes.`);
+    s.say(w === 'over' ? `${money(total - limit)} too much. That was the axle.` : w === 'full' ? 'Packed to the doors. Here come the neighbors with the rest of it.' : packed ? 'Nothing else on that lawn would have fit. Nicely packed.' : `${money(limit - total)} of room left. Off it goes.`);
+    if (w === 'full') {
+      // It waits for the rest of the lawn, one at a time.
+      for (const i of left) { await s.wait(420); show(i); els[i].setAttribute('aria-pressed', true); sound.thunk(); aboard(i); }
+      await s.wait(700);
+    } else left.forEach(show);
+    van.classList.remove('sinks'); van.classList.add(w === 'over' ? 'broke' : 'gone');
+    // Over the limit, it all slides out of the back as the box tips.
+    if (w === 'over') road.append(h(`<div class="spill">${[...on].map(i => picture(six[i].item)).join('')}</div>`));
     await s.wait(900); return s.finish(w === 'over' ? 'Call a tow' : 'Wave goodbye', result);
   },
   record: g => wins(g) + (g.best == null ? '' : `, fullest truck ${g.best}%`),

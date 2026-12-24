@@ -72,6 +72,8 @@ const parts = [
         if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), how === 'dry' ? /^Dry as a bone\. It will never/ : /^Dry, with 2 inches to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
         // The kettle's time is said as well as drawn.
         if (id === 'boiling-point' && how === 0) assert.deepEqual(x.told, ['25 seconds left.', '10 seconds left.'], what);
+        // What went on the truck is off the lawn, prices and all: everything, if the neighbors came. It fell out again if the axle went.
+        if (id === 'moving-day') { const n = s => x.shown.split(s).length - 1, on = how === 'full' ? 6 : how === 'over' ? 6 : x.items.length; assert.equal(n('class="aboard"'), on, what); assert.equal(n('aria-pressed="true"'), on, what); assert.equal(n('$ ?'), 0, what); assert.equal(n('class="spill"'), +(how === 'over'), what); }
         // What's in hand after the first squeeze.
         if (id === 'fill-er-up' && how === 'near') assert.match(x.said.join(), inShow ? /\d cents to go\. That’s \$250 and a box truck as it stands\./ : /\d cents to go\. That’s \$250 as it stands\./);
         if (id === 'fill-er-up' && how === 'short') assert.match(x.said.join(), inShow ? /to go\. That’s a pickup as it stands\./ : /to go\. One more squeeze, or leave it there\./);
