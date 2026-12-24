@@ -61,20 +61,21 @@ function titleCard(g, { over = '', action = 'Play', then, head = '' }) {
   screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}${rules(g)}<button type="button" class="btn big main" id="play">${action}</button></main>`, 'card');
   document.getElementById('play').onclick = () => { sound.tap(); then(); };
 }
-// Plays a game. settle(r) is told what came of it, once, and not at all if the player leaves first.
-function run(g, seed, right, opts, settle) {
+// Plays a game. settle(r) is told what came of it as soon as that's known, before the last button (Stage.finish), and
+// not at all if the player leaves first.
+function run(g, seed, right, opts) {
   screen(`${bar(g.name, right)}<main id="set"></main>`, 'playing');
   stage = new Stage(document.getElementById('set'), g.id, seed, opts);
   stage.root.style.setProperty('--hue', `var(--${g.hue})`);
   const mine = stage;
-  return g.play(mine).then(r => new Promise(done => { if (mine.on) { settle(r); done(r); } }));
+  return g.play(mine).then(r => new Promise(done => { if (mine.on) done(r); }));
 }
 const winnings = r => r.items?.length || r.cash ? `<ul class="won">${(r.items || []).map(({ item, price }) => `<li>${picture(item)}<b>${item.name}</b>${tag(money(price))}</li>`).join('')}${r.cash ? `<li class="cash"><b>In cash</b>${tag(money(r.cash))}</li>` : ''}</ul><p class="sum">${money(store.worth(r))}</p>` : '';
 const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : 'No sale');
 
 function solo(g) {
   const play = async () => {
-    const r = await run(g, fresh(), '', {}, r => store.record(g.id, r));
+    const r = await run(g, fresh(), '', { settle: r => store.record(g.id, r) });
     screen(`${bar(g.name)}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<div class="row n2"><a class="btn plain" href="#">The floor</a><button type="button" class="btn main" id="again">Play again</button></div></main>`, 'card');
     document.getElementById('again').onclick = play;
   };
@@ -124,7 +125,7 @@ function nextPart(s) {
       if (moved(s, now)) { draw(now); return; }
       const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), free };
       let after = null;
-      const r = await run(g, seed, whole(s.total), { show: true, grade: g.id === 'moving-day' ? s.grade : undefined }, r => { going = null; after = settle(go, r); go.free(); });
+      const r = await run(g, seed, whole(s.total), { show: true, grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
       if (!after) { onward(slot, s); return; }
       screen(`${bar(s.today ? 'Today’s show' : 'The show', whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
       document.getElementById('next').onclick = () => onward(slot, after);

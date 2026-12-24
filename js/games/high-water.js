@@ -29,6 +29,9 @@ export default {
       s.say(`${i ? `${deep} inches so far, ${DEEP - deep} to spare. ` : ''}What does it cost?`);
       const guess = await s.keypad(2).next();
       const was = deep; deep = rise(deep, guess, it.price);
+      const result = deep > DEEP ? { won: false, items: [], score: deep, low: true, mark: '🟥', line: `The water got to ${deep} inches.` }
+        : i === 2 ? { won: true, items: things, score: deep, low: true, mark: '🟩', line: `The cat is dry, with ${DEEP - deep} inch${DEEP - deep === 1 ? '' : 'es'} to spare.` } : null;
+      if (result) s.settle(result);
       reveal(slot, it.price, Math.abs(guess - it.price) <= 5);
       const off = Math.abs(guess - it.price);
       s.ctl.replaceChildren();
@@ -39,12 +42,11 @@ export default {
         sound.lose(); perch.classList.add('afloat');
         s.say('That’s one wet cat. It would like you to know this was your fault.');
         s.loop((dt, sum) => { perch.setAttribute('transform', `translate(${178 + sum * 16} ${Y(23) + 8 + Math.sin(sum * 3) * 3}) rotate(${Math.sin(sum * 2) * 7})`); return sum > 14; });
-        await s.wait(2600);
-        return { won: false, items: [], score: deep, low: true, mark: '🟥', line: `The water got to ${deep} inches.` };
+        return s.finish('Fetch a towel', result);
       }
-      await s.choose([[i < 2 ? 'Next thing' : 'Phew', 1, 'main']]);
+      if (result) return s.finish('Phew', result);
+      await s.choose([['Next thing', 1, 'main']]);
     }
-    return { won: true, items: things, score: deep, low: true, mark: '🟩', line: `The cat is dry, with ${DEEP - deep} inch${DEEP - deep === 1 ? '' : 'es'} to spare.` };
   },
   record: g => g.best == null ? '' : `Lowest water: ${g.best}″`,
 };

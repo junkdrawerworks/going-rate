@@ -59,7 +59,7 @@ export default {
       s.say(right ? 'Right. That’s another gumball.' : 'Other one. No gumball for that.');
       await s.choose([[i < 3 ? 'Next pair' : `Drop ${balls === 1 ? 'your gumball' : `all ${balls} gumballs`}`, 1, 'main']]);
     }
-    const pay = [...CUPS]; let cash = 0;
+    const pay = [...CUPS]; let cash = 0, got = 0;
     s.set.replaceChildren(h(`<svg class="machine" viewBox="-14 -30 ${W + 28} ${H + 44}"><rect x="-14" y="-6" width="${W + 28}" height="${H + 20}" rx="26" fill="${PAL.R}"/><rect x="60" y="-28" width="200" height="30" rx="10" fill="${PAL.K}"/>
       <rect x="0" y="6" width="${W}" height="${H - 2}" rx="16" fill="#e3f1ea"/><path d="M14 30 Q18 18 34 18 L80 18" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/>
       ${PEGS.map(([x, y]) => c(x, y, PEG, PAL.B)).join('')}<g class="cups">${CUPS.map((v, i) => `<g><rect x="${i * DIV + 1.500}" y="${CUP_TOP}" width="${DIV - 3}" height="${H - CUP_TOP + 1}" rx="5" fill="${i % 2 ? PAL.M : PAL.O}"/><text x="${(i + .5) * DIV}" y="${H - 20}" font-size="13" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">$${v}</text></g>`).join('')}</g>
@@ -94,16 +94,18 @@ export default {
         dot.setAttribute('cx', b.x); dot.setAttribute('cy', Math.min(b.y, H - R - 2));
         return b.y > DOWN || sum > 12;
       });
-      const k = cupAt(b.x), got = pay[k];
-      cash += got; pay[k] *= 2; sound.ding();
+      const k = cupAt(b.x);
+      got = pay[k]; cash += got; pay[k] *= 2; sound.ding();
       svg.querySelector('.till').textContent = money(cash);
       cups[k].querySelector('text').textContent = `$${pay[k]}`; cups[k].classList.add('hit');
       if (pay[k] >= 1000) cups[k].querySelector('text').setAttribute('font-size', 11);
+      if (n === balls - 1) break;
       s.say(`${money(got)}. That cup pays ${money(pay[k])} now.`);
       await s.wait(1100);
       dot.remove();
     }
-    return { won: cash >= 500, items: [], cash, score: cash, mark: cash >= 500 ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'}, ${money(cash)}.` };
+    s.say(balls === 1 ? `${money(cash)}, and that was your only gumball.` : `${money(got)}. That’s ${money(cash)} in all.`);
+    return s.finish('Cash out', { won: cash >= 500, items: [], cash, score: cash, mark: cash >= 500 ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'}, ${money(cash)}.` });
   },
   record: g => g.best == null ? '' : `Best: ${money(g.best)}`,
 };

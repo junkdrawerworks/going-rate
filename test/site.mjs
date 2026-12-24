@@ -56,7 +56,7 @@ export async function playOn(p, stop) {
     else if (now.pick) await p.locator('.pickme').first().click({ timeout: 2000 }).catch(() => {});
     else if (now.dialling) { const d = now.phone[turns++ % 4]; await p.keyboard.press(d); await p.waitForTimeout(60); }
     else if (now.lawn) await p.locator('.lawn button').nth(turns++ % 6).click();
-    else if (now.buttons) await p.locator('.ctl button').last().click({ timeout: 1000 }).catch(() => {});
+    else if (now.buttons) await p.locator(stop === '.last' ? '.ctl button:not(.last)' : '.ctl button').last().click({ timeout: 1000 }).catch(() => {});
     else await p.waitForTimeout(25);
   }
   assert.fail(`never finished: ${await p.evaluate(() => location.hash + ' ' + document.querySelector('.say')?.textContent)}`);

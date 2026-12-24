@@ -54,6 +54,15 @@ export class Stage {
       [...this.ctl.querySelectorAll('button')].forEach((b, i) => this.listen(b, 'click', () => { sound.tap(); this.ctl.replaceChildren(); done(list[i][1]); }));
     });
   }
+  // What came of the game counts from the moment it's settled, whatever the player does next. Call it as soon as nothing
+  // can change it, even if the screen has yet to show it.
+  settle(result) { if (this.settled) return; this.settled = true; this.opts.settle?.(result); }
+  // How every game ends. The button only moves the screen on.
+  async finish(label, result) {
+    this.settle(result);
+    await this.choose([[label, 1, 'main last']]);
+    return result;
+  }
   // One big button that's held down. onDown and onUp are called once each.
   hold(label, onDown, onUp) {
     const b = h(`<button type="button" class="btn big hold">${label}</button>`);

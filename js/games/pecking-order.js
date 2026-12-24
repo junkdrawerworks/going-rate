@@ -41,12 +41,13 @@ export default {
       const ok = placed(order, prices), n = ok.filter(Boolean).length;
       if (n === 5 || go) {
         open = false;
-        for (let i = 0; i < 5; i++) { const row = rows[order[i]]; row.querySelector('.tag').outerHTML = tag(money(prices[order[i]]), `flip ${ok[i] ? 'good' : 'bad'}`); if (ok[i]) sound.ding(); else sound.thunk(); await s.wait(520); }
         const top = five.reduce((a, b) => (b.price > a.price ? b : a));
+        const result = { won: n === 5, items: n < 5 ? [] : go ? [top] : five, score: null, mark: n < 5 ? '🟥' : go ? '🟨' : '🟩', line: n === 5 ? `All five in order on the ${go ? 'second' : 'first'} go.` : `${n} of the 5 on the right perch.` };
+        s.settle(result);
+        for (let i = 0; i < 5; i++) { const row = rows[order[i]]; row.querySelector('.tag').outerHTML = tag(money(prices[order[i]]), `flip ${ok[i] ? 'good' : 'bad'}`); if (ok[i]) sound.ding(); else sound.thunk(); await s.wait(520); }
         if (n === 5) sound.win(!go); else sound.lose();
         s.say(n === 5 ? (go ? `All five. ${top.item.name} is yours.` : 'All five, first time. The whole coop is yours.') : `${n} of 5. The hens are not impressed.`);
-        await s.choose([[n === 5 ? 'Collect the eggs' : 'Leave the coop', 1, 'main']]);
-        return { won: n === 5, items: n < 5 ? [] : go ? [top] : five, score: null, mark: n < 5 ? '🟥' : go ? '🟨' : '🟩', line: n === 5 ? `All five in order on the ${go ? 'second' : 'first'} go.` : `${n} of the 5 on the right perch.` };
+        return s.finish(n === 5 ? 'Collect the eggs' : 'Leave the coop', result);
       }
       sound.lose(); s.say(`${n === 0 ? 'None' : n} of them ${n === 1 ? 'is' : 'are'} on the right perch. One more go.`);
     }

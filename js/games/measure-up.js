@@ -42,14 +42,14 @@ export default {
       await s.wait(1100);
       if (it.price >= from && it.price <= from + jaw) {
         reveal(s.set, it.price, true); marks.innerHTML = p(`M${X(it.price)} 38 l-8 -14 h16Z`, PAL.G);
-        sound.win(true); s.say(`${money(it.price)}. It measures up.`); await s.choose([['Wrap it up', 1, 'main']]);
-        return { won: true, items: [it], score: null, mark: go ? '🟨' : '🟩', line: `Locked on ${go ? 'the second try' : 'the first try'}.` };
+        sound.win(true); s.say(`${money(it.price)}. It measures up.`);
+        return s.finish('Wrap it up', { won: true, items: [it], score: null, mark: go ? '🟨' : '🟩', line: `Locked on ${go ? 'the second try' : 'the first try'}.` });
       }
       if (!go) { sound.lose(); s.say(`Not in there. The price is ${it.price > from ? 'higher' : 'lower'}. One more lock.`); await s.choose([['Let it run', 1, 'main']]); }
     }
     reveal(s.set, it.price, false); marks.innerHTML = p(`M${X(it.price)} 38 l-8 -14 h16Z`, PAL.R);
-    sound.lose(); s.say(`It was ${money(it.price)}, right there.`); await s.choose([['Reel it in', 1, 'main']]);
-    return { won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.` };
+    sound.lose(); s.say(`It was ${money(it.price)}, right there.`);
+    return s.finish('Reel it in', { won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.` });
   },
   record: g => `Won ${g.wins} of ${g.plays}`,
 };

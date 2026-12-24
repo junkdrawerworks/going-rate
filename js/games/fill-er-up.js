@@ -40,8 +40,7 @@ export default {
     if (g > 1) sound.win(g === 3); else sound.lose();
     const to = s.opts.show ? ` That gets you ${TRUCKS[g][0]}.` : '';
     s.say(g === 0 ? `${cents(-left)} over. It’s on your shoes.${to}` : left === 0 ? `On the dot.${to}` : `${cents(left)} short.${to}`);
-    await s.choose([['Hang up the hose', 1, 'main']]);
-    return { won: g > 1, items: [], cash, score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g], line: g === 0 ? `${cents(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${cents(left)} short.` };
+    return s.finish('Hang up the hose', { won: g > 1, items: [], cash, score: g ? left : null, low: true, grade: g, mark: ['🟥', '🟨', '🟩', '🟩'][g], line: g === 0 ? `${cents(-left)} over.` : left === 0 ? 'Stopped on the dot.' : `Stopped ${cents(left)} short.` });
   },
   record: g => g.best == null ? '' : `Closest: ${cents(g.best)}`,
 };

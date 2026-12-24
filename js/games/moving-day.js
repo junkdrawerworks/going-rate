@@ -26,20 +26,22 @@ export default {
     const go = h('<button type="button" class="btn big main" disabled>Load something</button>'); s.ctl.replaceChildren(go);
     await new Promise(done => s.listen(go, 'click', done));
     open = false; s.ctl.replaceChildren(); sound.tap();
-    let total = 0; const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i));
+    const goal = s.set.querySelector('.goal'), mine = six.filter((_, i) => on.has(i)), all = mine.reduce((a, it) => a + it.price, 0), w = load(all, limit);
+    const result = { won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : Math.round(all / limit * 100), mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? 'A full truck, and the neighbors brought the rest.' : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck.` };
+    s.settle(result);
+    let total = 0;
     s.say('Let’s see what that comes to.');
     for (const i of [...on].sort((a, b) => six[a].price - six[b].price)) {
       await s.wait(950); total += six[i].price; els[i].querySelector('.tag').outerHTML = tag(money(six[i].price), 'flip'); sound.ding();
       goal.innerHTML = `<b>${money(total)}</b> of ${money(limit)}`; goal.classList.toggle('bad', total > limit);
     }
     await s.wait(800);
-    const w = load(total, limit), van = s.set.querySelector('.truck');
+    const van = s.set.querySelector('.truck');
     els.forEach((el, i) => { if (!on.has(i)) el.querySelector('.tag').outerHTML = tag(money(six[i].price), 'flip'); });
     van.classList.add(w === 'over' ? 'broke' : 'gone');
     if (w === 'over') sound.lose(); else sound.win(w === 'full');
     s.say(w === 'over' ? `${money(total - limit)} too much. That was the axle.` : w === 'full' ? (on.size === 6 ? 'Everything on the lawn, and it fits.' : 'Packed to the doors, so here come the neighbors with the rest of it.') : `${money(limit - total)} of room left. Off it goes.`);
-    await s.wait(900); await s.choose([[w === 'over' ? 'Call a tow' : 'Wave goodbye', 1, 'main']]);
-    return { won: w !== 'over', items: w === 'over' ? [] : w === 'full' ? six : mine, score: w === 'over' ? null : Math.round(total / limit * 100), mark: { over: '🟥', fine: '🟨', full: '🟩' }[w], line: w === 'over' ? 'Over the limit, and the axle went.' : w === 'full' ? 'A full truck, and the neighbors brought the rest.' : `${mine.length} prize${mine.length === 1 ? '' : 's'} on the truck.` };
+    await s.wait(900); return s.finish(w === 'over' ? 'Call a tow' : 'Wave goodbye', result);
   },
   record: g => g.best == null ? '' : `Fullest truck: ${g.best}%`,
 };

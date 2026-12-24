@@ -45,14 +45,14 @@ export default {
       const ok = hits(got, it.price);
       for (let i = 0; i < 4; i++) { cells[i].classList.remove('next'); cells[i].classList.add(ok[i] ? 'good' : 'bad'); if (ok[i]) sound.ding(); else sound.thunk(); await s.wait(260); }
       if (ok.every(Boolean)) {
-        reveal(s.set, it.price, true); sound.win(true); s.say(`${money(it.price)}. You got through.`); await s.choose([['Hang up', 1, 'main']]);
-        return { won: true, items: [it], score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: `Through on call ${n + 1}.` };
+        reveal(s.set, it.price, true); sound.win(true); s.say(`${money(it.price)}. You got through.`);
+        return s.finish('Hang up', { won: true, items: [it], score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: `Through on call ${n + 1}.` });
       }
       const k = ok.filter(Boolean).length;
       if (!n) s.say(`${k ? `${k} in the right place` : 'None in the right place'}. One more call.`);
     }
-    reveal(s.set, it.price, false); sound.lose(); s.say(`Wrong number. It was ${money(it.price)}.`); await s.choose([['Hang up', 1, 'main']]);
-    return { won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` };
+    reveal(s.set, it.price, false); sound.lose(); s.say(`Wrong number. It was ${money(it.price)}.`);
+    return s.finish('Hang up', { won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` });
   },
   record: g => g.best == null ? `Won ${g.wins} of ${g.plays}` : `Won ${g.wins} of ${g.plays}, best in ${g.best}`,
 };

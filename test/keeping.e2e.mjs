@@ -1,4 +1,4 @@
-// What's kept, and when, in Chromium:  node test/keeping.e2e.mjs  (needs Playwright)
+// What's kept, and when, in Chromium:  node test/keeping.e2e.mjs [part of a name]  (needs Playwright)
 import assert from 'node:assert/strict';
 import { site, saved, text, playOn } from './site.mjs';
 
@@ -12,7 +12,7 @@ const parts = {
     const s = await saved(a);
     assert.deepEqual(Object.entries(s.games).map(([id, g]) => [id, g.plays]).sort(), [['fill-er-up', 1], ['high-water', 1], ['moving-day', 1]]);
     // The floor showing in the other tab is up to date without a touch.
-    await a.waitForFunction(() => document.querySelector('.g-moving-day i')?.textContent !== undefined || document.querySelectorAll('.games i').length === 3);
+    await a.waitForFunction(() => document.querySelectorAll('.games i').length === 3);
     assert.equal(await text(a, '.haul b'), await text(b, '.haul b'));
   },
   async 'two tabs on today’s show play it once between them'(a, c) {
@@ -53,12 +53,42 @@ const parts = {
     const t = (await saved(b)).today; assert.equal(t.at, 1); assert.deepEqual(t.marks, ['⬛']);
   },
 };
-const only = process.argv[2], t0 = Date.now();
+// Every game counts as soon as it's settled: at the last button it's on the record, and nothing after that changes it.
+const GAMES = ['paddle-up', 'gumdrop', 'high-water', 'boiling-point', 'paper-or-plastic', 'measure-up', 'pecking-order', 'wrong-number', 'going-up', 'fill-er-up', 'moving-day'];
+GAMES.forEach((id, i) => {
+  parts[`${id} counts at its last button`] = async p => {
+    await p.goto(`${base}#${id}`); await p.click('#play'); await playOn(p, '.last');
+    const s = await saved(p); assert.equal(s?.games[id]?.plays, 1);
+    if (i % 2) { await p.click('.back'); await now(p, '.hero'); } else { await p.reload(); await now(p, '#play'); }
+    assert.deepEqual(await saved(p), s);
+    await p.goto(`${base}#${id}`); await now(p, '#play'); await p.click('#play'); await playOn(p, '.last');
+    const t = await saved(p); await p.click('.last'); await now(p, '#again');
+    assert.deepEqual(await saved(p), t); assert.equal(t.games[id].plays, 2);
+    const sum = await p.locator('.sum').count() ? Number((await text(p, '.sum')).replace(/[$,]/g, '')) : 0;
+    assert.ok(Math.abs(t.haul - s.haul - sum) < .01, `kept ${t.haul - s.haul}, and the card says ${sum}`);
+  };
+});
+parts['a part of the show counts at its last button too'] = async p => {
+  await p.goto(`${base}#today`);
+  for (let i = 0; i < 5; i++) {
+    await p.click('#play'); await playOn(p, '.last'); const s = await saved(p);
+    assert.equal(s.today.at, i + 1); assert.notEqual(s.today.marks[i], '⬛'); assert.equal(s.shows, i === 4 ? 1 : 0);
+    if (i % 2) { await p.click('.back'); await p.click('.ticket.today'); } else { await p.reload(); }
+    await now(p, i < 4 ? '#play' : '.curtain'); assert.deepEqual((await saved(p)).today.marks, s.today.marks);
+  }
+  const s = await saved(p); assert.equal(s.today.total, s.haul); assert.equal(s.shows, 1);
+};
+const only = process.argv[2];
 try {
-  await Promise.all(Object.entries(parts).filter(([name]) => !only || name.includes(only)).map(async ([name, fn]) => {
-    try { await phone(fn); } catch (err) { err.message = `${name}: ${err.message}`; throw err; }
-    if (process.env.TIMES) console.log(`${Date.now() - t0} ms  ${name}`);
-  }));
+  const turns = Object.entries(parts).filter(([name]) => !only || name.includes(only));
+  const lane = async () => {
+    for (let turn; (turn = turns.shift());) {
+      const [name, fn] = turn, t0 = Date.now();
+      try { await phone(fn); } catch (err) { err.message = `${name}: ${err.message}`; throw err; }
+      if (process.env.TIMES) console.log(`${Date.now() - t0} ms  ${name}`);
+    }
+  };
+  await Promise.all([lane(), lane(), lane(), lane(), lane()]);
   assert.deepEqual(problems, [], 'problems while using it');
 } finally { await close(); }
 console.log('all good');

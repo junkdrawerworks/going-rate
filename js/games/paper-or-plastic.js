@@ -31,18 +31,18 @@ export default {
       } else sound.tick();
       const w = where(total, lo);
       if (w === 'in') {
-        sound.win(); s.root.classList.add('good'); s.say(`${cents(total)}. Right on the sign.`); await s.choose([['Carry it out', 1, 'main']]);
-        return { won: true, items: took, cash: 500, score: null, mark: '🟩', line: `${cents(total)}, and $500 with the groceries.` };
+        sound.win(); s.root.classList.add('good'); s.say(`${cents(total)}. Right on the sign.`);
+        return s.finish('Carry it out', { won: true, items: took, cash: 500, score: null, mark: '🟩', line: `${cents(total)}, and $500 with the groceries.` });
       }
       if (w === 'over') {
-        sound.lose(); bag.classList.add('split'); s.say(`${cents(total)} is over ${cents(lo + WIDE)}. There goes the bag.`); await s.choose([['Clean-up on four', 1, 'main']]);
-        return { won: false, items: [], score: null, mark: '🟥', line: `${cents(total)} went over, and the bag split.` };
+        sound.lose(); bag.classList.add('split'); s.say(`${cents(total)} is over ${cents(lo + WIDE)}. There goes the bag.`);
+        return s.finish('Clean-up on four', { won: false, items: [], score: null, mark: '🟥', line: `${cents(total)} went over, and the bag split.` });
       }
       s.say(n ? `${cents(it.price)} each. ${cents(lo - total)} to go before the sign.` : `That was ${cents(it.price)}.`);
       await s.wait(1400);
     }
-    sound.lose(); s.say(`The belt’s empty at ${cents(total)}. The sign says $${lo}.`); await s.choose([['Oh well', 1, 'main']]);
-    return { won: false, items: [], score: null, mark: '🟥', line: `${cents(total)} came up short of $${lo}.` };
+    sound.lose(); s.say(`The belt’s empty at ${cents(total)}. The sign says $${lo}.`);
+    return s.finish('Oh well', { won: false, items: [], score: null, mark: '🟥', line: `${cents(total)} came up short of $${lo}.` });
   },
   record: g => `Won ${g.wins} of ${g.plays}`,
 };

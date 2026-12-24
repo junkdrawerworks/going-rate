@@ -57,9 +57,9 @@ export default {
       if (bids[0] <= it.price) best = Math.min(best ?? Infinity, it.price - bids[0]);
       if (w === 0) { won.push(it); if (close) cash += 500; sound.win(); s.say(close ? `Sold to you, within ${money(it.price - bids[0])}. That’s $500 on top.` : `Sold to you for ${money(bids[0])}. It goes for ${money(it.price)}.`); }
       else { sound.lose(); s.say(bids[0] > it.price ? `Over. The going rate is ${money(it.price)}.${w > 0 ? ` ${crowd[w - 1]} takes it.` : ' So was everybody.'}` : `${crowd[w - 1]} was closer, at ${money(bids[w])}.`); }
-      await s.choose([[i < 2 ? 'Next lot' : 'That’s all three', 1, 'main']]);
+      if (i < 2) await s.choose([['Next lot', 1, 'main']]);
     }
-    return { won: won.length > 0, items: won, cash, score: best, low: true, mark: won.length ? '🟩' : '🟥', line: won.length ? `You took ${won.length} of the 3 lots.` : 'All three lots went to somebody else.' };
+    return s.finish('That’s all three', { won: won.length > 0, items: won, cash, score: best, low: true, mark: won.length ? '🟩' : '🟥', line: won.length ? `You took ${won.length} of the 3 lots.` : 'All three lots went to somebody else.' });
   },
   record: g => g.best == null ? '' : `Closest bid: ${money(g.best)} off`,
 };
