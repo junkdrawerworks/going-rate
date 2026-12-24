@@ -173,6 +173,7 @@ html:has(.garage) { scroll-padding-bottom: 130px; }
 .scene { width: min(100cqw, 100cqh * 340 / 236); aspect-ratio: 340 / 236; border-radius: 14px; } .scene text { font-size: 14px; font-weight: 800; }
 @container (max-height: 206px) { .scene text { font-size: 17px; } } @container (max-height: 168px) { .scene text { font-size: 21px; } } @container (max-height: 136px) { .scene text { font-size: 27px; } }
 .water path { animation: lap 3s linear infinite; } @keyframes lap { to { transform: translateX(40px); } }
+.cat { animation: start .25s ease-out; } @keyframes start { from { transform: translateY(-7px); } } .spout { opacity: 0; } .pumping .spout { opacity: 1; } .pumping .spout path { stroke-dasharray: 7 4; animation: spout .25s linear infinite; } @keyframes spout { to { stroke-dashoffset: -11px; } } .pumping .motor { animation: chug .13s linear infinite; } @keyframes chug { 50% { transform: translate(1px, -2.5px); } }
 
 /* Boiling Point */
 .stove { display: flex; flex-direction: column; gap: 10px; } .hob { flex: 0 1 126px; min-height: 60px; display: flex; gap: 16px; align-items: center; } .hob svg { height: 100%; aspect-ratio: 120 / 130; flex: none; }

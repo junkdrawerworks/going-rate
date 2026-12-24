@@ -277,7 +277,7 @@ const parts = {
     await key('Enter'); await p.waitForSelector('.pad'); assert.deepEqual(await on(), ['H1', 'High Water']);
     await p.keyboard.type('99'); await key('Enter'); await p.waitForSelector('.last', { timeout: 15000 }); await pause(p, 1600); await key('Enter'); await p.waitForSelector('#again');
     const said = () => p.evaluate(() => { const e = document.activeElement; return [e.tagName, e.textContent, ...(e.getAttribute('aria-describedby') || '').split(' ').map(i => document.getElementById(i)?.textContent)]; });
-    const [tag, head, line] = await said(); assert.deepEqual([tag, head], ['H2', 'No sale']); assert.match(line, /^The water got to \d+ inches\.$/);
+    const [tag, head, line] = await said(); assert.deepEqual([tag, head], ['H2', 'No sale']); assert.match(line, /^The water got to \d+ inches: \$\d+ off\.$/);
     // Drawn again, as when another tab saves something, it's left where it was.
     await p.goto(`${base}#garage`); await p.goto(base); await p.focus('.g-gumdrop'); await key('Shift'); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await pause(p, 60); assert.match((await on())[1], /^Gumdrop/);
     // After a screen reader's press too, with the total. After a mouse's, nothing moves.
@@ -285,6 +285,12 @@ const parts = {
     for (;;) { await p.waitForSelector('.pickme:not([disabled]), .ctl button', { timeout: 15000 }); if (await p.locator('.last').count()) break; await press('.pickme:not([disabled]), .ctl button'); await pause(p, 30); }
     await press('.last'); await p.waitForSelector('#again'); assert.match((await said()).join('|'), /^H2\|(You win|Not a total loss)\|\d gumballs?, \$[\d,]+\.\|\$[\d,]+$/);
     await p.click('.back'); await p.waitForSelector('.hero'); assert.equal((await on())[0], 'BODY'); await p.click('.g-gumdrop'); await p.waitForSelector('#play'); assert.equal((await on())[0], 'BODY');
+  },
+  async 'with less motion asked for, nothing drifts after a wet cat or a hen swap'(p) {
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    const still = async (sel, what) => { await pause(p, 400); const at = () => p.evaluate(sel => [document.getAnimations().filter(a => a.playState === 'running').length, ...[...document.querySelectorAll(sel)].map(x => { const b = x.getBoundingClientRect(); return `${b.left} ${b.top}`; })], sel), was = await at(); assert.equal(was[0], 0, what); assert.ok(was.length > 1); for (let i = 0; i < 3; i++) { await pause(p, 200); assert.deepEqual(await at(), was, what); } };
+    await open(p, 'high-water'); await p.keyboard.type('99'); await p.keyboard.press('Enter'); await said(p, /one wet cat/, 8000); await still('.perch, .water', 'the cat drifts');
+    await open(p, 'pecking-order'); await p.locator('.perches button').nth(0).tap(); await p.locator('.perches button').nth(3).tap(); assert.equal(await p.evaluate(() => document.getAnimations().filter(a => a.effect.target.matches('li')).length), 0, 'the hens slide'); await still('.perches li', 'the hens slide');
   },
   async 'the first line goes in after the place it goes in'(p) {
     await p.goto(`${base}#high-water`); await p.evaluate(() => { const seen = globalThis.seen = []; new MutationObserver(() => { const s = document.querySelector('.say'); if (s) seen.push(s.textContent); }).observe(document.getElementById('app'), { childList: true, subtree: true }); });
