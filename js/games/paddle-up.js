@@ -1,6 +1,6 @@
 // Paddle Up: an auction. The price climbs while you hold your paddle up; let go before it passes the going rate.
 import { r, c, l, p, PAL } from '../items.js';
-import { normal, shuffle } from '../rng.js';
+import { exp, ln, normal, shuffle } from '../rng.js';
 import { card, reveal, money, sr, h, holdTo, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -10,12 +10,12 @@ const paddle = (n, f) => `<svg viewBox="0 0 60 90" aria-hidden="true">${r(26, 48
 
 // Where each rival lets go: the going rate, give or take a lot, and a shade on the careful side. If they knew any better,
 // bidding just over the first of them to drop would beat knowing what things cost. (test/players.mjs tries it.)
-export const nerve = (price, rnd) => Math.max(1, Math.round(price * Math.exp(normal(rnd) * .48 - .05)));
+export const nerve = (price, rnd) => Math.max(1, Math.round(price * exp(normal(rnd) * .48 - .05)));
 // How many of them there are for lot i, counting from 0: another one for each.
 export const rivals = i => i + 1;
 // Where the bidding opens: from a tenth of the going rate to six tenths, spread evenly by ratio (a tenth to a fifth comes up as
 // often as a quarter to a half), so there's no number to multiply it by that says much about the price.
-export const opening = (price, rnd) => Math.max(1, Math.round(price * .1 * 6 ** rnd()));
+export const opening = (price, rnd) => Math.max(1, Math.round(price * .1 * exp(ln(6) * rnd())));
 // How far it has climbed, as a power of e, after t (seconds held, times the lot's pace). It sets off at twice the pace, and has
 // settled down by the time it's up by two fifths, so a low opening doesn't drag. That's the same for every lot: a climb that
 // went by the going rate would give it away.

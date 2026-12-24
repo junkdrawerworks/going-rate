@@ -7,9 +7,9 @@ import * as sound from '../sound.js';
 export const GALLON = 3.459;
 const GAS = `Regular, ${cents(Math.floor(GALLON * 100) / 100)} ${Math.round(GALLON * 1000) % 10}/10 a gallon`;
 // Dollars a second, t seconds into a squeeze: a trickle that opens right up.
-export const flow = t => 1 + 7 * Math.min(1, t / 2.5) ** 1.5;
+export const flow = t => { const k = Math.min(1, t / 2.5); return 1 + 7 * k * Math.sqrt(k); };
 // What that comes to after t seconds, however many frames they were drawn in.
-export const pumped = t => t < 2.5 ? t + 7 * (t / 2.5) ** 2.5 : 9.5 + 8 * (t - 2.5);
+export const pumped = t => { const k = t / 2.5; return k < 1 ? t + 7 * k * k * Math.sqrt(k) : 9.5 + 8 * (t - 2.5); };
 // What the nozzle lets go after you do.
 export const drip = (t, rnd) => Math.round(flow(t) * (.01 + rnd() * .035) * 100) / 100;
 // How near the sign is a full tank, how near is near enough, and what each comes to.

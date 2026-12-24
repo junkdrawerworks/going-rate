@@ -1,12 +1,13 @@
 // Measure Up: a hook runs up and down a tape measure marked in dollars. Lock it when the price is between its jaws.
 import { r, c, l, p, PAL } from '../items.js';
 import { card, reveal, money, h, control, when, wins } from '../stage.js';
+import { exp, ln } from '../rng.js';
 import * as sound from '../sound.js';
 
 // The tape is anywhere from 0.6 to 1.8 times as long as the price, and the jaws from a tenth of it to a quarter, whatever the
 // tape is. Neither goes by the other, and both vary, or a sum would do instead of knowing what the thing costs.
 export function layout(price, rnd) {
-  const some = (from, to) => price * from * (to / from) ** rnd(), span = Math.round(some(.6, 1.8) / 100) * 100 || 100, jaw = Math.round(some(.1, .25) / 10) * 10, at = .15 + rnd() * .7;
+  const some = (from, to) => price * from * exp(ln(to / from) * rnd()), span = Math.round(some(.6, 1.8) / 100) * 100 || 100, jaw = Math.round(some(.1, .25) / 10) * 10, at = .15 + rnd() * .7;
   const lo = Math.max(0, Math.round((price - span * at) / 50) * 50);
   return { lo, hi: lo + span, jaw };
 }

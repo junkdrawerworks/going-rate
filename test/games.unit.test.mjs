@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, about, byId, draw, tagged, priceOf } from '../js/items.js';
-import { mulberry, hashSeed } from '../js/rng.js';
+import { mulberry, hashSeed, exp, ln, cosine } from '../js/rng.js';
 import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
 import { hammer, nerve, rivals, opening, pace, climb, CLOSE, BONUS } from '../js/games/paddle-up.js';
 import { deal, dearer, drop, ball, going, landed, aimed, CUPS, WIN, BALLS } from '../js/games/gumdrop.js';
@@ -254,4 +254,12 @@ test('a show has one price for each prize, from the first part to the last', asy
   assert.equal(seen.size, GAMES.length); assert.ok(again > 300, `${again} prizes came up twice`);
   // And a price moves from one show to the next.
   assert.notEqual(prices('a')(byId.sofa), prices('b')(byId.sofa));
+});
+test('the sums that are the same everywhere are the right ones', () => {
+  const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 4e-15 * Math.max(1, Math.abs(b)), `${what}: ${a}, not ${b}`);
+  for (let x = -20; x <= 20; x += .037) near(exp(x), Math.exp(x), `exp ${x}`); for (let x = 1e-10; x < 1e6; x *= 1.07) near(ln(x), Math.log(x), `ln ${x}`); for (let t = 0; t < 1; t += .0013) near(cosine(t), Math.cos(2 * Math.PI * t), `cosine ${t}`);
+});
+test('nothing that’s dealt goes by what a browser may round its own way', () => {
+  const loose = ['exp', 'log', 'pow', 'sin', 'cos', 'tan', 'hypot'], was = Object.fromEntries(loose.map(k => [k, Math[k]])), deals = () => { const rnd = mulberry(4), out = []; for (let i = 0; i < 300; i++) out.push(nerve(900 + i, rnd), opening(900 + i, rnd), pace(rnd), layout(900 + i, rnd), pumped(i / 30), drip(i / 30, rnd), drop(i, rnd).cup); return out; }, usual = deals();
+  try { for (const k of loose) Math[k] = () => { throw new Error(`it used Math.${k}`); }; assert.deepEqual(deals(), usual); } finally { Object.assign(Math, was); }
 });
