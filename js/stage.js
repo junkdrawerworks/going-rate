@@ -156,7 +156,15 @@ export class Stage {
       if (k === 'del') text = text.slice(0, -1); else if (text.length < digits && !(text === '' && k === '0')) text += k;
       sound.tick(); show.textContent = text;
     };
-    keys.forEach(b => this.listen(b, 'click', () => put(b.classList.contains('go') ? 'go' : b.classList.contains('del') ? 'del' : b.textContent)));
+    // A key counts as the finger comes down, so two thumbs can overlap: a browser sends no click then, nor for a thumb that
+    // slides. The click that does come after a press is that press again. One by itself is from a key or a screen reader.
+    let used = false; // only the first press can be the second half of the double tap that brought the pad up
+    keys.forEach(b => {
+      const k = b.classList.contains('go') ? 'go' : b.classList.contains('del') ? 'del' : b.textContent, up = () => b.classList.remove('down'); let pressed = false;
+      this.listen(b, 'pointerdown', ev => { if (ev.button > 0) return; pressed = true; const late = used || !this.early(); used = true; if (!late) return; if (waiting) b.classList.add('down'); put(k); });
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) this.listen(b, t, up);
+      this.listen(b, 'click', ev => { if (!ev.detail || !pressed) put(k); pressed = false; });
+    });
     this.listen(el, 'focusin', () => { tabbed = last.key; });
     this.listen(window, 'keydown', ev => {
       if (!el.isConnected || ev.ctrlKey || ev.metaKey) return;

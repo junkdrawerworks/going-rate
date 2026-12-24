@@ -180,6 +180,26 @@ const parts = {
     await open(p, 'fill-er-up'); await p.keyboard.down(' '); while (!await p.locator('.last').count()) { await p.keyboard.down(' '); await pause(p, 40); }
     for (let i = 0; i < 5; i++) { await p.keyboard.down(' '); await pause(p, 40); } await p.keyboard.up(' '); await pause(p, 200); assert.match(await say(p), /on your shoes/); assert.ok(await p.locator('.last').count());
   },
+  async 'two thumbs type every digit, once'(p, c) {
+    const f = await hand(p, c), at = {}, entry = () => text(p, '.entry'); await open(p, 'boiling-point');
+    for (const [k, n] of [['4', 3], ['2', 1], ['9', 8], ['del', 9], ['go', 11]]) at[k] = await middle(p, `.key >> nth=${n}`);
+    // The second thumb comes down before the first is up.
+    await f.down(1, ...at[4]); await pause(p, 40); await f.down(2, ...at[2]); await pause(p, 30); await f.up(1); await pause(p, 30); await f.up(2); await pause(p, 30); await f.tap(...at[9]);
+    assert.equal(await entry(), '$429');
+    // One that slides inside its key is a digit too, a long press is one digit, and a key pressed twice is two.
+    await f.tap(...at.del); await f.tap(...at.del); assert.equal(await entry(), '$4'); const [x, y] = at[9];
+    await f.down(1, x - 12, y); await f.move(1, x, y); await f.move(1, x + 12, y); await f.up(1); await f.down(1, ...at[2]); await pause(p, 700); await f.up(1); await pause(p, 60); assert.equal(await entry(), '$492');
+    for (let i = 0; i < 3; i++) await f.tap(...at.del); for (let i = 0; i < 3; i++) await f.tap(...at[9], 25); assert.equal(await entry(), '$999');
+    // The guess goes as the finger comes down, and without one: a screen reader's press, or a mouse.
+    await f.down(1, ...at.go); await said(p, /Lower than \$999/, 500); await f.up(1); await pause(p, 60); assert.equal(await entry(), '$');
+    await p.locator('.key').nth(4).evaluate(b => b.click()); assert.equal(await entry(), '$5'); await p.mouse.click(...at[2]); assert.equal(await entry(), '$52');
+    await p.mouse.click(...at[4], { button: 'right' }); assert.equal(await entry(), '$52');
+  },
+  async 'a tap that sends the last guess isn’t for the button after it'(p, c) {
+    const f = await hand(p, c); await open(p, 'high-water'); const at = {}; for (const [k, n] of [['9', 8], ['go', 11]]) at[k] = await middle(p, `.key >> nth=${n}`);
+    await f.tap(...at[9]); await f.tap(...at[9]); await f.down(1, ...at.go); await p.waitForSelector('.last', { timeout: 15000 }); const [x, y] = await middle(p, '.last'); await f.move(1, x, y); await pause(p, 60); await f.up(1); await pause(p, 300);
+    assert.ok(await p.locator('.last').count(), 'the end went by unseen');
+  },
   async 'quick, meant presses all count'(p, c) {
     const f = await hand(p, c); await open(p, 'high-water'); const at = {}; for (const [k, n] of [['4', 3], ['0', 10], ['go', 11]]) at[k] = await middle(p, `.key >> nth=${n}`);
     for (const k of ['4', '4', 'go']) { await f.tap(...at[k], 25); await pause(p, 35); } await said(p, /You said \$44|pump’s running/, 500);
