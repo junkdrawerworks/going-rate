@@ -174,7 +174,7 @@ export function eyes() {
     if (s.line.scrollHeight > s.line.clientHeight + 1) out.push('the announcer’s line is cut');
     // Everything on the set is on it, and inside whatever it's part of.
     for (const x of s.set.querySelectorAll('*')) {
-      if (x.ownerSVGElement || x.closest('.paddles svg, .gone, .broke, .split, .cable, .car, .steam')) continue;
+      if (x.ownerSVGElement || x.closest('.out .prize, .paddles svg, .gone, .broke, .split, .cable, .car, .steam')) continue;
       const b = box(x); if (!b.width || !b.height || getComputedStyle(x).display === 'inline') continue;
       if (b.top < set.top - 1 || b.bottom > set.bottom + 1 || b.left < -1 || b.right > W + 1) out.push(`${name(x)} is off the set: ${px(b.top)} to ${px(b.bottom)}, and the set is ${px(set.top)} to ${px(set.bottom)}${b.left < -1 || b.right > W + 1 ? `; ${px(b.left)} to ${px(b.right)} across` : ''}`);
       else if (!x.closest('.disc .tag, .look .tag') && x.parentElement !== s.set) { const a = box(x.parentElement); if (b.top < a.top - 1.5 || b.bottom > a.bottom + 1.5) out.push(`${name(x)} sticks out of ${name(x.parentElement)}: ${px(b.top)} to ${px(b.bottom)}, not ${px(a.top)} to ${px(a.bottom)}`); }
@@ -188,11 +188,13 @@ export function eyes() {
     }
     for (const x of s.set.querySelectorAll('.receipt span')) if (x.scrollWidth > x.clientWidth) out.push(`"${x.textContent}" is cut off the receipt`);
     // Words over words.
-    const words = [...s.set.querySelectorAll('p, figcaption b, figcaption span, .tag, .goal, li > b, button > b')].filter(x => box(x).height && !x.closest('.paddles')).map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), trim = b.height * .15; return [x, { left: b.left, right: b.right, top: b.top + trim, bottom: b.bottom - trim }]; });
+    const words = [...s.set.querySelectorAll('p, figcaption b, figcaption span, .tag, .goal, li > b, button > b')].filter(x => box(x).height && !x.closest('.paddles, .out .prize')).map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), trim = b.height * .15; return [x, { left: b.left, right: b.right, top: b.top + trim, bottom: b.bottom - trim }]; });
     words.forEach(([x, a], i) => { for (const [y, b] of words.slice(i + 1)) if (!x.contains(y) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`${name(x)} "${x.textContent}" is over ${name(y)} "${y.textContent}"`); });
     const head = s.set.querySelector('.move .goal'); if (head && H > W && W >= 390 && box(head).height > 36) out.push('the heading takes two lines');
     // The picture stays put for as long as it's about the same thing.
     const on = s.set.querySelector(STILL); if (on) { const what = s.set.querySelector('.prize')?.dataset.id, y = box(on).top; tops[what] ??= y; if (Math.abs(y - tops[what]) > .5) out.push(`${name(on)} jumped from ${px(tops[what])} to ${px(y)}`); }
+    // The view from the roof takes the last thing's place, to the pixel.
+    const next = s.set.querySelector('.next'); if (next?.firstElementChild) { const b = box(next), c = box(next.previousElementSibling), at = [b.left, b.width, b.top - c.top].map(px).join(), what = next.querySelector('.prize').dataset.id; tops[what] ??= at; if (tops[what] !== at) out.push(`the doors went from ${tops[what]} to ${at}`); }
     // A gumball that's landed isn't on top of what its cup pays.
     if (s.line.textContent) for (const x of s.set.querySelectorAll('.balls circle')) for (const t of s.set.querySelectorAll('.cups text')) { const a = box(x), k = t.getScreenCTM(), low = t.getAttribute('y') * k.d + k.f; if (a.left < box(t).right && a.right > box(t).left && a.top < low) out.push(`a gumball is on top of "${t.textContent}"`); }
     // Print you can read.

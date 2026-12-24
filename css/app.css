@@ -238,6 +238,7 @@ html:has(.garage) { scroll-padding: calc(64px + env(safe-area-inset-top)) 0 130p
 .car.falling { animation: rattle .09s infinite alternate linear; } @keyframes rattle { from { transform: translateX(-1.5px) rotate(-2deg); } to { transform: translateX(1.5px) rotate(2deg); } }
 .next { display: flex; flex-direction: column; min-height: 0; } .next.open { animation: doors .35s ease-out; } @keyframes doors { from { clip-path: inset(-10% 50%); } to { clip-path: inset(-10% -40%); } }
 .was { --small: 64px !important; } .was .prize.side { gap: 18px; } .was .prize figcaption b { font-size: 15px; } .was .prize .disc .tag { font-size: 13px; right: -26%; } .next .disc .tag { right: -6%; }
+.next { position: relative; } .out .prize { visibility: hidden; } .skyline { position: absolute; inset: 0; container-type: size; border-radius: 14px; overflow: hidden; } .skyline svg { width: 100%; height: 100%; } .skyline .tag { position: absolute; left: 50%; bottom: 2cqmin; translate: -50%; font-size: clamp(15px, 9cqmin, 22px); }
 @container (max-width: 300px) { .lift { grid-template-columns: 122px minmax(0, 1fr); gap: 10px; } .was .prize.side { grid-template-columns: 44px minmax(0, 1fr); gap: 14px; } .was .prize figcaption b, .next .prize figcaption b { font-size: 14px; } }
 
 /* Fill 'Er Up */
