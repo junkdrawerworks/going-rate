@@ -34,6 +34,7 @@ const parts = [
   // Every ending pays what the rules say, by itself and in a show, and fits the screen; then the lot of them add up.
   ...[TALL, SHORT].map(size => [async p => {
     await open(p); const paid = [];
+    let more = false;
     for (const [id, endings] of Object.entries(ENDINGS)) for (const [how, reached, pays] of endings) {
       let got = 0;
       for (let seed = 1; seed <= 12 && got < 2; seed++) {
@@ -50,7 +51,9 @@ const parts = [
         assert.ok(x.right, `${what}: not the show's price`);
         if (!(typeof reached === 'function' ? reached(x) : x.said.some(t => reached.test(t)))) continue;
         got++; const want = typeof pays === 'function' ? pays(x) : pays;
-        assert.equal(x.items.length, want.n, `${what}: prizes`); assert.equal(new Set(x.items.map(i => i.id)).size, want.n); assert.equal(x.cash || 0, want.cash || 0, `${what}: cash`);
+        // Nothing's given twice, but for what was bagged twice: that's worth what the register says.
+        assert.equal(x.items.length, want.n, `${what}: prizes`); if (id !== 'paper-or-plastic') assert.equal(new Set(x.items.map(i => i.id)).size, want.n);
+        else if (x.won) { assert.equal(sum(x.items.map(i => i.price)), Number(x.line.match(/^\$([\d.]+)/)[1]), `${what}: not what the receipt says`); more ||= x.items.length > new Set(x.items.map(i => i.id)).size; } assert.equal(x.cash || 0, want.cash || 0, `${what}: cash`);
         assert.equal(x.mark, want.mark, what); assert.equal(x.won, want.won ?? !!(want.n || want.cash), what);
         for (const i of x.items) assert.ok(x.dealt.some(y => y.id === i.id && y.price === i.price), `${what}: ${i.id} at ${i.price}`);
         if (want.top) assert.equal(x.items[0].price, Math.max(...x.dealt.slice(0, id === 'going-up' ? 11 + how.length : 5).map(i => i.price)), `${what}: not the dearest`);
@@ -63,6 +66,7 @@ const parts = [
       }
       assert.ok(got, `never got ${id} to end with ${how}`);
     }
+    assert.ok(more, 'nobody bagged two of anything');
     // Kept, one after another without a reload.
     await p.evaluate(async paid => { const { record } = await import('/js/store.js'); for (const { id, items, ...r } of paid) record(id, { ...r, items: items.map(i => ({ item: { id: i.id }, price: i.price })) }); }, paid);
     const s = await saved(p), items = paid.flatMap(x => x.items), tally = {}; for (const i of items) tally[i.id] = (tally[i.id] || 0) + 1;

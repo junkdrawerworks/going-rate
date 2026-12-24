@@ -25,7 +25,7 @@ export default {
       const n = await s.choose([['Pass', 0, 'plain'], ['1', 1], ['2', 2], ['3', 3]]);
       slot.querySelector('.tag').outerHTML = tag(cents(it.price), 'flip');
       if (n) {
-        total = Math.round((total + n * it.price) * 100) / 100; count += n; took.push(it);
+        total = Math.round((total + n * it.price) * 100) / 100; count += n; took.push(...Array(n).fill(it));
         list.prepend(h(`<li><span>${n} × ${SHORT[it.item.id] || it.item.id}</span> ${cents(n * it.price)}</li>`));
         sum.textContent = cents(total); bag.querySelector('b').textContent = count; bag.classList.remove('bump'); void bag.offsetWidth; bag.classList.add('bump'); sound.ding();
       } else sound.tick();
