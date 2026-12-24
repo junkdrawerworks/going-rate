@@ -8,6 +8,8 @@ const { base, phone, problems, close } = await site();
 const pause = (p, ms) => p.waitForTimeout(ms), say = p => text(p, '.say'), num = t => Number(t.replace(/[^\d.]/g, ''));
 const open = async (p, id) => { await p.goto('about:blank'); await p.goto(`${base}#${id}`); await p.click('#play'); await p.waitForFunction(() => document.querySelector('.say')?.textContent); };
 const said = (p, re, ms = 6000) => p.waitForFunction(([s, f]) => new RegExp(s, f).test(document.querySelector('.say').textContent), [re.source, re.flags], { timeout: ms });
+// While your paddle's up the line says who has dropped out, if anybody has.
+const CLIMB = /^Going up…$|’s out at \$|(are|all) out\./;
 const middle = async (p, sel) => { const b = await p.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 // Fingers, by number: down(1, x, y), move and up. The others stay where they are.
 async function hand(p, c) {
@@ -81,7 +83,7 @@ const parts = {
     assert.equal(await text(p, '.lot-n'), 'Lot 2 of 3'); assert.match(await say(p), /^Bidding opens/); assert.equal(await p.locator('.paddles .down').count(), 0);
     // Next lot and straight into a hold still gets the paddle up.
     await hold(p, f, 700); await p.waitForSelector('.ctl .main'); await pause(p, 800); const [x, y] = await middle(p, '.ctl .main');
-    await f.tap(x, y); await pause(p, 60); await f.down(1, x, y); await pause(p, 1400); assert.equal(await say(p), 'Going up…'); await f.up(1); await said(p, /Going once/, 500);
+    await f.tap(x, y); await pause(p, 60); await f.down(1, x, y); await pause(p, 1400); assert.match(await say(p), CLIMB); await f.up(1); await said(p, /^You’re out at/, 500);
   },
   async 'a tap on the pump costs nothing, and a short second squeeze counts'(p, c) {
     const f = await hand(p, c); await open(p, 'fill-er-up'); await hold(p, f, 60); await pause(p, 300);
@@ -131,9 +133,9 @@ const parts = {
   async 'a second finger doesn’t end a hold'(p, c) {
     const f = await hand(p, c); await open(p, 'paddle-up'); const [x, y] = await middle(p, '.hold');
     await f.down(1, x, y); await pause(p, 400); await f.down(2, x + 80, y); await pause(p, 60); await f.up(2); await pause(p, 200);
-    assert.equal(await say(p), 'Going up…'); const at = num(await text(p, '.ask')); await pause(p, 500); assert.ok(num(await text(p, '.ask')) > at);
+    assert.match(await say(p), CLIMB); const at = num(await text(p, '.ask')); await pause(p, 500); assert.ok(num(await text(p, '.ask')) > at);
     // Nor does sliding off. The finger that pressed does.
-    await f.move(1, x, 200); await pause(p, 200); assert.equal(await say(p), 'Going up…'); await f.up(1); await said(p, /Going once/, 500);
+    await f.move(1, x, 200); await pause(p, 200); assert.match(await say(p), CLIMB); await f.up(1); await said(p, /^You’re out at/, 500);
   },
   async 'what counts is when you let go, however slow the phone'(p) {
     // The same hold, drawn at 60 frames a second and at 22, on a clock that's moved on by hand. `late` is how long the phone
@@ -160,17 +162,17 @@ const parts = {
     // What a screen reader, a switch or a voice sends: a click, and nothing before it.
     const click = sel => p.locator(sel).first().evaluate(b => b.click()), label = () => text(p, '.hold');
     await p.goto(`${base}#paddle-up`); await click('#play'); await said(p, /^Bidding opens/); const opens = num(await text(p, '.ask'));
-    await click('.hold'); await pause(p, 700); assert.equal(await say(p), 'Going up…'); assert.equal(await label(), 'Let go'); assert.ok(num(await text(p, '.ask')) > opens);
+    await click('.hold'); await pause(p, 700); assert.match(await say(p), CLIMB); assert.equal(await label(), 'Let go'); assert.ok(num(await text(p, '.ask')) > opens);
     await click('.hold'); await p.waitForSelector('.ctl .main'); assert.match(await say(p), /^(Sold|Over|\w+ was closer)/); await click('.ctl .main'); await said(p, /^Bidding opens/);
     // A finger can end what a click began.
-    await p.locator('.hold').evaluate(b => b.click()); await pause(p, 500); assert.equal(await label(), 'Let go'); await p.mouse.move(...await middle(p, '.hold')); await p.mouse.down(); await pause(p, 100); assert.equal(await say(p), 'Going up…'); await p.mouse.up(); await said(p, /Going once/, 500);
+    await p.locator('.hold').evaluate(b => b.click()); await pause(p, 500); assert.equal(await label(), 'Let go'); await p.mouse.move(...await middle(p, '.hold')); await p.mouse.down(); await pause(p, 100); assert.match(await say(p), CLIMB); await p.mouse.up(); await said(p, /^You’re out at/, 500);
     await p.goto(`${base}#fill-er-up`); await click('#play'); await said(p, /^Stop at/); await click('.hold'); await pause(p, 700); assert.equal(await label(), 'Stop'); await click('.hold'); await p.waitForSelector('.ctl .plain'); const was = await dollars(p); assert.ok(was > .4);
     await click('.hold'); await pause(p, 500); await click('.hold'); await p.waitForSelector('.last'); assert.ok(await dollars(p) > was); await click('.last'); await p.waitForSelector('#again');
   },
   async 'going away ends a hold'(p, c) {
     const f = await hand(p, c); await open(p, 'paddle-up'); await f.down(1, ...await middle(p, '.hold')); await pause(p, 400);
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
-    await said(p, /Going once/, 500);
+    await said(p, /^You’re out at/, 500);
   },
   async 'letting go after a spill doesn’t hang up the hose'(p, c) {
     const f = await hand(p, c); await open(p, 'fill-er-up'); const [x, y] = await middle(p, '.hold');
@@ -344,6 +346,8 @@ const parts = {
     await open(p, 'pecking-order'); await least('the coop', '.coop .end'); await least('the coop', '.perches b');
     await open(p, 'boiling-point'); for (const d of ['100', '990']) { await p.keyboard.type(d); await p.keyboard.press('Enter'); await said(p, /than/); } await least('the kettle', '.tries b');
     await open(p, 'paddle-up'); await p.evaluate(() => { const [a, b] = document.querySelectorAll('.paddles li'); a.className = 'took'; b.className = 'over'; for (const x of [a, b]) x.querySelector('i').textContent = '$9'; }); await least('the auction', '.paddles .took i, .paddles .over i');
+    // Going over doesn't shrink a paddle.
+    assert.equal(new Set(await p.locator('.paddles svg').evaluateAll(a => a.map(x => Math.round(x.getBoundingClientRect().width)))).size, 1);
   },
   async 'a number sent just too late doesn’t press the button that ends the game'(p) {
     await open(p, 'high-water'); await p.keyboard.type('99'); await p.keyboard.press('Enter'); await p.waitForSelector('.last', { timeout: 8000 }); await pause(p, 400);

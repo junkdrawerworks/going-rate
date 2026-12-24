@@ -28,7 +28,7 @@ const ENDINGS = {
 };
 const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
 // The games that take a while to show how it went. It counts before that, not after.
-const SLOW = ['high-water', 'measure-up', 'boiling-point', 'pecking-order', 'wrong-number', 'going-up', 'moving-day'];
+const SLOW = ['paddle-up', 'high-water', 'measure-up', 'boiling-point', 'pecking-order', 'wrong-number', 'going-up', 'moving-day'];
 const open = async p => { await p.goto(base); await p.waitForSelector('.hero'); };
 
 const parts = [
@@ -74,6 +74,12 @@ const parts = [
         if (id === 'wrong-number') { assert.deepEqual(x.said.filter(t => /One more call/.test(t)), how === 1 ? [] : ['The 3rd and 4th are right. One more call.']); assert.equal(x.said.at(-2), 'Ringing…'); assert.equal(x.shown.includes('class="hub got"'), how > 0); if (how) assert.equal(x.line, `Through on the ${how === 1 ? 'first' : 'second'} call.`); else assert.match(x.shown, /aria-label="\d, wrong place"/); }
         // The fare's in money, and the car's at the bottom, with nothing holding it up.
         if (id === 'going-up' && !want.top) { if (want.cash) assert.ok(x.said.at(-1).endsWith(`your cab fare, $${want.cash}.`), what); assert.match(x.shown, /--f: 0;/); assert.match(x.shown, /data-frayed="gone"/); assert.ok(!x.shown.includes('falling')); assert.ok(x.said.some(t => /went twang\. One more and it goes\.$/.test(t))); }
+        // By ear, every lot: the price as it climbs, who's out at what, and how far off you were.
+        if (id === 'paddle-up') {
+          const ends = x.said.filter(t => /The going rate is|^Sold/.test(t)), bids = x.said.filter(t => t.startsWith('You’re out at')).map(t => num(t.match(/\$([\d,]+)/)[1])); assert.equal(ends.length, 3, what); assert.equal(bids.length, 3, what);
+          ends.forEach((t, k) => { const price = x.dealt[k].price, off = Math.abs(price - bids[k]).toLocaleString('en-US'); if (/^Over|^Sold to you for/.test(t)) assert.ok(t.startsWith('Over') ? bids[k] > price && t.startsWith(`Over by $${off}`) : bids[k] <= price && t.endsWith(`, $${off} more.`), `${t} after ${bids[k]}`); });
+          assert.ok(x.told.every(t => /^\$[\d,]+$/.test(t)), x.told.join()); if (how === 'greedy') assert.ok(x.told.length, what), assert.equal(x.said.filter(t => t.endsWith('You’re the last one up.')).length, 3, what);
+        }
         // The cat has the last word, and a loss says what each thing was off by: together, that's how deep it got.
         if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), how === 'dry' ? /^Dry as a bone\. It will never/ : /^Dry, with 2 inches to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
         // The kettle's time is said as well as drawn.
