@@ -98,8 +98,8 @@ h1:focus, h2:focus { outline: none; } /* where a script put it */
 .sum { font: 400 46px/1.1 Shrikhand, serif; color: var(--T); font-weight: 400 !important; }
 .won { width: 100%; display: grid; gap: 6px; }
 .won li { display: grid; grid-template-columns: 54px 1fr auto; gap: 12px; align-items: center; text-align: left; background: var(--W); border-radius: 12px; padding: 6px 12px 6px 8px; }
-.won li.cash { grid-template-columns: 1fr auto; padding-left: 14px; min-height: 48px; } .won .pic { width: 54px; } .won b { line-height: 1.2; } .won .tag { background: var(--sand); box-shadow: none; }
-.won.small .pic { width: 38px; } .won.small li:not(.cash) { grid-template-columns: 38px 1fr auto; } .won.small li { font-size: 15px; }
+.won li.cash { grid-template-columns: 1fr auto; padding-left: 14px; min-height: 48px; } .won .pic { width: 54px; padding: 4px; border-radius: 8px; background: var(--sand); } /* white things don't show on white */ .won b { line-height: 1.2; } .won .tag { background: var(--sand); box-shadow: none; }
+.won.small .pic { width: 38px; padding: 3px; } .won.small li:not(.cash) { grid-template-columns: 38px 1fr auto; } .won.small li { font-size: 15px; }
 .result h3 { font: 400 21px/1.2 Shrikhand, serif; align-self: start; margin-top: 4px; }
 .told { width: 100%; } .told:empty { display: none; } .told textarea { display: block; width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--W); color: inherit; resize: none; }
 /* On a screen shorter than its card, Play stays in sight. */
