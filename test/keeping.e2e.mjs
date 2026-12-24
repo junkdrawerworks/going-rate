@@ -71,6 +71,30 @@ const parts = {
     const s = await saved(p); assert.equal(s.lastDay, '2026-12-24'); assert.equal(s.shows, 1);
     await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /^Five games/);
   },
+  async 'walking out says what it does, before and after'(p) {
+    await p.goto(`${base}#today`); assert.equal(await text(p, '.title .note'), 'One go a day. Walk out in the middle of a game and you lose that part.');
+    await p.click('#play'); await now(p, '.lot'); await p.click('.back');
+    assert.match(await text(p, '.ticket.today'), /You walked out of Paddle Up, so that part’s gone\. Part 2 of 5 is next, with \$0 so far\.Back to it$/);
+    await p.click('.ticket.today'); await now(p, '#play');
+    assert.equal(await text(p, '.gone'), 'You walked out of Paddle Up, so that part’s gone.'); assert.equal(await p.locator('.title .note').count(), 0);
+    // Played, a part is just played: nothing's said of the one before.
+    await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); assert.equal(await p.locator('.gone').count(), 0);
+    for (let i = 2; i < 4; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
+    // Out of the last part: the show's over, and it's filed there and then.
+    await p.click('#play'); await now(p, '.stage'); await p.click('.back');
+    assert.match(await text(p, '.ticket.today'), /You walked out of Moving Day, so that part’s gone\. You took home \$[\d,]+\. A new one at midnight\.See how it went$/);
+    const s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.deepEqual([s.today.marks[0], s.today.marks[4]], ['⬛', '⬛']);
+    await p.click('.ticket.today'); assert.match(await text(p, '.curtain .gone'), /Moving Day/);
+    await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /^⬛.*⬛ You took home/);
+    await p.goto(`${base}#show`); assert.equal(await text(p, '.title .note'), 'Walk out in the middle of a game and you lose that part.');
+  },
+  async 'a last part cut off is filed the next time it’s opened, whatever the day'(p, c) {
+    await c.clock.setFixedTime(new Date('2026-12-24T22:00')); await p.goto(base);
+    await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ streak: 6, lastDay: '2026-12-23', shows: 6, today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 4, total: 5200, marks: ['🟩', '🟩', '🟩', '🟩'], prizes: [], grade: 1, playing: 'a tab that’s gone', left: '', over: false } })));
+    await c.clock.setFixedTime(new Date('2026-12-25T09:00')); await p.reload(); await now(p, '.hero');
+    const s = await saved(p); assert.equal(s.shows, 7); assert.equal(s.streak, 7); assert.equal(s.lastDay, '2026-12-24'); assert.equal(s.bestShow, 5200);
+    assert.match(await text(p, '.ticket.today p'), /^Five games/); assert.match(await text(p, '.ticket.today h2'), /7 days in a row/);
+  },
   async 'a clock put back shows the day that’s been played'(p, c) {
     await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
     await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 2, streak: 2, lastDay: '2026-12-24', today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, total: 5200, marks: ['🟩', '🟩', '🟩', '🟩', '🟩'], prizes: [], grade: 1, playing: '', over: true, filed: true } })));

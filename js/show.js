@@ -8,12 +8,13 @@ export function lineup(seed) {
   const two = shuffle(mulberry(hashSeed(`${seed}/order`)), MIDDLE).slice(0, 2);
   return ['paddle-up', ...two.map(g => g.id), 'fill-er-up', 'moving-day'].map((id, i) => ({ id, seed: hashSeed(`${seed}/${i}/${id}`) }));
 }
-export const newShow = (seed, today = '') => ({ seed, today, at: 0, total: 0, marks: [], prizes: [], grade: 1, playing: '', over: false });
+export const newShow = (seed, today = '') => ({ seed, today, at: 0, total: 0, marks: [], prizes: [], grade: 1, playing: '', left: '', over: false });
 
-// Files away part `at`, once it's been played.
+// Files away part `at`, once it's been played, or walked out of (no r). `left` is the game the player has just walked out
+// of, until the next one starts.
 export function advance(show, r, worth) {
   const id = lineup(show.seed)[show.at].id;
-  show.at++; show.playing = '';
+  show.at++; show.playing = ''; show.left = r ? '' : id;
   show.total = Math.round((show.total + worth) * 100) / 100;
   show.marks.push(r ? r.mark : '⬛');
   for (const i of r?.items || []) show.prizes.push({ id: i.item.id, price: i.price });
@@ -43,7 +44,7 @@ export function current(slot, s) {
 export const moved = (s, t) => s.seed !== t.seed || s.at !== t.at || s.playing !== t.playing || s.over !== t.over;
 // The next part begins. `id` names this go at it.
 export function begin(s, id) {
-  store.update(d => { d[slotOf(s)] = { ...s, playing: id }; });
+  store.update(d => { d[slotOf(s)] = { ...s, playing: id, left: '' }; });
   return { slot: slotOf(s), seed: s.seed, game: part(s).id, id };
 }
 // Files what came of a part: r, or nothing when the player walked out. Returns the show as it stands now, or nothing if
@@ -58,6 +59,8 @@ export function settle({ slot, seed, game: id, id: go }, r) {
     return structuredClone(s);
   });
 }
+// The closing card has been up, and has said what there was to say.
+export const bow = s => store.update(d => { const t = d[slotOf(s)]; if (t?.seed === s.seed) t.left = ''; });
 // A show that's over goes on the record, once.
 function file(d, s) {
   if (!s.over || s.filed) return;

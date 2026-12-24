@@ -4,7 +4,7 @@ import { ITEMS, byId, picture, usual } from './items.js';
 import { Stage, h, money, tag } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, current, moved, begin, settle, slotOf, part, shareText } from './show.js';
+import { lineup, current, moved, begin, settle, bow, slotOf, part, shareText } from './show.js';
 
 const app = document.getElementById('app');
 const icon = g => `<svg viewBox="0 0 100 100" aria-hidden="true">${g.art}</svg>`;
@@ -23,10 +23,12 @@ function screen(html, cls) {
 const redraw = () => { const y = scrollY; again?.(); scrollTo(0, y); };
 
 // ---- the floor
+const gone = s => (s.left ? `You walked out of ${game(s.left).name}, so that part’s gone.` : '');
 function todayLine() {
   const t = current('today'), d = store.day();
   if (!t.at && !t.playing) return ['Today’s show', 'Five games. The same show for everyone, one go a day.', 'On the air'];
-  if (t.over) return [title(t), `${t.marks.join('')} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
+  if (t.over) return [title(t), `${gone(t) || t.marks.join('')} You took home ${whole(t.total)}. A new one ${t.today === d ? 'at midnight' : `on ${store.dayName(store.dayAfter(t.today))}`}.`, 'See how it went'];
+  if (t.left) return [title(t), `${gone(t)} Part ${t.at + 1} of 5 is next, with ${whole(t.total)} so far.`, 'Back to it'];
   return [title(t), `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''}, with ${whole(t.total)} so far.`, 'Back to it'];
 }
 function floor() {
@@ -56,9 +58,9 @@ function garage() {
 
 // ---- a game: its card, then the game, then how it went
 const rules = g => `<ol class="rules">${g.rules.map(r => `<li>${r}</li>`).join('')}</ol>`;
-function titleCard(g, { over = '', action = 'Play', then, head = '' }) {
+function titleCard(g, { over = '', action = 'Play', then, head = '', foot = '' }) {
   const seen = store.get().games[g.id];
-  screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}${rules(g)}<button type="button" class="btn big main" id="play">${action}</button></main>`, 'card');
+  screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}${rules(g)}${foot}<button type="button" class="btn big main" id="play">${action}</button></main>`, 'card');
   document.getElementById('play').onclick = () => { sound.tap(); then(); };
 }
 // Plays a game. settle(r) is told what came of it as soon as that's known, before the last button (Stage.finish), and
@@ -121,7 +123,8 @@ function elsewhere(s) {
 function nextPart(s) {
   const { game: g } = part(s), slot = slotOf(s);
   titleCard(g, {
-    over: whole(s.total), action: s.at ? 'Next up' : 'Start the show', head: strip(s),
+    over: whole(s.total), action: s.at ? 'Next up' : 'Start the show', head: strip(s) + (s.left ? `<p class="gone">${gone(s)}</p>` : ''),
+    foot: s.at ? '' : `<p class="note">${s.today ? 'One go a day. ' : ''}Walk out in the middle of a game and you lose that part.</p>`,
     then: async () => {
       const now = current(slot, s);
       // Another tab has taken the show further. (If it's only that a new day's show is up, that's the one that starts.)
@@ -137,10 +140,10 @@ function nextPart(s) {
 }
 function curtain(s) {
   const d = store.get();
-  screen(`${bar(title(s))}<main class="result curtain good"><h2>That’s the show</h2><p class="marks">${s.marks.join(' ')}</p><p class="sum">${whole(s.total)}</p><p>${s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today && d.streak > 1 ? ` ${d.streak} days in a row.` : ''}</p>
+  screen(`${bar(title(s))}<main class="result curtain good"><h2>That’s the show</h2><p class="marks">${s.marks.join(' ')}</p>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum">${whole(s.total)}</p><p>${s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today && d.streak > 1 ? ` ${d.streak} days in a row.` : ''}</p>
     ${s.prizes.length ? `<ul class="won small">${s.prizes.map(x => `<li>${picture(byId[x.id])}<b>${byId[x.id].name}</b>${tag(money(x.price))}</li>`).join('')}</ul>` : ''}
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p></main>`, 'card');
-  sound.win(true);
+  sound.win(true); bow(s);
   const more = document.getElementById('more'), share = document.getElementById('share');
   if (more) more.onclick = () => { store.update(d => { d.other = null; }); onward('other'); };
   if (share) share.onclick = async () => {
