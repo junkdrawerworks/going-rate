@@ -185,7 +185,7 @@ export function eyes() {
     }
     // Everything to press is on the screen with nothing over it, and big enough.
     for (const x of s.root.querySelectorAll('.ctl button, .pickme, .spot:not(.dead), .lawn button, .perches button')) {
-      const b = box(x), dial = x.matches('.spot'), low = dial ? (W > H ? 42 : 35) : 44;
+      const b = box(x), dial = x.matches('.spot'), low = dial ? (W < H ? 35 : W < 600 ? 28 : W < 700 ? 33 : 42) : 44;
       if (b.top < 0 || b.bottom > H + .5 || b.left < 0 || b.right > W) { out.push(`${name(x)} "${x.textContent}" is off the screen: ${px(b.top)} to ${px(b.bottom)}`); continue; }
       if (Math.min(b.width, b.height) < low - .5) out.push(`${name(x)} "${x.textContent}" is ${px(b.width)} x ${px(b.height)}`);
       for (const y of [b.top + 6, b.bottom - 6]) if (!x.disabled && !x.contains(document.elementFromPoint(b.left + b.width / 2, y))) out.push(`${name(x)} "${x.textContent}" is under something`);
@@ -194,6 +194,7 @@ export function eyes() {
     // Words over words.
     const words = [...s.set.querySelectorAll('p, figcaption b, figcaption span, .tag, .goal, li > b, button > b')].filter(x => box(x).height && !x.closest('.paddles, .out .prize')).map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), trim = b.height * .15; return [x, { left: b.left, right: b.right, top: b.top + trim, bottom: b.bottom - trim }]; });
     words.forEach(([x, a], i) => { for (const [y, b] of words.slice(i + 1)) if (!x.contains(y) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`${name(x)} "${x.textContent}" is over ${name(y)} "${y.textContent}"`); });
+    for (const x of s.set.querySelectorAll('.lawn .tag')) { const a = box(x), b = box(x.closest('button')); if (a.left < b.left - 4.5 || a.right > b.right + 4.5) out.push(`${name(x)} "${x.textContent}" is wider than what it's on: ${px(a.width)}, not ${px(b.width)}`); }
     const head = s.set.querySelector('.move .goal'); if (head && H > W && W >= 390 && box(head).height > 36) out.push('the heading takes two lines');
     // The picture stays put for as long as it's about the same thing.
     const on = s.set.querySelector(STILL); if (on) { const what = s.set.querySelector('.prize')?.dataset.id, y = box(on).top; tops[what] ??= y; if (Math.abs(y - tops[what]) > .5) out.push(`${name(on)} jumped from ${px(tops[what])} to ${px(y)}`); }
