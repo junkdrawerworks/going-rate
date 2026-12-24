@@ -10,6 +10,14 @@ export function h(html) { const d = document.createElement('template'); d.innerH
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FAST = () => globalThis.GOING_RATE_FAST || 1; // the tests run the clock faster
 
+// The last thing pressed anywhere, by finger, mouse or key. `again` is a press in the same place as the one before it,
+// or the same with Enter or Space, which is what the second half of a double tap looks like.
+let last = { x: -99, y: -99, key: false, go: false, on: null, again: false };
+const goes = ev => ev.key === 'Enter' || ev.key === ' ';
+globalThis.addEventListener?.('pointerdown', ev => { last = { x: ev.clientX, y: ev.clientY, key: false, go: false, on: ev.target, again: !last.key && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 24 }; }, true);
+globalThis.addEventListener?.('keydown', ev => { if (!ev.repeat) last = { ...last, key: true, go: goes(ev), on: ev.target, again: last.key && last.go && goes(ev) }; }, true);
+const NEW = 350, SHORT = 200; // ms: how long a control is new for, and the shortest hold that was meant
+
 export const tag = (text, cls = '') => `<span class="tag ${cls}"><b>${text}</b></span>`;
 export const card = (it, { price = null, cls = '', blurb = true } = {}) => `<figure class="prize ${cls}" data-id="${it.item.id}">
   <div class="plinth">${picture(it.item)}${tag(price == null ? '$ ?' : money(price), price == null ? 'blank' : '')}</div>
@@ -22,7 +30,7 @@ export function reveal(el, price, good) {
 
 export class Stage {
   constructor(root, id, seed, opts = {}) {
-    this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.back = -1e9;
+    this.rnd = mulberry(seed); this.opts = opts; this.on = true; this.off = new AbortController(); this.up = this.back = -1e9;
     this.root = h(`<div class="stage g-${id}"><div class="set"></div><p class="say" role="status"></p><div class="ctl"></div></div>`);
     root.replaceChildren(this.root);
     [this.set, this.line, this.ctl] = this.root.children;
@@ -33,6 +41,7 @@ export class Stage {
   close() { this.on = false; this.off.abort(); }
   say(text) { this.line.textContent = text; }
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }
+  clock() { return performance.now() * FAST(); }
   // Calls fn(seconds since last time, seconds so far) every frame until it returns true. A slow phone gets all the time
   // that went by, in steps no longer than a slow frame. Time away from the page doesn't count.
   loop(fn) {
@@ -55,11 +64,24 @@ export class Stage {
     return this.loop((dt, sum) => { const k = Math.min(1, sum / secs); fn(from + (to - from) * (1 - (1 - k) ** 3)); return k >= 1; });
   }
   listen(el, type, fn, more = {}) { el.addEventListener(type, fn, { signal: this.off.signal, ...more }); }
+  // Puts up a control or a row of them.
+  show(el) {
+    this.ctl.replaceChildren(el); this.up = this.clock();
+  }
+  // The press going on now is the second half of a double tap, on a control that only came up with the first half. A quick
+  // press anywhere else counts.
+  early() { return last.again && this.clock() - this.up < NEW; }
+  // Calls fn when button b is pressed. Letting go over it of something pressed elsewhere isn't pressing it.
+  press(b, fn) {
+    let meant = false;
+    this.listen(b, 'pointerdown', () => { meant = !this.early(); });
+    this.listen(b, 'click', ev => { if (!ev.detail || (meant && b.contains(last.on))) fn(ev); }); // detail is 0 from a key
+  }
   // A row of buttons; the answer is the value of the one pressed.
   choose(list) {
     return new Promise(done => {
-      this.ctl.replaceChildren(h(`<div class="row n${list.length}">${list.map(([label, , cls = '']) => `<button type="button" class="btn ${cls}">${label}</button>`).join('')}</div>`));
-      [...this.ctl.querySelectorAll('button')].forEach((b, i) => this.listen(b, 'click', () => { sound.tap(); this.ctl.replaceChildren(); done(list[i][1]); }));
+      this.show(h(`<div class="row n${list.length}">${list.map(([label, , cls = '']) => `<button type="button" class="btn ${cls}">${label}</button>`).join('')}</div>`));
+      [...this.ctl.querySelectorAll('button')].forEach((b, i) => this.press(b, () => { sound.tap(); this.ctl.replaceChildren(); done(list[i][1]); }));
     });
   }
   // What came of the game counts from the moment it's settled, whatever the player does next. Call it as soon as nothing
@@ -71,19 +93,32 @@ export class Stage {
     await this.choose([[label, 1, 'main last']]);
     return result;
   }
-  // One big button that's held down. onDown and onUp are called once each.
-  hold(label, onDown, onUp) {
+  // One big button that's held down, by one finger or key at a time. onDown and onUp are called once each. A press too
+  // short to be meant calls slip instead of onUp, if there is one. `beside` is another button, to its left.
+  hold(label, onDown, onUp, { slip, beside } = {}) {
     const b = h(`<button type="button" class="btn big hold">${label}</button>`);
-    let down = false;
-    const press = ev => { if (down || b.disabled) return; ev?.preventDefault(); down = true; b.classList.add('down'); onDown(); };
-    const lift = () => { if (!down) return; down = false; b.classList.remove('down'); onUp(); };
-    this.listen(b, 'pointerdown', ev => { try { b.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } press(ev); });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.listen(b, t, lift);
+    let by = null, since = null; // what's holding it: a pointer's id or a key. And since when, once that counts.
+    const press = (who, ev) => {
+      ev.preventDefault(); if (by != null) return;
+      const mine = by = { who }, start = () => { if (by === mine && b.isConnected) { since = this.clock(); onDown(); } };
+      b.classList.add('down');
+      // On a button that's only just come up, it counts once the button's been there long enough, if it's still held.
+      if (this.early()) this.wait(NEW - (this.clock() - this.up)).then(start); else start();
+    };
+    const lift = who => {
+      if (by == null || (who != null && by.who !== who)) return;
+      const held = since == null ? null : this.clock() - since; by = since = null; b.classList.remove('down');
+      if (held != null) (slip && held < SHORT ? slip : onUp)();
+    };
+    this.listen(b, 'pointerdown', ev => { if (ev.button > 0 || by != null) return; try { b.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } press(ev.pointerId, ev); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) this.listen(b, t, ev => lift(ev.pointerId));
     this.listen(b, 'contextmenu', ev => ev.preventDefault());
-    this.listen(window, 'keydown', ev => { if (ev.key === ' ' && !ev.repeat && b.isConnected) press(ev); else if (ev.key === ' ' && b.isConnected) ev.preventDefault(); });
-    this.listen(window, 'keyup', ev => { if (ev.key === ' ') lift(); });
-    this.listen(window, 'blur', lift);
-    this.ctl.replaceChildren(b);
+    // Space holds it too.
+    this.listen(window, 'keydown', ev => { if (b.isConnected && ev.key === ' ') { if (ev.repeat) ev.preventDefault(); else press(ev.key, ev); } });
+    this.listen(window, 'keyup', ev => lift(ev.key));
+    this.listen(window, 'blur', () => lift());
+    this.listen(document, 'visibilitychange', () => { if (document.hidden) lift(); });
+    if (beside) { const row = h('<div class="row n2"></div>'); row.append(beside, b); this.show(row); } else this.show(b);
     return b;
   }
   // A number pad. next() gives the next number entered.
@@ -103,7 +138,7 @@ export class Stage {
       if (!el.isConnected || ev.ctrlKey || ev.metaKey) return;
       if (/^\d$/.test(ev.key)) put(ev.key); else if (ev.key === 'Backspace') put('del'); else if (ev.key === 'Enter') { ev.preventDefault(); put('go'); }
     });
-    this.ctl.replaceChildren(el);
+    this.ctl.replaceChildren(el); this.up = this.clock();
     return { el, next: () => new Promise(done => { waiting = done; el.classList.remove('idle'); }), stop() { waiting = null; } };
   }
 }

@@ -22,15 +22,18 @@ export default {
     let v = 0;
     const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / 3.199).toFixed(3); }; show();
     for (let go = 0; go < 2; go++) {
-      let on = false, t = 0, clicks = 0;
-      s.say(go ? `${cents(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over.`);
-      const pressed = await new Promise(done => {
-        const b = s.hold(go ? 'Hold to top it off' : 'Hold to pump', () => { on = true; done(true); }, () => { on = false; });
-        if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.listen(leave, 'click', () => done(false)); s.ctl.replaceChildren(h('<div class="row n2"></div>')); s.ctl.firstElementChild.append(leave, b); }
-      });
+      let on = false, t = 0, clicks = 0, slipped, answer;
+      s.say(go ? `${cents(goal - v)} to go. One more squeeze, or leave it there.` : `Stop at ${cents(goal)}, and not a cent over. Hold to pump.`);
+      const start = () => { on = true; slipped = false; pump.classList.add('running'); s.say(''); answer(true); }, stop = () => { on = false; };
+      if (go) { const leave = h('<button type="button" class="btn plain">Leave it there</button>'); s.press(leave, () => answer(false)); s.hold('Hold to top it off', start, stop, { beside: leave }); }
+      // A tap on the first one isn't a squeeze: the pump goes back to nothing. A short second one is a real top-up.
+      else s.hold('Hold to pump', start, stop, { slip() { stop(); slipped = true; v = t = clicks = 0; show(); pump.classList.remove('running'); s.say('Hold it down to pump.'); } });
+      let pressed;
+      do {
+        pressed = await new Promise(done => { answer = done; });
+        if (pressed) await s.loop(dt => { if (slipped) return true; t += dt; v += flow(t) * dt; show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return !on || v > goal + 6; });
+      } while (slipped);
       if (!pressed) break;
-      pump.classList.add('running'); s.say('');
-      await s.loop(dt => { t += dt; v += flow(t) * dt; show(); const k = Math.floor(v * 4); if (k !== clicks) { clicks = k; sound.tick(.07, 1800); } return !on || v > goal + 6; });
       s.ctl.replaceChildren(); pump.classList.remove('running'); pump.classList.add('dripping'); sound.thunk();
       v = Math.round((v + drip(t, () => drips[go])) * 100) / 100; show();
       await s.wait(900); pump.classList.remove('dripping');

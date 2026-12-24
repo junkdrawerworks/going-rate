@@ -25,6 +25,72 @@ const hold = async (p, f, ms) => { const [x, y] = await middle(p, '.hold'); awai
 const dollars = async p => num(await text(p, '.wheels'));
 
 const parts = {
+  async 'a double tap in Pecking Order leaves the second go'(p, c) {
+    const f = await hand(p, c); await open(p, 'pecking-order'); await f.double('.ctl button');
+    if (/whole coop|All five/.test(await say(p))) return; // dealt in order, one time in 120
+    await pause(p, 600);
+    assert.match(await say(p), /Swap some, and have one more go/); const b = p.locator('.ctl button');
+    assert.equal(await b.textContent(), 'Move a hen first'); assert.ok(await b.isDisabled());
+    // A swap turns it on, and swapping back turns it off.
+    const swap = async () => { await p.locator('.perches button').nth(0).tap(); await p.locator('.perches button').nth(1).tap(); };
+    await swap(); assert.equal(await b.textContent(), 'Final order'); assert.ok(await b.isEnabled());
+    await swap(); assert.ok(await b.isDisabled()); await swap(); await b.tap(); await said(p, /not impressed|is yours/);
+  },
+  async 'a double tap in Measure Up leaves the last lock'(p, c) {
+    const f = await hand(p, c);
+    for (;;) { await open(p, 'measure-up'); await p.tap('.ctl button'); await said(p, /measures up|One more lock/); if (/One more/.test(await say(p))) break; }
+    await pause(p, 800); await f.double('.ctl button'); await pause(p, 800);
+    assert.equal(await text(p, '.ctl button'), 'Lock'); await p.tap('.ctl button'); await said(p, /^Locked at/);
+  },
+  async 'a double tap in Gumdrop leaves the first ball in your hand'(p, c) {
+    const f = await hand(p, c); await open(p, 'gumdrop');
+    for (let i = 0; i < 4; i++) { await p.locator('.pickme').first().tap(); await pause(p, 750); if (i < 3) await p.tap('.ctl button'); }
+    await f.double('.ctl button'); await pause(p, 800);
+    assert.equal(await p.locator('.balls circle').count(), 0); assert.match(await say(p), /Slide along the glass|Last one/);
+    await p.tap('.ctl button'); await p.waitForSelector('.balls circle', { state: 'attached' });
+    // The next one is aimed by the finger that's been on the glass since before it was ready. Another changes nothing.
+    const box = await p.locator('.machine').boundingBox(), y = box.y + box.height / 2, aim = async () => num(await p.locator('.aim').getAttribute('transform'));
+    await f.down(1, box.x + 60, y); await p.waitForFunction(() => document.querySelector('.last') || document.querySelector('.ctl button'), null, { timeout: 15000 });
+    if (await p.locator('.last').count()) return; // there was only the one
+    await f.move(1, box.x + 70, y); await f.move(1, box.x + 90, y); const at = await aim(); assert.ok(at < 100, `it's still at ${at}`);
+    await f.down(2, box.x + box.width - 60, y); await pause(p, 60); assert.equal(await aim(), at); await f.up(2); await pause(p, 60);
+    assert.equal(await p.locator('.balls circle').count(), 0, 'the second finger dropped it'); await f.up(1); await p.waitForSelector('.balls circle', { state: 'attached' });
+  },
+  async 'a tap isn’t a bid, and a double tap on Next lot isn’t one either'(p, c) {
+    const f = await hand(p, c); await open(p, 'paddle-up'); const opens = await text(p, '.ask');
+    await hold(p, f, 60); await pause(p, 300);
+    assert.equal(await say(p), 'Keep holding. Letting go is your bid.'); assert.equal(await text(p, '.ask'), opens);
+    assert.equal(await p.locator('.paddles .up').count(), 3); assert.equal(await p.locator('.paddles .down').count(), 0); assert.equal(await p.locator('.paddles i').allTextContents().then(a => a.join('')), '');
+    await hold(p, f, 700); await p.waitForSelector('.ctl .main'); assert.match(await say(p), /^(Sold|Over|\w+ was closer)/); await pause(p, 800);
+    await f.double('.ctl .main'); await pause(p, 500);
+    assert.equal(await text(p, '.lot-n'), 'Lot 2 of 3'); assert.match(await say(p), /^Bidding opens/); assert.equal(await p.locator('.paddles .down').count(), 0);
+    // Next lot and straight into a hold still gets the paddle up.
+    await hold(p, f, 700); await p.waitForSelector('.ctl .main'); await pause(p, 800); const [x, y] = await middle(p, '.ctl .main');
+    await f.tap(x, y); await pause(p, 60); await f.down(1, x, y); await pause(p, 1400); assert.equal(await say(p), 'Going up…'); await f.up(1); await said(p, /Going once/, 500);
+  },
+  async 'a tap on the pump costs nothing, and a short second squeeze counts'(p, c) {
+    const f = await hand(p, c); await open(p, 'fill-er-up'); await hold(p, f, 60); await pause(p, 300);
+    assert.equal(await say(p), 'Hold it down to pump.'); assert.equal(await dollars(p), 0);
+    await hold(p, f, 1600); await p.waitForSelector('.ctl .plain'); const was = await dollars(p); assert.ok(was > .5, `${was} in 0.8 s`); await pause(p, 800);
+    await hold(p, f, 90); await p.waitForSelector('.last'); assert.ok(await dollars(p) > was);
+  },
+  async 'a second finger doesn’t end a hold'(p, c) {
+    const f = await hand(p, c); await open(p, 'paddle-up'); const [x, y] = await middle(p, '.hold');
+    await f.down(1, x, y); await pause(p, 400); await f.down(2, x + 80, y); await pause(p, 60); await f.up(2); await pause(p, 200);
+    assert.equal(await say(p), 'Going up…'); const at = num(await text(p, '.ask')); await pause(p, 500); assert.ok(num(await text(p, '.ask')) > at);
+    // Nor does sliding off. The finger that pressed does.
+    await f.move(1, x, 200); await pause(p, 200); assert.equal(await say(p), 'Going up…'); await f.up(1); await said(p, /Going once/, 500);
+  },
+  async 'going away ends a hold'(p, c) {
+    const f = await hand(p, c); await open(p, 'paddle-up'); await f.down(1, ...await middle(p, '.hold')); await pause(p, 400);
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+    await said(p, /Going once/, 500);
+  },
+  async 'letting go after a spill doesn’t hang up the hose'(p, c) {
+    const f = await hand(p, c); await open(p, 'fill-er-up'); const [x, y] = await middle(p, '.hold');
+    await f.down(1, x, y); await p.waitForSelector('.last', { timeout: 15000 }); await pause(p, 100); await f.up(1); await pause(p, 400);
+    assert.match(await say(p), /on your shoes/); await p.tap('.last'); await p.waitForSelector('#again');
+  },
   async 'the kettle whistles at 50 seconds on a slow phone'(p) {
     await open(p, 'boiling-point');
     // A frame every 100 ms, on a clock that's moved on by hand.
@@ -50,6 +116,16 @@ const parts = {
     await open(p, 'wrong-number'); assert.deepEqual((await styles('.hole:not(.dead)')).slice(0, 3), ['none', 'none', 'manipulation']);
     await open(p, 'paddle-up'); assert.deepEqual(await styles('.hold'), ['none', 'none', 'manipulation', 'none']);
     await open(p, 'gumdrop'); assert.deepEqual((await styles('.pickme')).slice(0, 3), ['none', 'none', 'manipulation']);
+  },
+  async 'quick, meant presses all count'(p, c) {
+    const f = await hand(p, c); await open(p, 'high-water'); const at = {}; for (const [k, n] of [['4', 3], ['0', 10], ['go', 11]]) at[k] = await middle(p, `.key >> nth=${n}`);
+    for (const k of ['4', '4', 'go']) { await f.tap(...at[k], 25); await pause(p, 35); } await said(p, /You said \$44|pump’s running/, 500);
+    // Four quick swaps, each as soon as the hens have settled.
+    await open(p, 'pecking-order'); const rows = []; for (let i = 0; i < 5; i++) rows.push(await middle(p, `.perches li >> nth=${i} >> button`));
+    const now = () => p.locator('.perches li').evaluateAll(a => a.map(x => x.querySelector('.pic').outerHTML)), was = await now();
+    for (const [a, b] of [[0, 4], [4, 1], [2, 3], [3, 0]]) { await f.tap(...rows[a], 25); await pause(p, 35); await f.tap(...rows[b], 25); await pause(p, 280); }
+    const want = [...was]; for (const [a, b] of [[0, 4], [4, 1], [2, 3], [3, 0]]) [want[a], want[b]] = [want[b], want[a]];
+    assert.deepEqual(await now(), want);
   },
   async 'sound stops when it’s off or out of sight, and comes back'(p) {
     await p.addInitScript(() => {

@@ -12,7 +12,7 @@ import { lineup, prices, current, begin, settle, part, bow, clear } from '../js/
 
 const num = t => Number((t || '').replace(/[^\d.]/g, ''));
 class Quick extends Stage {
-  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.dt = dt; this.items = []; this.said = []; }
+  constructor(id, seed, opts, dt) { super(document.getElementById('set'), id, seed, opts); this.dt = dt; this.gone = 0; this.items = []; this.said = []; }
   draw(...a) { const d = super.draw(...a); if (this.items.length + d.length > 8) this.items = []; this.items.push(...d); return d; }
   say(text) { super.say(text); if (text) this.said.push(text); }
   finish(...a) {
@@ -20,8 +20,9 @@ class Quick extends Stage {
     this.shown = this.set.innerHTML; this.spills = [e.scrollWidth - innerWidth, e.scrollHeight - innerHeight];
     return pressed;
   }
-  wait() { return Promise.resolve(); }
-  async loop(fn) { for (let sum = 0, n = 0; ;) { this.player?.(); sum += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
+  clock() { return this.gone * 1000; } // the game's own seconds, however fast it's played
+  wait(ms) { this.gone += ms / 1000; return Promise.resolve(); }
+  async loop(fn) { for (let sum = 0, n = 0; ;) { this.player?.(); sum += this.dt; this.gone += this.dt; if (fn(this.dt, sum)) return sum; if (sum > 200) throw new Error(`stuck at: ${this.said.at(-1)}`); await (++n % 500 ? null : breath()); } }
   q(sel) { return this.root.querySelector(sel); }
   button(text) { return [...this.ctl.querySelectorAll('button:not([disabled])')].find(b => !text || b.textContent.includes(text)); }
 }
@@ -31,12 +32,13 @@ const type = v => { for (const d of String(v)) key(d); key('Enter'); };
 
 // The players: each is called over and over, and does the next thing that wants doing. `how` is the ending to play for.
 const players = {
-  // sharp: up to the going rate and no further. first: out at once. greedy: never lets go.
+  // sharp: up to the going rate and no further. first: out as soon as it counts. greedy: never lets go.
   'paddle-up'(s, seed, how) {
-    let held = null;
+    let held = null, since = 0;
     return () => {
       const b = s.q('.hold'); if (!b) { s.button()?.click(); return; }
-      if (held !== b) { held = b; point(b, 'pointerdown'); if (how === 'first') point(b, 'pointerup'); return; }
+      if (held !== b) { held = b; point(b, 'pointerdown'); since = s.gone; return; }
+      if (how === 'first') { if (s.gone - since > .6) point(b, 'pointerup'); return; }
       const lot = s.items[num(s.q('.lot-n').textContent.slice(0, 5)) - 1].price;
       if (how === 'sharp' && num(s.q('.ask').textContent) * Math.exp(.44 * s.dt) + 1 > lot) point(b, 'pointerup');
     };
@@ -85,8 +87,8 @@ const players = {
   'pecking-order'(s, seed, how) {
     const five = flock(mulberry(seed), s.opts.price), best = [...five].sort((a, b) => a.price - b.price).map(i => i.item.name);
     return () => {
-      const b = s.button(); if (!b) return; if (!b.textContent.includes('order')) { b.click(); return; }
-      const go = s.said.some(t => t.includes('right perch')) ? 2 : 1, want = go === how ? best : [best[1], best[0], ...best.slice(2)], rows = () => [...s.root.querySelectorAll('.perches button')];
+      const b = s.ctl.querySelector('button'); if (!b) return; if (!/order|hen/.test(b.textContent)) { b.click(); return; }
+      const go = s.said.some(t => t.includes('right perch')) ? 2 : 1, want = go === how ? best : go === 1 ? [best[1], best[0], ...best.slice(2)] : [best[2], ...best.slice(0, 2), ...best.slice(3)], rows = () => [...s.root.querySelectorAll('.perches button')];
       want.forEach((name, i) => { const at = rows().findIndex(r => r.textContent.includes(name)); if (at !== i) { rows()[at].click(); rows()[i].click(); } });
       b.click();
     };

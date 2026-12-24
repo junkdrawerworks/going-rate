@@ -16,27 +16,30 @@ export default {
   flock, placed,
   async play(s) {
     const five = flock(s.rnd, s.opts.price), prices = five.map(i => i.price);
-    let order = [0, 1, 2, 3, 4], picked = -1;
+    let order = [0, 1, 2, 3, 4], picked = -1, tried = '';
     s.set.replaceChildren(h('<div class="coop"><p class="end">Cheapest</p><ol class="perches"></ol><p class="end">Dearest</p></div>'));
     const list = s.set.querySelector('.perches');
     const rows = five.map((it, k) => h(`<li><button type="button">${hen(FLOCK[k])}${picture(it.item)}<b>${it.item.name}</b>${tag('$ ?', 'blank')}</button></li>`));
     const lay = () => list.append(...order.map(k => rows[k])); lay();
     let open = true;
+    // The second go is for another order than the first.
+    const offer = () => { const b = s.ctl.querySelector('button'); if (!tried || !b) return; b.disabled = order.join() === tried; b.textContent = b.disabled ? 'Move a hen first' : 'Final order'; };
     rows.forEach((row, k) => s.listen(row, 'click', () => {
       if (!open) return; sound.cluck();
       if (picked < 0) { picked = k; row.classList.add('picked'); return; }
       rows[picked].classList.remove('picked');
       if (picked !== k) {
         const a = order.indexOf(picked), b = order.indexOf(k), was = rows.map(x => x.getBoundingClientRect().top);
-        [order[a], order[b]] = [order[b], order[a]]; lay();
+        [order[a], order[b]] = [order[b], order[a]]; lay(); offer();
         rows.forEach((x, i) => { const d = was[i] - x.getBoundingClientRect().top; if (d) x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); });
         rows[k].querySelector('button').focus({ preventScroll: true });
       }
       picked = -1;
     }));
     for (let go = 0; go < 2; go++) {
-      s.say(go ? s.line.textContent : 'Tap two hens to swap them. Cheapest up top.');
-      await s.choose([['That’s the order', 1, 'main']]);
+      if (!go) s.say('Tap two hens to swap them. Cheapest up top.');
+      const said = s.choose([['That’s the order', 1, 'main']]); offer();
+      await said;
       if (picked >= 0) rows[picked].classList.remove('picked'); picked = -1;
       const ok = placed(order, prices), n = ok.filter(Boolean).length;
       if (n === 5 || go) {
@@ -49,7 +52,7 @@ export default {
         s.say(n === 5 ? (go ? `All five. ${top.item.name} is yours.` : 'All five, first time. The whole coop is yours.') : `${n} of 5. The hens are not impressed.`);
         return s.finish(n === 5 ? 'Collect the eggs' : 'Leave the coop', result);
       }
-      sound.lose(); s.say(`${n === 0 ? 'None' : n} of them ${n === 1 ? 'is' : 'are'} on the right perch. One more go.`);
+      sound.lose(); s.say(`${n === 0 ? 'None' : n} of them ${n === 1 ? 'is' : 'are'} on the right perch. Swap some, and have one more go.`); tried = order.join();
     }
   },
   record: g => `Won ${g.wins} of ${g.plays}`,

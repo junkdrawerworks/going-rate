@@ -46,7 +46,7 @@ export async function playOn(p, stop) {
     const now = await p.evaluate(() => {
       const q = s => document.querySelector(s), live = [...document.querySelectorAll('.ctl button:not([disabled])')];
       const over = [document.documentElement.scrollWidth - innerWidth, q('.stage') ? document.documentElement.scrollHeight - innerHeight : 0];
-      return { over, pad: !!q('.pad:not(.idle)'), three: !!q('.g-boiling-point'), hold: !!q('.hold'), pick: !!q('.pickme:not([disabled])'), phone: [...document.querySelectorAll('.hole:not(.dead)')].map(x => x.dataset.d), dialling: !!q('.calls .live'), lawn: !!q('.lawn') && !q('.lawn [aria-pressed=true]'), buttons: live.length, say: q('.say')?.textContent || '' };
+      return { over, pad: !!q('.pad:not(.idle)'), three: !!q('.g-boiling-point'), hold: !!q('.hold'), pick: !!q('.pickme:not([disabled])'), phone: [...document.querySelectorAll('.hole:not(.dead)')].map(x => x.dataset.d), hen: !!q('.perches') && !!q('.ctl button[disabled]'), dialling: !!q('.calls .live'), lawn: !!q('.lawn') && !q('.lawn [aria-pressed=true]'), buttons: live.length, say: q('.say')?.textContent || '' };
     });
     assert.ok(now.over[0] <= 0 && now.over[1] <= 0, `it doesn't fit the screen: ${now.over} with "${now.say}"`);
     const range = now.say.match(/Between \$(\d+) and \$(\d+)/); if (range) [lo, hi] = [+range[1], +range[2]];
@@ -55,6 +55,7 @@ export async function playOn(p, stop) {
     else if (now.hold) { const b = await p.locator('.hold').boundingBox().catch(() => null); if (!b) continue; await p.mouse.move(b.x + b.width / 2, b.y + 20); await p.mouse.down(); await p.waitForTimeout(90); await p.mouse.up(); await p.waitForTimeout(60); }
     else if (now.pick) await p.locator('.pickme').first().click({ timeout: 2000 }).catch(() => {});
     else if (now.dialling) { const d = now.phone[turns++ % 4]; await p.keyboard.press(d); await p.waitForTimeout(60); }
+    else if (now.hen) { await p.locator('.perches button').nth(turns++ % 4).click(); await p.locator('.perches button').nth(4).click(); }
     else if (now.lawn) await p.locator('.lawn button').nth(turns++ % 6).click();
     else if (now.buttons) await p.locator(stop === '.last' ? '.ctl button:not(.last)' : '.ctl button').last().click({ timeout: 1000 }).catch(() => {});
     else await p.waitForTimeout(25);

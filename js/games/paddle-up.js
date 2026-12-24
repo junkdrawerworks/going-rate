@@ -33,20 +33,29 @@ export default {
         <ol class="paddles">${['You', ...crowd].map((n, j) => `<li class="${j ? 'up' : ''}">${paddle(j ? 12 + j * 7 : 7, PAL[HUES[j]])}<b>${n}</b><i></i></li>`).join('')}</ol></div>`));
       const ask = s.set.querySelector('.ask'), seats = [...s.set.querySelectorAll('.paddles li')], bids = [null, null, null, null];
       s.say(`Bidding opens at ${money(start)}. Hold to get in.`);
-      let up = false, at = start, chant = 0;
+      let up = false, slipped, at = start, chant = 0, go;
       // A rival's bid is the limit, not wherever the price has got to when the screen is next drawn.
       const drop = j => { bids[j] = j ? Math.max(start, limits[j - 1]) : Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); sound.thunk(); };
-      await new Promise(go => s.hold('Hold your paddle up', () => { up = true; seats[0].classList.add('up'); s.say('Going up…'); go(); }, () => { up = false; }));
-      await s.loop(dt => {
-        at *= Math.exp(rate * dt);
-        ask.textContent = money(Math.floor(at));
-        if ((chant += dt) > .22) { chant = 0; sound.tick(.08, 2600 + Math.random() * 900); }
-        limits.forEach((m, j) => { if (bids[j + 1] == null && at >= m) drop(j + 1); });
-        if (!up && bids[0] == null) drop(0);
-        // Once you're out, the rest of the room settles quickly.
-        if (bids[0] != null) { for (const j of [1, 2, 3]) if (bids[j] == null) drop(j); return true; }
-        return at > it.price * 2.2 && (drop(0), true);
-      });
+      s.hold('Hold your paddle up', () => { up = true; slipped = false; seats[0].classList.add('up'); s.say('Going up…'); go(); }, () => { up = false; }, { slip() {
+        // A tap isn't a bid: the lot's put back as it opened.
+        up = false; slipped = true; at = start; ask.textContent = money(start); bids.fill(null);
+        seats.forEach((el, j) => { el.className = j ? 'up' : ''; el.querySelector('i').textContent = ''; });
+        s.say('Keep holding. Letting go is your bid.');
+      } });
+      do {
+        await new Promise(f => { go = f; });
+        await s.loop(dt => {
+          if (slipped) return true;
+          at *= Math.exp(rate * dt);
+          ask.textContent = money(Math.floor(at));
+          if ((chant += dt) > .22) { chant = 0; sound.tick(.08, 2600 + Math.random() * 900); }
+          limits.forEach((m, j) => { if (bids[j + 1] == null && at >= m) drop(j + 1); });
+          if (!up && bids[0] == null) drop(0);
+          // Once you're out, the rest of the room settles quickly.
+          if (bids[0] != null) { for (const j of [1, 2, 3]) if (bids[j] == null) drop(j); return true; }
+          return at > it.price * 2.2 && (drop(0), true);
+        });
+      } while (slipped);
       s.ctl.replaceChildren();
       ask.textContent = `Your bid: ${money(bids[0])}`;
       s.say('Going once. Going twice…');

@@ -79,16 +79,18 @@ export default {
       const f = HUE[n % 5];
       aim.querySelector('circle').setAttribute('fill', f); aim.style.display = ''; place(x);
       s.say(`${balls - n === 1 ? 'Last one' : `${balls - n} to go`}. Slide along the glass to aim, and let go to drop.`);
-      s.ctl.replaceChildren(h('<div class="row n1"><button type="button" class="btn main">Drop it</button></div>'));
+      s.show(h('<div class="row n1"><button type="button" class="btn main">Drop it</button></div>'));
       await new Promise(done => {
         const one = new AbortController(), o = { signal: one.signal }, go = () => { one.abort(); done(); };
         const to = ev => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse()); place(q.x); };
-        let held = false;
-        svg.addEventListener('pointerdown', ev => { held = true; try { svg.setPointerCapture(ev.pointerId); } catch { /* a made-up pointer */ } to(ev); }, o);
-        svg.addEventListener('pointermove', ev => { if (held || ev.pointerType === 'mouse') to(ev); }, o);
-        svg.addEventListener('pointerup', () => { if (held) go(); }, o);
-        svg.addEventListener('pointercancel', () => { held = false; }, o);
-        s.ctl.querySelector('button').addEventListener('click', go, o);
+        // One finger aims, and letting go of that one drops. It may have been on the glass since before the ball was ready.
+        let held = null;
+        const take = ev => { held = ev.pointerId; try { svg.setPointerCapture(held); } catch { /* a made-up pointer */ } to(ev); };
+        svg.addEventListener('pointerdown', ev => { if (held == null && !(ev.button > 0)) take(ev); }, o);
+        svg.addEventListener('pointermove', ev => { if (held == null && ev.buttons & 1) take(ev); else if (held === ev.pointerId || (held == null && ev.pointerType === 'mouse')) to(ev); }, o);
+        svg.addEventListener('pointerup', ev => { if (held === ev.pointerId) go(); }, o);
+        svg.addEventListener('pointercancel', ev => { if (held === ev.pointerId) held = null; }, o);
+        s.press(s.ctl.querySelector('button'), go);
         addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') place(x - 8); if (ev.key === 'ArrowRight') place(x + 8); if (ev.key === ' ') { ev.preventDefault(); go(); } }, o);
         s.off.signal.addEventListener('abort', () => one.abort());
       });

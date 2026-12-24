@@ -26,9 +26,11 @@ export default {
     let t = 0;
     for (let go = 0; go < 2; go++) {
       let locked = false, from = lo, clicks = 0;
-      s.ctl.replaceChildren(h('<button type="button" class="btn big main">Lock</button>'));
-      const b = s.ctl.firstElementChild, lock = ev => { ev.preventDefault(); locked = true; };
-      s.listen(b, 'pointerdown', lock); s.listen(b, 'click', lock); s.listen(window, 'keydown', ev => { if (ev.key === ' ' && b.isConnected) lock(ev); });
+      const b = h('<button type="button" class="btn big main">Lock</button>'), lock = ev => { ev.preventDefault(); locked = true; };
+      s.show(b);
+      // It locks as the finger comes down, not when it's lifted.
+      s.listen(b, 'pointerdown', ev => { if (!(ev.button > 0) && !s.early()) lock(ev); }); s.press(b, lock);
+      s.listen(window, 'keydown', ev => { if (ev.key === ' ' && b.isConnected) lock(ev); });
       if (!go) s.say('Out it goes. Lock it when the price is between the jaws.');
       await s.loop(dt => {
         t += dt / (4.2 - go * .4);
