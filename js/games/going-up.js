@@ -3,7 +3,7 @@ import { ITEMS, draw, r, c, e, l, p, PAL } from '../items.js';
 import { calm, card, reveal, money, sr, tag, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
-export const TOP = 10, WRONG = 2;
+export const TOP = 10, WRONG = 2, FARE = 50; // the floors to the roof, the wrong answers that end it, and dollars a floor
 // What's on each floor. Each thing's price is near the last one's, but never so near it's a coin toss: 1.1 to 1.7 times
 // it, or as close as is left. Nothing comes up twice.
 export function ride(rnd, price) {
@@ -50,8 +50,8 @@ export default {
       if (ok) { floor++; here(); sound.ding(); s.say(floor === TOP ? `${money(b.price)}, and that’s the roof.` : `${money(b.price)}. Going up: ${NAMES[floor]}.`); s.glide(floor - 1, floor, .7, put); }
       else { wrong++; sound.twang(); cable.style.setProperty('--at', floor); cable.dataset.frayed = wrong === WRONG ? 'gone' : wrong; cable.innerHTML = sr(wrong === WRONG ? 'The cable’s gone' : 'The cable’s frayed'); s.say(`${money(b.price)}. ${wrong < WRONG ? `${s.one(['Something up there went twang.', 'That was a noise you don’t want in an elevator.', 'The cable has let go of a strand.'])} One more and it goes.` : 'And there goes the cable.'}`); }
       const best = line.slice(0, i + 1).reduce((x, y) => (y.price > x.price ? y : x));
-      const result = floor === TOP ? { head: 'The roof', won: true, items: [best], cash: TOP * 50, score: TOP, mark: wrong ? '🟨' : '🟩', line: `All the way up with ${wrong ? 'one' : 'nothing'} wrong.` }
-        : wrong === WRONG ? { head: 'Going down', won: false, items: [], cash: floor * 50, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: floor ? `You got to floor ${floor}, and the cable went.` : 'You never left the lobby.' } : null;
+      const result = floor === TOP ? { head: 'The roof', won: true, items: [best], cash: TOP * FARE, score: TOP, mark: wrong ? '🟨' : '🟩', line: `All the way up with ${wrong ? 'one' : 'nothing'} wrong.` }
+        : wrong === WRONG ? { head: 'Going down', won: false, items: [], cash: floor * FARE, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: floor ? `You got to floor ${floor}, and the cable went.` : 'You never left the lobby.' } : null;
       if (result) s.settle(result);
       await s.wait(wrong === WRONG ? 600 : 1700);
       if (floor === TOP) {
@@ -65,7 +65,7 @@ export default {
         if (floor) { car.classList.add('falling'); await s.glide(floor, 0, .35 + .28 * Math.sqrt(floor), put, k => k * k); car.classList.remove('falling'); here(0); }
         sound.thunk(); if (!calm()) await s.glide(0, 1, .4, k => put(k * (1 - k) * (floor ? 1.1 : .4)), k => k); put(0);
         await s.wait(floor > 4 && !calm() ? 200 : 700); sound.lose();
-        s.say(floor ? `Ground floor. Everybody out. The doorman hands you your cab fare, ${money(floor * 50)}.` : 'Lobby. The doors never really closed. No fare for that.');
+        s.say(floor ? `Ground floor. Everybody out. The doorman hands you your cab fare, ${money(floor * FARE)}.` : 'Lobby. The doors never really closed. No fare for that.');
         return s.finish('Take the stairs', result);
       }
       was.innerHTML = card(b, { price: b.price, blurb: false, cls: 'side' }); i++;

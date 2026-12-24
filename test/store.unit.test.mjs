@@ -22,6 +22,12 @@ test('two tabs: what one wins, the other keeps', async () => {
   b.record('gumdrop', { won: false, cash: 225 }); a.record('gumdrop', { won: true, cash: 500, score: 500 }); b.record('high-water', won('sofa', 1300));
   for (const t of [a, b, await tab()]) { const d = t.get(); assert.equal(d.haul, 2025); assert.equal(d.cash, 725); assert.equal(d.games.gumdrop.plays, 2); assert.deepEqual(d.garage, { sofa: 1 }); }
 });
+test('the record is the best there’s been, whichever way is best', async () => {
+  fresh();
+  const a = await tab(), best = id => a.get().games[id].best, plays = (id, low, ...scores) => scores.map(score => { a.record(id, { won: score != null, score, low }); return best(id); });
+  assert.deepEqual(plays('high-water', true, null, 9, 14, 5, 5, null, 0, 3), [null, 9, 9, 5, 5, 5, 0, 0]);
+  assert.deepEqual(plays('gumdrop', undefined, null, 500, 900, 300, null, 1150), [null, 500, 900, 900, 900, 1150]);
+});
 test('storage that’s full or off: play on, and lose nothing already won', async () => {
   fresh();
   const a = await tab(); a.record('gumdrop', { won: false, cash: 100 });

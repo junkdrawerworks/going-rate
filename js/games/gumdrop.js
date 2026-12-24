@@ -48,7 +48,8 @@ export function deal(rnd, price) {
   let got; do got = draw(rnd, 8, ['shelf'], { price }); while ([0, 2, 4, 6].some(i => near(got[i], got[i + 1])));
   return got;
 }
-const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O], WIN = 500;
+export const WIN = 500;
+const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O];
 // A cup's color goes by what it pays now, so it's hotter each time it doubles. The cup, and the number on it.
 const heat = v => (v < 50 ? [PAL.W, PAL.K] : v < 100 ? ['#f7d774', PAL.K] : v < 200 ? [PAL.M, PAL.K] : v < 500 ? ['#ee8c3a', PAL.K] : v < 1000 ? [PAL.O, PAL.K] : [PAL.R, PAL.W]);
 const cup = (v, i) => { const [fill, ink] = heat(v); return `<rect x="${i * DIV + 1.5}" y="${CUP_TOP}" width="${DIV - 3}" height="${H - CUP_TOP + 1}" rx="5" fill="${fill}"/><text ${v < 1000 ? '' : `class="rich" textLength="${DIV - 6}" lengthAdjust="spacingAndGlyphs"`} x="${(i + .5) * DIV}" y="${CUP_TOP + 23}" text-anchor="middle" font-family="Shrikhand, serif" fill="${ink}">${money(v)}</text>`; };

@@ -2,22 +2,30 @@
 //   node test/games.e2e.mjs  (needs Playwright). test/quick.mjs is the player.
 import assert from 'node:assert/strict';
 import { site, saved, TALL, SHORT } from './site.mjs';
+import { mulberry } from '../js/rng.js';
+import { deal, drop } from '../js/games/gumdrop.js';
+import { prices } from '../js/show.js';
 
 const { base, phone, problems, close } = await site();
 const sum = a => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100, dollars = t => Number(t.match(/^\$([\d,]+)/)[1].replace(/,/g, ''));
 const num = t => Number(t.replace(/,/g, ''));
-const sold = x => x.said.filter(t => t.startsWith('Sold to you')).length, close1 = x => x.said.filter(t => t.includes('$500 on top')).length;
-const auction = x => ({ n: sold(x), cash: 500 * close1(x), mark: sold(x) ? '🟩' : '🟥' });
+// What an ending should pay is worked out here, from the prices and what the player did, and not from what the game says it pays.
+// Each lot: what you bid, what it's worth, and whether the gavel said it was yours.
+const lots = x => { const bids = x.said.filter(t => t.startsWith('You’re out at')).map(t => num(t.match(/\$([\d,]+)/)[1])), ends = x.said.filter(t => /The going rate is|^Sold/.test(t)); return ends.map((t, k) => ({ said: t, bid: bids[k], price: x.dealt[k].price, sold: t.startsWith('Sold to you') })); };
+const sold = x => lots(x).filter(l => l.sold), near = x => sold(x).filter(l => l.price - l.bid <= l.price / 100).length;
+const auction = x => ({ n: sold(x).length, cash: 500 * near(x), mark: sold(x).length ? '🟩' : '🟥' });
 // What each gumball paid. The one that wins it is told by what's in the till.
 const drops = x => { let till = 0; return x.said.filter(t => /^\$/.test(t)).map(t => { const v = dollars(t), paid = t.includes('That’s a win') ? v - till : v; till += paid; return paid; }); };
-const machine = x => ({ n: 0, cash: sum(drops(x)), mark: sum(drops(x)) >= 500 ? '🟩' : '🟨', won: sum(drops(x)) >= 500 });
+// What they should have: the same dice, let go over the middle, into the cups the machine has painted on it. Each one that pays is worth double after.
+const fell = (seed, balls, price) => { const rnd = mulberry(seed), cups = [100, 50, 250, 25, 250, 50, 100]; deal(rnd, price); return Array.from({ length: 5 }, () => mulberry(Math.floor(rnd() * 2 ** 32))).slice(0, balls).map(dice => { const { cup } = drop(160, dice), v = cups[cup]; cups[cup] *= 2; return v; }); };
+const machine = x => { const paid = fell(x.seed, { right: 5, 'miss one': 4, wrong: 1 }[x.how], x.inShow ? prices('a show') : undefined), cash = sum(paid); assert.deepEqual(drops(x), paid, `gumdrop, seed ${x.seed}`); return { n: 0, cash, mark: cash >= 500 ? '🟩' : '🟨', won: cash >= 500 }; };
 // how to play, what's said when that comes off, and what it pays: n prizes, some cash, a mark. It's a win if it pays,
 // unless it says otherwise.
 const ENDINGS = {
-  'paddle-up': [['sharp', x => close1(x) > 1, auction], ['first', x => !sold(x), auction], ['greedy', /^Over/, auction]],
+  'paddle-up': [['sharp', x => near(x) > 1, auction], ['first', x => !sold(x).length, auction], ['greedy', /^Over/, auction]],
   gumdrop: [['right', x => drops(x).length === 5 && sum(drops(x)) >= 500, machine], ['miss one', x => drops(x).length === 4, machine], ['wrong', /your only gumball/, machine]],
-  'high-water': [['dry', /On the nose/, { n: 3, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, mark: '🟩' }], ['wet', /^(That’s o|O)ne wet cat\./, { n: 0, mark: '🟥' }]],
-  'boiling-point': [[2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistl.*The going rate was/, { n: 1, mark: '🟨' }], [0, /whistl.*The going rate was/, { n: 0, mark: '🟥' }]],
+  'high-water': [['dry', /On the nose/, { n: 3, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, mark: '🟩' }], [[7, 7, 6], /nothing to spare/, { n: 3, mark: '🟩' }], [[6, 7, 8], /wet cat/, { n: 0, mark: '🟥' }], ['wet', /^(That’s o|O)ne wet cat\./, { n: 0, mark: '🟥' }]],
+  'boiling-point': [['halves', /exactly/, { n: 2, mark: '🟩' }], [2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistl.*The going rate was/, { n: 1, mark: '🟨' }], [0, /whistl.*The going rate was/, { n: 0, mark: '🟥' }]],
   'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the bag/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
   'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /^It was \$/, { n: 0, mark: '🟥' }]],
   'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /^\d of 5\. ./, { n: 0, mark: '🟥' }]],
@@ -55,10 +63,10 @@ const parts = [
         // A show has one price for a prize, and says what truck there is.
         const inShow = size === SHORT, x = await p.evaluate(async ([id, seed, how, inShow]) => {
           const { play } = await import('/test/quick.mjs'), { prices } = await import('/js/show.js'), { byId } = await import('/js/items.js'), price = prices('a show');
-          const x = await play(id, seed, how, inShow ? { show: true, price, grade: 2 } : {});
+          const x = await play(id, seed, how, { ...inShow && { show: true, price, grade: 2 }, ...how === 'halves' && { dt: 1 / 600 } });
           x.right = !inShow || id === 'wrong-number' || x.items.every(i => i.price === price(byId[i.id])); return x;
         }, [id, seed, how, inShow]);
-        const what = `${id}, ${how}, seed ${seed}: ${x.said.at(-1)}`;
+        const what = `${id}, ${how}, seed ${seed}: ${x.said.at(-1)}`; Object.assign(x, { seed, how, inShow });
         assert.deepEqual(x.settled, [{ ...x.settled[0], items: x.items, mark: x.mark, won: x.won }], `${what} (settled once, as it ended)`);
         assert.ok(x.spills[0] <= 0 && x.spills[1] <= 0, `${what}: it doesn't fit, by ${x.spills}`);
         if (SLOW.includes(id) || how === 'over' && id === 'fill-er-up') assert.ok(x.ahead >= .4, `${what}: it only counted ${x.ahead} s before the last button`);
@@ -84,28 +92,44 @@ const parts = [
         // Reaching $500 is a win there and then, and a loss says how far off it was.
         if (id === 'gumdrop') assert.equal(x.said.filter(t => t.includes('glass')).length, 1, `${what}: how to drop one is said once`);
         if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
+        // The first lock's miss says which way the price is from there.
+        if (id === 'measure-up' && how !== 1) { const [lo, hi] = [...x.said.find(t => t.startsWith('Locked at')).matchAll(/\$([\d,]+)/g)].map(m => num(m[1])), { price } = x.dealt[0]; assert.ok(price < lo || price > hi); assert.ok(x.said.includes(`Not in there. The price is ${price > hi ? 'higher' : 'lower'}. One more lock.`), `${price}, after ${lo} to ${hi}: ${x.said}`); }
         // A near miss says how near.
         if (id === 'measure-up' && how === 0) { const [lo, hi] = [...x.said.filter(t => t.startsWith('Locked at')).at(-1).matchAll(/\$([\d,]+)/g)].map(m => num(m[1])), price = x.dealt[0].price, off = Math.max(lo - price, price - hi), told = x.said.at(-1).match(/You missed it by \$([\d,]+)\.$/); if (told) assert.equal(num(told[1]), off, what); else assert.match(x.said.at(-1), /right there\.$/); assert.equal(x.line.includes('missed'), !!told); }
         // Everybody hears which digits were right, not only how many. The player's wrong calls have the first two the wrong way round.
         if (id === 'wrong-number') { assert.deepEqual(x.said.filter(t => /One more call/.test(t)), how === 1 ? [] : ['The 3rd and 4th are right. One more call.']); assert.equal(x.said.at(-2), 'Ringing…'); assert.equal(x.shown.includes('class="hub got"'), how > 0); if (how) assert.equal(x.line, `On the ${how === 1 ? 'first' : 'second'} call.`); else assert.match(x.shown, /aria-label="\d, wrong place"/); }
+        // The lamps: every digit that was dialed, against the price.
+        if (id === 'wrong-number') { const lamps = [...x.shown.matchAll(/<span class="([^"]*)" role="img" aria-label="(\d), (right|wrong) place">/g)], price = String(x.dealt[0].price); assert.equal(lamps.length, how === 1 ? 4 : 8); lamps.forEach(([, cls, d, place], i) => { const right = price[i % 4] === d; assert.deepEqual([/\bgood\b/.test(cls), /\bbad\b/.test(cls), place], [right, !right, right ? 'right' : 'wrong'], `${what}: ${d} at ${i % 4 + 1} of ${price}`); }); }
         // The fare's in money, and the car's at the bottom, with nothing holding it up.
         if (id === 'going-up' && !want.top) { if (want.cash) assert.ok(x.said.at(-1).endsWith(`your cab fare, $${want.cash}.`), what); assert.match(x.shown, /--f: 0;/); assert.match(x.shown, /data-frayed="gone"/); assert.ok(!x.shown.includes('falling')); assert.ok(x.said.some(t => /^\$[\d,.]+\. .+\. One more and it goes\.$/.test(t))); }
         // On the roof the doors open on the view, with the dearest thing and its price in front. The last price is told like the rest.
         if (id === 'going-up') { const n = v => `$${v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0 })}`, last = x.dealt[10 + how.length]; assert.equal(x.shown.includes('class="skyline"'), !!want.top, what); if (want.top) { assert.equal(x.said.at(-2), `${n(last.price)}, and that’s the roof.`); assert.equal(x.shown.split('class="skyline"')[1].match(/<b>([^<]+)<\/b>/)[1], n(x.items[0].price), what); } }
         // By ear, every lot: the price as it climbs, who's out at what, and how far off you were.
         if (id === 'paddle-up') {
-          const ends = x.said.filter(t => /The going rate is|^Sold/.test(t)), bids = x.said.filter(t => t.startsWith('You’re out at')).map(t => num(t.match(/\$([\d,]+)/)[1])); assert.equal(ends.length, 3, what); assert.equal(bids.length, 3, what);
-          ends.forEach((t, k) => { const price = x.dealt[k].price, off = Math.abs(price - bids[k]).toLocaleString('en-US'); if (/^Over|^Sold to you for/.test(t)) assert.ok(t.startsWith('Over') ? bids[k] > price && t.startsWith(`Over by $${off}`) : bids[k] <= price && t.endsWith(`. The going rate is $${price.toLocaleString('en-US')}, $${off} more.`), `${t} after ${bids[k]}`); });
+          assert.equal(lots(x).length, 3, what);
+          for (const { said: t, bid, price, sold } of lots(x)) {
+            const off = Math.abs(price - bid).toLocaleString('en-US'), closer = t.match(/was closer, by \$([\d,]+)\. The/); assert.ok(sold || closer ? bid <= price : bid > price, `${t} after ${bid}`);
+            if (closer) assert.ok(bid + num(closer[1]) <= price && num(closer[1]) > 0, t); else if (!sold) assert.ok(t.startsWith(`Over by $${off}`), t);
+            else assert.ok(price - bid <= price / 100 ? t.endsWith(' That’s $500 on top.') : t.endsWith(`. The going rate is $${price.toLocaleString('en-US')}, $${off} more.`), `${t} after ${bid}`);
+          }
+          // On the last lot everybody's bid is up, and it went to the highest that isn't over.
+          const bids = [...x.shown.matchAll(/<li class="([^"]*)">.*?<i>\$([\d,]+)<\/i>/g)].map(m => [m[1].includes('took'), num(m[2])]), { price } = lots(x)[2], best = Math.max(0, ...bids.map(b => b[1]).filter(b => b <= price)); assert.equal(bids.length, 4); assert.deepEqual(bids.filter(b => b[0]).map(b => b[1]), best ? [best] : [], what);
           assert.ok(x.told.every(t => /^\$[\d,]+$/.test(t)), x.told.join()); if (how === 'greedy') assert.ok(x.told.length, what), assert.equal(x.said.filter(t => t.endsWith('You’re the last one up.')).length, 3, what);
         }
         // The cat has the last word, and a loss says what each thing was off by: together, that's how deep it got.
-        if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), how === 'dry' ? /^Dry as a bone\. It will never/ : /^Dry, with 2 inches to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
+        if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), { dry: /^Dry as a bone\. It will never/, damp: /^Dry, with 2 inches to spare\. It will never/ }[how] || /^Dry, with nothing to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
+        // Whichever way a hint points, that's where the price is, and it's told the same way in the list.
+        if (id === 'boiling-point') {
+          let k = 0, hints = 0; for (const t of x.said) { if (t.startsWith('And this one')) k++; const price = x.dealt[k].price, m = t.match(/^(Higher|Lower) than \$(\d+)\. (?:Between \$(\d+) and \$(\d+)|It has to be \$(\d+))\.$/); if (!m) continue; hints++; assert.ok(m[1] === 'Higher' ? price > m[2] : price < m[2], `${t} It's ${price}`); if (m[5]) assert.equal(+m[5], price, t); else assert.ok(price >= m[3] && price <= m[4], `${t} It's ${price}`); }
+          for (const [, v, way] of x.shown.matchAll(/<li>\$(\d+) <b>(.)<\/b>/g)) assert.equal(way, +v < x.dealt[k].price ? '▲' : '▼', `${v} for ${x.dealt[k].price}`);
+          if (how === 'halves') { assert.ok(hints > 6, `${hints} hints`); assert.ok(x.line.startsWith(`Both prizes in ${hints + 2} guesses`), x.line); } else assert.equal(hints, how === 2 ? 0 : 1);
+        }
         // The kettle's time is said as well as drawn.
         if (id === 'boiling-point' && how === 0) assert.deepEqual(x.told, ['25 seconds left.', '10 seconds left.'], what);
         // What went on the truck is off the lawn, prices and all: everything, if the neighbors came. It fell out again if the axle went.
-        if (id === 'moving-day') { const n = s => x.shown.split(s).length - 1, on = how === 'full' ? 6 : how === 'over' ? 6 : x.items.length; assert.equal(n('class="aboard"'), on, what); assert.equal(n('aria-pressed="true"'), on, what); assert.equal(n('$ ?'), 0, what); assert.equal(n('class="spill"'), +(how === 'over'), what); }
+        if (id === 'moving-day') { const n = s => x.shown.split(s).length - 1, on = how === 'full' ? 6 : how === 'over' ? 6 : x.items.length; assert.equal(n('class="aboard"'), on, what); assert.equal(n('aria-pressed="true"'), on, what); assert.equal(n('$ ?'), 0, what); assert.equal(n('class="spill"'), +(how === 'over'), what); assert.equal(n('class="goal bad"'), +(how === 'over'), what); }
         // The second prize isn't told like the first.
-        if (id === 'boiling-point') assert.equal(x.said.filter(t => /That’s it exactly\.$/.test(t)).length, Math.min(how, 1), what); if (id === 'boiling-point' && how === 2) assert.match(x.said.at(-1), /^\$\d+\. That’s both, /);
+        if (id === 'boiling-point') assert.equal(x.said.filter(t => /That’s it exactly\.$/.test(t)).length, how ? 1 : 0, what); if (id === 'boiling-point' && how === 2) assert.match(x.said.at(-1), /^\$\d+\. That’s both, /);
         // How it ended is on the wheels, and in words: a full tank's a full tank, and what else pays says so.
         if (id === 'fill-er-up') { assert.equal(x.shown.match(/class="pump *([^"]*)"/)[1], { full: 'good', near: 'good', short: '', over: 'bad' }[how], what); assert.match(x.said.at(-1), { full: /^(On the dot\. That’s a full tank|\d+ cents? short\. Call that full)\./, near: inShow ? / short\. That’s good for \$250 and a box truck\.$/ : / short\. That’s good for \$250\.$/, short: / short\.( That gets you a pickup\.)?$/, over: / over\./ }[how]); }
         // What's in hand after the first squeeze.
@@ -120,8 +144,19 @@ const parts = [
     await p.evaluate(async paid => { const { record } = await import('/js/store.js'); for (const { id, items, ...r } of paid) record(id, { ...r, items: items.map(i => ({ item: { id: i.id }, price: i.price })) }); }, paid);
     const s = await saved(p), items = paid.flatMap(x => x.items), tally = {}; for (const i of items) tally[i.id] = (tally[i.id] || 0) + 1;
     assert.deepEqual(s.garage, tally); assert.equal(s.cash, sum(paid.map(x => x.cash || 0))); assert.ok(Math.abs(s.haul - sum(items.map(i => i.price)) - s.cash) < .005);
-    for (const id of Object.keys(ENDINGS)) { const mine = paid.filter(x => x.id === id); assert.equal(s.games[id].plays, mine.length); assert.equal(s.games[id].wins, mine.filter(x => x.won).length); }
+    for (const id of Object.keys(ENDINGS)) { const mine = paid.filter(x => x.id === id); assert.equal(s.games[id].plays, mine.length); assert.equal(s.games[id].wins, mine.filter(x => x.won).length); const scores = mine.map(x => x.score).filter(v => v != null); assert.equal(s.games[id].best, scores.length ? Math[['paddle-up', 'high-water', 'wrong-number', 'fill-er-up'].includes(id) ? 'min' : 'max'](...scores) : null, `${id}’s best`); }
   }, { size }]),
+  // $500 on top for a lot that's taken within 1% of its price: at exactly that, a dollar under it, and on the nose. A dollar over the price is over.
+  [async p => {
+    await open(p);
+    for (const [bid, on] of [[990, true], [989, false], [1000, true], [1001, null]]) {
+      let got = 0; for (let seed = 1; seed < 20 && got < 3; seed++) {
+        const x = await p.evaluate(async ([seed, bid]) => (await import('/test/quick.mjs')).play('paddle-up', seed, bid, { price: () => 1000, dt: 1 / 600 }), [seed, bid]), mine = lots(x).filter(l => l.sold && l.bid === bid); got += on == null ? lots(x).filter(l => l.bid === bid).length : mine.length;
+        assert.equal(x.cash, 500 * near(x)); if (on == null) assert.deepEqual([mine.length, x.items.length], [0, 0]); else for (const l of mine) assert.equal(l.said.includes('$500 on top'), on, `${bid}: ${l.said}`);
+      }
+      assert.ok(got, `nobody took a lot at ${bid}`);
+    }
+  }],
   // Today's show is the same for everyone who plays it the same: other dice in the browser change nothing, and nor does
   // a faster screen, where it isn't the player's own timing.
   [async p => {

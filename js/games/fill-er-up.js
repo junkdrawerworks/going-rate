@@ -12,8 +12,9 @@ export const flow = t => 1 + 7 * Math.min(1, t / 2.5) ** 1.5;
 export const pumped = t => t < 2.5 ? t + 7 * (t / 2.5) ** 2.5 : 9.5 + 8 * (t - 2.5);
 // What the nozzle lets go after you do.
 export const drip = (t, rnd) => Math.round(flow(t) * (.01 + rnd() * .035) * 100) / 100;
-export const grade = left => left < 0 ? 0 : left <= .1 ? 3 : left <= 1 ? 2 : 1;
-const PAYS = [0, 0, 250, 1000];
+// How near the sign is a full tank, how near is near enough, and what each comes to.
+export const FULL = .1, NEAR = 1, PAYS = [0, 0, 250, 1000];
+export const grade = left => left < 0 ? 0 : left <= FULL ? 3 : left <= NEAR ? 2 : 1;
 export const TRUCKS = [['a hatchback', .35], ['a pickup', .5], ['a box truck', .65], ['an eighteen-wheeler', .8]];
 export default {
   id: 'fill-er-up', name: 'Fill ’Er Up', hue: 'R', line: 'Stop the pump on the dollar',

@@ -3,18 +3,20 @@ import assert from 'node:assert/strict';
 import { ITEMS, about, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
 import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
-import { hammer } from '../js/games/paddle-up.js';
-import { deal, drop, CUPS } from '../js/games/gumdrop.js';
-import { rise } from '../js/games/high-water.js';
-import { where } from '../js/games/paper-or-plastic.js';
+import { hammer, nerve, CLOSE, BONUS } from '../js/games/paddle-up.js';
+import { deal, drop, CUPS, WIN } from '../js/games/gumdrop.js';
+import { rise, DEEP, PUMPED } from '../js/games/high-water.js';
+import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
+import { where, WIDE, STOPS, PRIZE } from '../js/games/paper-or-plastic.js';
 import { layout, swing } from '../js/games/measure-up.js';
 import { placed, flock } from '../js/games/pecking-order.js';
-import { extension, hits, caller, angle, turn, clicks } from '../js/games/wrong-number.js';
-import { ride, TOP, WRONG } from '../js/games/going-up.js';
-import { flow, pumped, drip, grade } from '../js/games/fill-er-up.js';
-import { limitFor, load, best } from '../js/games/moving-day.js';
+import { extension, hits, caller, angle, turn, clicks, CALLS } from '../js/games/wrong-number.js';
+import { ride, TOP, WRONG, FARE } from '../js/games/going-up.js';
+import { flow, pumped, drip, grade, FULL, NEAR, PAYS } from '../js/games/fill-er-up.js';
+import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js';
 import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
-import { Stage, aloud } from '../js/stage.js';
+import { Stage, aloud, money } from '../js/stage.js';
+import { players } from './players.mjs';
 
 const seeds = (n, f) => { for (let i = 0; i < n; i++) f(mulberry(i * 7919 + 1), i); };
 
@@ -49,6 +51,10 @@ test('Paddle Up: the highest bid that is not over', () => {
   assert.equal(hammer([500, 499, 2, 3], 500), 0);
   assert.equal(hammer([501, 600, 700, 800], 500), -1);
 });
+test('Paddle Up: the rivals go over about four times in ten', () => {
+  const bids = []; seeds(4000, rnd => bids.push(nerve(1000, rnd))); const share = (lo, hi) => bids.filter(b => b > lo && b <= hi).length / bids.length;
+  assert.ok(Math.abs(share(1000, Infinity) - .42) < .03, `${share(1000, Infinity)}`); assert.ok(Math.abs(share(900, 1100) - .32) < .03, `within a tenth: ${share(900, 1100)}`);
+});
 test('Gumdrop: no pair is a coin toss', () => seeds(3000, (rnd, i) => {
   const eight = deal(rnd), p = eight.map(x => x.price); assert.equal(new Set(eight.map(x => x.item.id)).size, 8);
   for (let k = 0; k < 8; k += 2) assert.ok(Math.max(p[k], p[k + 1]) / Math.min(p[k], p[k + 1]) > 1.1, `seed ${i}: ${p[k]} and ${p[k + 1]}`);
@@ -67,11 +73,11 @@ test('Gumdrop: no spot to aim at is a sure thing', () => {
 test('High Water: an inch a dollar, and the pump within one', () => { assert.equal(rise(4, 30, 36), 10); assert.equal(rise(4, 36, 30), 10); assert.equal(rise(4, 30, 31), 1); assert.equal(rise(2, 30, 30), 0); });
 test('Paper or Plastic: both ends of the sign count', () => { assert.deepEqual([29.99, 30, 32, 32.01].map(t => where(t, 30)), ['under', 'in', 'in', 'over']); });
 test('Measure Up: the price can always be caught', () => seeds(500, rnd => {
-  const { price } = draw(rnd, 1, ['grand'])[0], { lo, hi, jaw } = layout(price, rnd);
+  const { price } = draw(rnd, 1, ['grand'])[0], { lo, hi, jaw } = layout(price, rnd); assert.ok(jaw / (hi - lo) > .1 && jaw / (hi - lo) < .15, `the jaws are ${jaw} of ${hi - lo}`);
   assert.ok(price > lo + 1 && price < hi - 1 && jaw > 0, `${price} in ${lo}-${hi}`);
   assert.equal(swing(0), 0); assert.equal(swing(1), 1); assert.equal(swing(1.75), .25);
 }));
-test('Pecking Order', () => { assert.deepEqual(placed([2, 0, 1], [20, 30, 10]), [true, true, true]); assert.deepEqual(placed([0, 2, 1], [20, 30, 10]), [false, false, true]); seeds(200, rnd => assert.equal(flock(rnd).length, 5)); });
+test('Pecking Order', () => { assert.deepEqual(placed([2, 0, 1], [20, 30, 10]), [true, true, true]); assert.deepEqual(placed([0, 2, 1], [20, 30, 10]), [false, false, true]); seeds(1000, (rnd, i) => { const five = flock(rnd).map(x => x.price).sort((a, b) => a - b); assert.equal(five.length, 5); for (let k = 1; k < 5; k++) assert.ok(five[k] / five[k - 1] >= 1.1, `seed ${i}: ${five[k - 1]} and ${five[k]}`); }); });
 test('Wrong Number: four different digits, no zero', () => {
   for (const i of ITEMS.filter(x => x.base >= 1100 && x.base < 9000)) seeds(100, rnd => { const v = extension(i.base, rnd); assert.match(String(v), /^[1-9]{4}$/); assert.equal(new Set(String(v)).size, 4); assert.ok(v / i.base > .84 && v / i.base < 1.16, `${i.id} ${v}`); });
   assert.deepEqual(hits([1, 9, 4, 8], 1849), [true, false, true, false]);
@@ -122,6 +128,25 @@ test('Going Up’s record goes on counting after the first time on the roof', ()
   assert.deepEqual([says(1, 0, 4), says(1, 1, 10), says(5, 1, 10), says(33, 23, 10)], ['Best: floor 4', 'Reached the roof', 'The roof, 1 time of 5', 'The roof, 23 times of 33']);
 });
 test('every game says how to play and has a record line', () => { for (const g of GAMES) { assert.ok(g.rules.length === 3 && g.art && g.hue && g.line, g.id); for (const best of [null, 0, 3]) assert.ok(g.record({ plays: 1, wins: 0, best }), `${g.id} says nothing after a play`); } assert.ok(hashSeed('a') !== hashSeed('b') && tagged(ITEMS[0], mulberry(1)).price > 0); });
+
+test('the amounts in the rules are the ones the games go by', () => {
+  const words = { 2: 'two', 3: 'Three', 5: 'five', 7: 'Seven', 10: 'ten' }, says = (id, ...all) => { const text = game(id).rules.join(' '); for (const x of all) assert.ok(text.includes(x), `${id} doesn’t say "${x}"`); };
+  says('paddle-up', `within ${CLOSE * 100}% of its price and there’s ${money(BONUS)} on top`);
+  says('gumdrop', `${money(WIN)} or more is a win`, 'worth double');
+  says('high-water', 'comes up an inch', `sitting at ${DEEP}.`, 'within a dollar', `${PUMPED} inches back out`);
+  says('boiling-point', `whistles in ${SECS} seconds`, `between ${money(LEAST)} and ${money(MOST)}`);
+  says('paper-or-plastic', `${words[STOPS]} groceries`, `${money(WIDE)} apart`, `win ${money(PRIZE)}`);
+  says('wrong-number', `${words[CALLS]} calls`);
+  says('going-up', `every floor is ${money(FARE)}`, `${words[TOP]} floors up`, 'takes one wrong answer. The second'); assert.equal(WRONG, 2);
+  says('fill-er-up', `Within ${aloud(FULL).replace(/\d+/, n => words[n])} fills the tank: ${money(PAYS[3])}`, `Within a dollar is ${money(PAYS[2])}`); assert.equal(NEAR, 1);
+  says('moving-day', `at least ${PACKED * 100}% of the limit`);
+  // And High Water's things cost what it says they do.
+  const [lo, hi] = game('high-water').rules[0].match(/\$\d+/g).map(x => +x.slice(1)); for (const i of ITEMS.filter(x => x.tier === 'handy')) for (const end of [0, .999999]) { const v = priceOf(i, () => end); assert.ok(v >= lo && v <= hi, `${i.id} at ${v}`); }
+});
+test('the fair player wins about as often as the README says', () => {
+  const p = players(.2, mulberry(5), 700), about = { water: .75, hens: .75, tape: .78, lift: .77, bag: .43, paddle: .28, phone: .83 };
+  for (const [k, want] of Object.entries(about)) { const got = p[k](); assert.ok(Math.abs(got - want) < .06, `${k}: ${got.toFixed(2)}, not about ${want}`); }
+});
 
 // What a part of a show has on its shelves: the game's own opening, up to where it needs a page to draw on.
 async function dealt({ id, seed }, price) {

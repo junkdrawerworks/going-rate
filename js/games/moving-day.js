@@ -9,7 +9,8 @@ export function limitFor(prices, share) {
   return Math.max(Math.ceil(low * 1.15 / 100) * 100, Math.round(sum * share / 100) * 100);
 }
 // 'over', 'fine', or 'full' (at least 90% of the limit, which brings the rest of the lawn along).
-export const load = (total, limit) => total > limit ? 'over' : total >= limit * .9 ? 'full' : 'fine';
+export const FULL = .9;
+export const load = (total, limit) => total > limit ? 'over' : total >= limit * FULL ? 'full' : 'fine';
 // The most that can be loaded without going over.
 export const best = (prices, limit) => { let top = 0; for (let m = 1; m < 1 << prices.length; m++) { const t = prices.reduce((a, v, k) => a + (m >> k & 1 ? v : 0), 0); if (t <= limit && t > top) top = t; } return top; };
 

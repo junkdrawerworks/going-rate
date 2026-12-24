@@ -47,13 +47,15 @@ const type = v => { for (const d of String(v)) key(d); key('Enter'); };
 
 // The players: each is called over and over, and does the next thing that wants doing. `how` is the ending to play for.
 const players = {
-  // sharp: up to the going rate and no further. first: out as soon as it counts. greedy: never lets go.
+  // sharp: up to the going rate and no further. first: out as soon as it counts. greedy: never lets go. Or a number: out as
+  // soon as the bidding gets that far.
   'paddle-up'(s, seed, how) {
     let held = null, since = 0;
     return () => {
       const b = s.q('.hold'); if (!b) { s.button()?.click(); return; }
       if (held !== b) { held = b; point(b, 'pointerdown'); since = s.gone; return; }
       if (how === 'first') { if (s.gone - since > .6) point(b, 'pointerup'); return; }
+      if (+how) { if (num(s.q('.ask').textContent) >= how) point(b, 'pointerup'); return; }
       const lot = s.items[num(s.q('.lot-n').textContent.slice(0, 5)) - 1].price;
       if (how === 'sharp' && num(s.q('.ask').textContent) * Math.exp(.44 * s.dt) + 1 > lot) point(b, 'pointerup');
     };
@@ -66,17 +68,18 @@ const players = {
       s.button()?.click();
     };
   },
-  // dry: exact. damp: $6 off each time. wet: $15 off.
+  // dry: exact. damp: $6 off each time. wet: $15 off. Or how far off to be on each.
   'high-water'(s, seed, how) {
-    return () => { if (s.q('.pad:not(.idle)')) { const it = s.items.find(i => i.item.id === s.q('.prize').dataset.id), off = { dry: 0, damp: 6, wet: 15 }[how]; type(it.price + off < 99 ? it.price + off : it.price - off); } else s.button()?.click(); };
+    return () => { if (s.q('.pad:not(.idle)')) { const it = s.items.find(i => i.item.id === s.q('.prize').dataset.id), off = { dry: 0, damp: 6, wet: 15 }[how] ?? how[s.items.indexOf(it)]; type(it.price + off < 99 ? it.price + off : it.price - off); } else s.button()?.click(); };
   },
-  // How many of the two to get.
+  // How many of the two to get. halves: both, the long way, by trying the middle of what's left.
   'boiling-point'(s, seed, how) {
-    let got = 0, started = false;
+    let got = 0, started = false, lo = 80, hi = 999;
     return () => {
       if (!s.q('.pad:not(.idle)')) { if (!s.q('.pad')) s.button()?.click(); return; }
       // The pad goes idle when it has taken a number.
       const enter = v => { type(v); return !s.q('.pad:not(.idle)'); };
+      if (how === 'halves') { const v = lo + hi >> 1, { price } = s.items[got]; if (!enter(v)) return; if (v === price) { got++; [lo, hi] = [80, 999]; } else if (v < price) lo = v + 1; else hi = v - 1; return; }
       if (got < how) got += enter(s.items[got].price); else if (!started) started = enter(s.items[got].price === 80 ? 81 : 80);
     };
   },

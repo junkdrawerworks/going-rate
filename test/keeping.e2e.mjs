@@ -95,6 +95,13 @@ const parts = {
     const s = await saved(p); assert.equal(s.shows, 7); assert.equal(s.streak, 7); assert.equal(s.lastDay, '2026-12-24'); assert.equal(s.bestShow, 5200);
     assert.match(await text(p, '.ticket.today p'), /^Five games/); assert.match(await text(p, '.ticket.today h2'), /7 days in a row/);
   },
+  async 'a streak shows until a day has been missed'(p, c) {
+    await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
+    for (const [lastDay, streak, says] of [['2026-12-24', 5, '5 days in a row'], ['2026-12-23', 5, '5 days in a row'], ['2026-12-22', 5, ''], ['2026-11-24', 40, ''], ['2026-12-23', 1, '']]) {
+      await p.evaluate(d => localStorage.setItem('going-rate.v1', JSON.stringify(d)), { streak, lastDay, shows: 9 }); await p.reload(); await now(p, '.hero');
+      assert.equal((await p.locator('.ticket.today em').allTextContents()).join(), says, `${streak} days, the last on ${lastDay}`);
+    }
+  },
   async 'another show carries on after a reload, on a card or in the middle of a game'(p) {
     await p.goto(`${base}#show`); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); await now(p, '#play');
     const s = (await saved(p)).other, strip = await p.locator('.strip').innerHTML();
@@ -227,6 +234,20 @@ parts['a card comes in once, with its buttons there from the start'] = async p =
   assert.deepEqual(await comes('wake', '.strip'), { on: true, still: true, what: '', rows: 0, last: 0, left: 0 }); assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 3 of 5');
   // With less motion it's all there at once.
   await p.emulateMedia({ reducedMotion: 'reduce' }); await p.goto('about:blank'); await p.goto(base); await now(p, '.hero'); await lots(); await comes('#moving-day', '#play'); assert.equal((await comes('#play', '#again')).last, 10);
+};
+parts['a card says what each thing is worth, and they come to the total'] = async p => {
+  // Three things, one of them twice, and some cash. The garage has the milk already.
+  await p.goto(`${base}#garage`); await now(p, '.shelf'); await p.evaluate(async () => {
+    const { game } = await import('/js/games/index.js'), { byId } = await import('/js/items.js');
+    game('moving-day').play = async s => { const r = { head: 'Bagged it', won: true, items: [['bread', 3.19], ['milk', 4.29], ['bread', 3.19], ['sofa', 1312]].map(([id, price]) => ({ item: byId[id], price })), cash: 500, mark: '🟩', line: 'All of it.' }; s.settle(r); return r; };
+    localStorage.setItem('going-rate.v1', JSON.stringify({ garage: { milk: 2 }, other: { seed: 7, today: '', at: 4, total: 1000, marks: ['🟩', '🟩', '🟩', '🟩'], prizes: [], grade: 1, playing: '', left: '', over: false } }));
+  });
+  const card = async () => [await p.locator('.won li').evaluateAll(a => a.map(x => [x.querySelector('b').textContent, x.querySelector('.tag').textContent])), await text(p, '.sum')];
+  const won = [['2 × A loaf of sandwich bread New', '$6.38'], ['A gallon of milk', '$4.29'], ['A three-seat sofa New', '$1,312'], ['In cash', '$500']];
+  await p.evaluate(() => { location.hash = '#show'; }); await press(p, '#play'); await now(p, '#next'); assert.deepEqual(await card(), [won, '$1,822.67']); assert.equal(await text(p, '.bar .right'), '$2,823');
+  // On the closing card the dearest comes first, and the cash is what the other parts paid too.
+  await press(p, '#next'); await now(p, '.curtain'); assert.deepEqual(await card(), [[won[2], won[0], won[1], ['In cash', '$1,500']], '$2,823']);
+  await p.evaluate(() => { location.hash = '#moving-day'; }); await press(p, '#play'); await now(p, '#again'); assert.deepEqual(await card(), [won.map(([b, v]) => [b.replace(' New', ''), v]), '$1,822.67']);
 };
 parts['the floor is where you left it, and one Back from there leaves'] = async p => {
   const at = () => p.evaluate(() => scrollY), hero = () => now(p, '.hero'), home = async y => { await hero(); assert.equal(await at(), y); }, leaves = async () => { await p.goBack(); assert.equal(p.url(), 'about:blank'); };

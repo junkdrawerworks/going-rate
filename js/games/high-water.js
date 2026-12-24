@@ -3,8 +3,8 @@ import { r, c, e, l, p, PAL } from '../items.js';
 import { calm, card, reveal, money, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
-export const DEEP = 20; // inches before the cat gets wet
-export const rise = (water, guess, price) => { const off = Math.abs(guess - price); return off <= 1 ? Math.max(0, water - 3) : water + off; };
+export const DEEP = 20, PUMPED = 3; // inches before the cat gets wet, and how many the pump takes out
+export const rise = (water, guess, price) => { const off = Math.abs(guess - price); return off <= 1 ? Math.max(0, water - PUMPED) : water + off; };
 // The cat, sitting on (0, 0). It keeps an eye on the water: calm, wary, on its feet, and wet.
 const MOODS = {
   calm: { tail: 'M-13 -8 Q-28 -8 -24 -26', face: c(6, -32, 1.6, PAL.K) + c(13, -32, 1.6, PAL.K) + l('M8 -27 q2 2 4 0', PAL.K, 1.2) },

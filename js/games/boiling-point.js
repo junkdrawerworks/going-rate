@@ -3,7 +3,7 @@ import { r, c, l, p, PAL } from '../items.js';
 import { card, reveal, money, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
-export const SECS = 50;
+export const SECS = 50, LEAST = 80, MOST = 999;
 const tiers = ['good'], not = ['washer']; // which can cost more than $999
 export default {
   id: 'boiling-point', name: 'Boiling Point', hue: 'O', line: 'Higher, lower, before it whistles',
@@ -27,7 +27,7 @@ export default {
     });
     clock();
     for (let i = 0; i < 2 && state !== 'done'; i++) {
-      const it = two[i]; let lo = 80, hi = 999;
+      const it = two[i]; let lo = LEAST, hi = MOST;
       thing.innerHTML = card(it, { cls: 'side' }); tries.replaceChildren();
       s.say(i ? 'And this one? The kettle’s still on.' : 'The kettle goes on with your first guess. Somewhere from $80 to $999.');
       if (i) state = 'run';

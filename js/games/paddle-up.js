@@ -17,6 +17,7 @@ export function hammer(bids, price) {
   return best;
 }
 
+export const CLOSE = .01, BONUS = 500; // how near a lot you take has to be, and what's on top of it then
 const tiers = ['good', 'grand'];
 export default {
   id: 'paddle-up', name: 'Paddle Up', hue: 'O', line: 'An auction with a catch',
@@ -70,9 +71,9 @@ export default {
       // You're out, and what the rest will bid is already known. The last lot counts now, before it's shown.
       const rest = [1, 2, 3].filter(j => bids[j] == null).sort((a, b) => limits[a - 1] - limits[b - 1]);
       for (const j of [0, 1, 2, 3]) if (bids[j] == null) bid(j);
-      const w = hammer(bids, it.price), off1 = Math.abs(it.price - bids[0]), over = bids[0] > it.price, close = !over && off1 <= it.price * .01;
+      const w = hammer(bids, it.price), off1 = Math.abs(it.price - bids[0]), over = bids[0] > it.price, close = !over && off1 <= it.price * CLOSE;
       if (!over) best = Math.min(best ?? Infinity, off1);
-      if (w === 0) { won.push(it); if (close) cash += 500; }
+      if (w === 0) { won.push(it); if (close) cash += BONUS; }
       const result = i < 2 ? null : { head: ['Outbid', 'Sold', 'Sold', 'Clean sweep'][won.length], won: won.length > 0, items: won, cash, score: best, low: true, mark: won.length ? '🟩' : '🟥', line: won.length === 3 ? 'You took all three lots.' : won.length ? `You took ${won.length === 1 ? 'one' : 'two'} of the three lots.` : 'All three lots went to somebody else.' };
       if (result) s.settle(result);
       down(0); s.ctl.replaceChildren();

@@ -5,7 +5,7 @@ import * as sound from '../sound.js';
 
 // What the register calls things, where the name on the shelf is too long for a receipt.
 const SHORT = { icecream: 'ice cream', peanut: 'peanut butter', macaroni: 'mac & cheese', dishsoap: 'dish soap', tissue: 'toilet paper', dogtreats: 'dog biscuits', bulbs: 'light bulbs', tape: 'duct tape' };
-export const WIDE = 2, STOPS = 7;
+export const WIDE = 2, STOPS = 7, PRIZE = 500;
 export const where = (total, lo) => total < lo ? 'under' : total <= lo + WIDE ? 'in' : 'over';
 const tiers = ['shelf'];
 export default {
@@ -33,7 +33,7 @@ export default {
       const w = where(total, lo);
       if (w === 'in') {
         sound.win(); s.root.classList.add('good'); s.say(`${cents(total)}. Right on the sign.`);
-        return s.finish('Carry it out', { head: 'Bagged it', won: true, items: took, cash: 500, score: null, mark: '🟩', line: `${cents(total)}, and $500 with the groceries.` });
+        return s.finish('Carry it out', { head: 'Bagged it', won: true, items: took, cash: PRIZE, score: null, mark: '🟩', line: `${cents(total)}, and $500 with the groceries.` });
       }
       if (w === 'over') {
         sound.lose(); bag.classList.add('split'); s.say(`${cents(total)} is over ${cents(lo + WIDE)}. There goes the bag.`);
