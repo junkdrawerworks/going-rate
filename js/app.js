@@ -217,13 +217,15 @@ const draw = safely((s, just) => {
 });
 // ---- a show somebody sent (send.js)
 const CLOSED = 'That show has closed. The prices here have changed since it was sent, so you can’t play the same one.';
+// With no signal the page is the copy that's kept here, which may be from before the show was sent.
+const UNSURE = 'That show doesn’t match the copy of the game that’s kept here, and you’re offline, so there’s no looking for a newer one. Open the link again when you’re back online.';
 const shut = note => { history.replaceState(history.state, '', '#'); document.title = 'Going Rate'; floor(note); scrollTo(0, 0); };
 // There's only the one place for another show, so one that's under way is asked about before the one that was sent takes it.
 function arrive(to) {
   const sent = sentShow(to); if (!sent) { shut('That link has a piece missing, so there’s no telling which show it was. Ask for it again.'); return; }
   if (sent.print !== print(sent.seed)) {
     // Unless it's the page that's old: one that's been open a while gets the new version first, and then looks again.
-    if (since(opened) > 6e4 && store.keeps() && navigator.onLine) location.reload(); else shut(CLOSED);
+    if (since(opened) > 6e4 && store.keeps() && navigator.onLine) location.reload(); else shut(navigator.onLine ? CLOSED : UNSURE);
     return;
   }
   const t = store.get().other, start = () => { take(sent); step('replaceState', history.state?.up, '#show'); };

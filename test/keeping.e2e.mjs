@@ -397,6 +397,8 @@ parts['a link that isn’t all there, or is to a show from before the prices cha
   await p.goto(base); const to = await linkTo(p, 900), seen = async () => { await now(p, '.hero'); const t = await text(p, '[role=alert]'); assert.equal(new URL(p.url()).hash, ''); assert.equal(await p.title(), 'Going Rate'); assert.equal((await saved(p))?.other ?? null, null); return t; };
   for (const bad of [to.slice(0, -1), '#show-', '#show-5', `${to}xx`]) { await p.goto('about:blank'); await p.goto(base + bad); assert.match(await seen(), /^That link has a piece missing/); }
   await p.goto('about:blank'); await p.goto(base + to.replace(/.$/, c => (c === 'a' ? 'b' : 'a'))); assert.match(await seen(), /^That show has closed\. The prices here have changed/);
+  // With no signal it may be this copy that's old, so it doesn't say the show has closed.
+  await p.context().setOffline(true); await p.evaluate(to => { location.hash = to; }, '#show-5-900-before0'); await p.waitForFunction(() => /you’re offline.+Open the link again/.test(document.querySelector('[role=alert]')?.textContent)); await seen(); await p.context().setOffline(false);
   // And from a page that's already open.
   await p.evaluate(to => { location.hash = to; }, to.slice(0, -2)); await p.waitForFunction(() => /piece missing/.test(document.querySelector('[role=alert]')?.textContent));
   // A page that's been open a while may be the one that's old, so it's loaded again before anything's said.
