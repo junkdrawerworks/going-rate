@@ -1,5 +1,6 @@
 // A whole show: the auction, two games off the floor, then the pump, which decides how big a truck you get for the last one.
 import { hashSeed, mulberry, shuffle } from './rng.js';
+import { tagged } from './items.js';
 import { MIDDLE, game } from './games/index.js';
 import * as store from './store.js';
 
@@ -7,6 +8,13 @@ import * as store from './store.js';
 export function lineup(seed) {
   const two = shuffle(mulberry(hashSeed(`${seed}/order`)), MIDDLE).slice(0, 2);
   return ['paddle-up', ...two.map(g => g.id), 'fill-er-up', 'moving-day'].map((id, i) => ({ id, seed: hashSeed(`${seed}/${i}/${id}`) }));
+}
+// What things cost in a show: one price for each, all the way through, so one you've been told is worth remembering. Wrong
+// Number has to stretch its prize's price to get four different digits, so when it's on, that's the price of that prize.
+export function prices(seed) {
+  const set = {};
+  for (const x of lineup(seed)) { const it = game(x.id).sets?.(mulberry(x.seed)); if (it) set[it.item.id] = it.price; }
+  return item => set[item.id] ?? tagged(item, mulberry(hashSeed(`${seed}/price/${item.id}`))).price;
 }
 export const newShow = (seed, today = '') => ({ seed, today, at: 0, total: 0, marks: [], prizes: [], grade: 1, playing: '', left: '', over: false });
 

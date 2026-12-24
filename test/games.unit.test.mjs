@@ -2,18 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
-import { GAMES, MIDDLE } from '../js/games/index.js';
+import { GAMES, MIDDLE, game } from '../js/games/index.js';
 import { hammer } from '../js/games/paddle-up.js';
 import { drop, CUPS } from '../js/games/gumdrop.js';
 import { rise } from '../js/games/high-water.js';
 import { where } from '../js/games/paper-or-plastic.js';
 import { layout, swing } from '../js/games/measure-up.js';
 import { placed, flock } from '../js/games/pecking-order.js';
-import { extension, hits } from '../js/games/wrong-number.js';
+import { extension, hits, caller } from '../js/games/wrong-number.js';
 import { ride, TOP, WRONG } from '../js/games/going-up.js';
 import { flow, drip, grade } from '../js/games/fill-er-up.js';
 import { limitFor, load } from '../js/games/moving-day.js';
-import { lineup, newShow, advance, shareText } from '../js/show.js';
+import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
+import { Stage } from '../js/stage.js';
 
 const seeds = (n, f) => { for (let i = 0; i < n; i++) f(mulberry(i * 7919 + 1), i); };
 
@@ -89,3 +90,34 @@ test('a show: same seed, same show; five parts; the pump picks the truck', () =>
   assert.equal(shareText(s), 'Going Rate, December 24\n🟩⬛🟥🟩🟨 $2,300 in prizes\nhttps://going-rate.junkdrawer.works/');
 });
 test('every game says how to play and has a record line', () => { for (const g of GAMES) { assert.ok(g.rules.length === 3 && g.art && g.hue && g.line, g.id); assert.equal(typeof g.record({ plays: 1, wins: 0, best: null }), 'string'); } assert.ok(hashSeed('a') !== hashSeed('b') && tagged(ITEMS[0], mulberry(1)).price > 0); });
+
+// What a part of a show has on its shelves: the game's own opening, up to where it needs a page to draw on.
+async function dealt({ id, seed }, price) {
+  if (id === 'pecking-order') return flock(mulberry(seed), price);
+  if (id === 'going-up') return ride(mulberry(seed), price);
+  if (id === 'wrong-number') return [caller(mulberry(seed))];
+  let got = [];
+  const s = { rnd: mulberry(seed), opts: { show: true, price }, draw(...a) { const d = Stage.prototype.draw.apply(this, a); got = id === 'gumdrop' ? d : [...got, ...d]; return d; } };
+  await assert.rejects(game(id).play(s));
+  return got;
+}
+test('a show has one price for each prize, from the first part to the last', async () => {
+  let again = 0; const seen = new Set();
+  for (let i = 0; i < 500; i++) {
+    const price = prices(`show ${i}`), told = {};
+    for (const x of lineup(`show ${i}`)) {
+      const items = await dealt(x, price); seen.add(x.id); assert.ok(items.length || x.id === 'fill-er-up', x.id);
+      for (const it of items) {
+        assert.equal(it.price, price(it.item)); if (it.item.id in told) again++;
+        assert.equal(told[it.item.id] ??= it.price, it.price, `show ${i}: ${it.item.id} is ${told[it.item.id]}, then ${it.price} in ${x.id}`);
+        if (x.id === 'boiling-point') assert.ok(it.price >= 80 && it.price <= 999); if (x.id === 'high-water') assert.ok(it.price >= 12 && it.price <= 65);
+        if (x.id === 'wrong-number') assert.match(String(it.price), /^[1-9]{4}$/);
+      }
+      if (x.id === 'gumdrop') for (let k = 0; k < 8; k += 2) assert.notEqual(items[k].price, items[k + 1].price);
+      if (x.id === 'moving-day') { const g = items.slice(0, 3).map(v => v.price).sort((a, b) => a - b); assert.ok(g[1] / g[0] >= 1.1 && g[2] / g[1] >= 1.1); }
+    }
+  }
+  assert.equal(seen.size, GAMES.length); assert.ok(again > 300, `${again} prizes came up twice`);
+  // And a price moves from one show to the next.
+  assert.notEqual(prices('a')(byId.sofa), prices('b')(byId.sofa));
+});

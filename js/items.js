@@ -127,16 +127,17 @@ export function priceOf(item, rnd) {
   if (item.tier === 'shelf') return Math.max(.99, Math.round(v * 10) / 10 - .01);
   return Math.max(12, Math.round(v));
 }
-// An item with a price on it.
-export const tagged = (item, rnd) => ({ item, price: Math.round(priceOf(item, rnd) * 100) / 100 });
+// An item with a price on it: the show's own, if there's a show (price, from prices() in show.js). The dice are rolled
+// either way, so what's drawn next doesn't depend on it.
+export const tagged = (item, rnd, price) => { const v = priceOf(item, rnd); return { item, price: price ? price(item) : Math.round(v * 100) / 100 }; };
 
 // n items from the tiers, none twice and none in `not`; with gap, every price at least gap times the next one down.
-export function draw(rnd, n, tiers, { not = [], gap = 0 } = {}) {
+export function draw(rnd, n, tiers, { not = [], gap = 0, price } = {}) {
   for (let tries = 0; ; tries++) {
     const bag = pool(...tiers).filter(i => !not.includes(i.id));
     const got = [];
     while (got.length < n && bag.length) {
-      const it = tagged(bag.splice(Math.floor(rnd() * bag.length), 1)[0], rnd);
+      const it = tagged(bag.splice(Math.floor(rnd() * bag.length), 1)[0], rnd, price);
       if (!gap || tries > 50 || got.every(g => Math.max(g.price, it.price) / Math.min(g.price, it.price) >= gap)) got.push(it);
     }
     if (got.length === n) return got;

@@ -6,8 +6,8 @@ import * as sound from '../sound.js';
 export const TOP = 10, WRONG = 2;
 // What's on each floor. Each thing's price is near the last one's, but never so near it's a coin toss: 1.1 to 1.7 times
 // it, or as close as is left. Nothing comes up twice.
-export function ride(rnd) {
-  const bag = draw(rnd, ITEMS.length, ['shelf', 'handy', 'good', 'grand']), line = [bag.splice(bag.findIndex(i => i.price > 20 && i.price < 800), 1)[0]];
+export function ride(rnd, price) {
+  const bag = draw(rnd, ITEMS.length, ['shelf', 'handy', 'good', 'grand'], { price }), line = [bag.splice(bag.findIndex(i => i.price > 20 && i.price < 800), 1)[0]];
   const far = it => { const a = it.price, b = line.at(-1).price; return Math.max(a, b) / Math.min(a, b); };
   while (line.length < TOP + WRONG + 1) {
     const near = bag.filter(i => far(i) > 1.1).sort((a, b) => Math.max(1.7, far(a)) - Math.max(1.7, far(b)));
@@ -22,7 +22,7 @@ export default {
   rules: ['You’re in a department-store elevator, and the last price is showing.', 'Say if the next thing costs more or less than that. Right goes up a floor, and every floor is $50.', 'The cable takes one wrong answer. The second one and it goes. Reach the roof, ten floors up, and you keep the dearest thing you saw.'],
   ride, WRONG,
   async play(s) {
-    const line = ride(s.rnd);
+    const line = ride(s.rnd, s.opts.price);
     s.set.replaceChildren(h(`<div class="lift"><div class="shaft"><ol>${NAMES.map((n, i) => `<li><i>${i || 'L'}</i>${n}</li>`).reverse().join('')}</ol><div class="cable"></div><div class="car"><span></span></div></div><div class="doors"><div class="was"></div><div class="next"></div></div></div>`));
     const [shaft, was, next] = ['.shaft', '.was', '.next'].map(q => s.set.querySelector(q)), car = s.set.querySelector('.car'), cable = s.set.querySelector('.cable');
     let floor = 0, wrong = 0, i = 1;

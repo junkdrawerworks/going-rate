@@ -1,5 +1,5 @@
 // Paddle Up: an auction. The price climbs while you hold your paddle up; let go before it passes the going rate.
-import { draw, r, c, l, p, PAL } from '../items.js';
+import { r, c, l, p, PAL } from '../items.js';
 import { normal, shuffle } from '../rng.js';
 import { card, reveal, money, h } from '../stage.js';
 import * as sound from '../sound.js';
@@ -23,7 +23,7 @@ export default {
   rules: ['Hold the button to put your paddle up. The bidding climbs until you let go, and that’s your bid.', 'The highest bid that isn’t over the going rate takes the lot. Everyone over it gets nothing.', 'Three lots, three rivals. Watch when they drop out: they’re guessing too. Within 1% is $500 on top.'],
   nerve, hammer,
   async play(s) {
-    const lots = draw(s.rnd, 3, ['good', 'grand']);
+    const lots = s.draw(3, ['good', 'grand']);
     const crowd = shuffle(s.rnd, CROWD).slice(0, 3), won = [];
     let cash = 0, best = null;
     for (let i = 0; i < 3; i++) {

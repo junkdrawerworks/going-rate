@@ -1,5 +1,5 @@
 // Gumdrop: earn gumballs by knowing which costs more, then drop them through the pegs of a gumball machine.
-import { draw, r, c, l, p, PAL } from '../items.js';
+import { r, c, l, p, PAL } from '../items.js';
 import { card, reveal, money, h } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -43,11 +43,11 @@ export default {
   rules: ['Everybody gets one gumball. For each pair off the shelf, pick the one that costs more to earn another, up to five.', 'Slide to aim, then let go. The ball bounces down the pegs into a cup, and the cup pays what it says.', 'A cup that pays doubles for the next ball that finds it. $500 or more is a win.'],
   step, fall,
   async play(s) {
-    const pairs = draw(s.rnd, 8, ['shelf']);
-    let balls = 1;
+    // Two things at one price can't be a pair: deal again until there aren't any.
+    let pairs, balls = 1;
+    do pairs = s.draw(8, ['shelf']); while ([0, 2, 4, 6].some(i => pairs[i].price === pairs[i + 1].price));
     for (let i = 0; i < 4; i++) {
-      let [a, b] = [pairs[i * 2], pairs[i * 2 + 1]];
-      if (a.price === b.price) b = { ...b, price: Math.round((b.price + .5) * 100) / 100 };
+      const [a, b] = pairs.slice(i * 2, i * 2 + 2);
       s.set.replaceChildren(h(`<div class="pair"><p class="count">${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span></p><div class="two">${[a, b].map(it => `<button type="button" class="pickme">${card(it)}</button>`).join('')}</div></div>`));
       s.ctl.replaceChildren(); s.say('Which one costs more?');
       const els = [...s.set.querySelectorAll('.pickme')];

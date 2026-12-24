@@ -10,15 +10,17 @@ export function extension(base, rnd) {
   for (let i = 0; i < 500; i++) { const v = Math.round(base * (.85 + rnd() * .3)), d = String(v); if (d.length === 4 && !d.includes('0') && new Set(d).size === 4) return v; }
   return 1849;
 }
+// The prize behind the number.
+export const caller = rnd => { const item = pick(rnd, ITEMS.filter(i => i.base >= 1100 && i.base < 9000)); return { item, price: extension(item.base, rnd) }; };
 export const hits = (dialled, price) => [...String(price)].map((d, i) => +d === dialled[i]);
 const angle = d => (d === 0 ? 10 : d) * 27 - 87; // where each hole sits, in degrees round from the top
 export default {
   id: 'wrong-number', name: 'Wrong Number', hue: 'K', line: 'Dial the price',
   art: p('M10 34 Q10 16 50 16 Q90 16 90 34 L90 42 L72 42 L68 32 L32 32 L28 42 L10 42Z', PAL.R) + p('M26 44 L74 44 L88 90 L12 90Z', PAL.R) + c(50, 66, 19, PAL.W) + Array.from({ length: 8 }, (_, i) => c(50 + 13 * Math.cos(i * .7 - 1), 66 + 13 * Math.sin(i * .7 - 1), 3, PAL.K)).join('') + c(50, 66, 5, PAL.O),
   rules: ['The price is four digits, and you’re given all four, scrambled.', 'Dial them in the order you think is right. The lamps show which digits are in the right place.', 'You get two calls, so make the first one count.'],
-  extension, hits,
+  extension, hits, sets: caller,
   async play(s) {
-    const item = pick(s.rnd, ITEMS.filter(i => i.base >= 1100 && i.base < 9000)), it = { item, price: extension(item.base, s.rnd) };
+    const it = caller(s.rnd);
     let mixed = shuffle(s.rnd, [...String(it.price)].map(Number)); if (hits(mixed, it.price).every(Boolean)) mixed = mixed.reverse();
     const holes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => { const a = angle(d) * Math.PI / 180; return [d, 100 + 68 * Math.sin(a), 100 - 68 * Math.cos(a)]; });
     s.set.replaceChildren(h(`<div class="phone">${card(it, { cls: 'side' })}<ol class="calls">${Array.from({ length: CALLS }, () => `<li>${'<span></span>'.repeat(4)}</li>`).join('')}</ol>

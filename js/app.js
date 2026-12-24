@@ -4,7 +4,7 @@ import { ITEMS, byId, picture, usual } from './items.js';
 import { Stage, h, money, tag } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, shareText } from './show.js';
+import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
 
 const app = document.getElementById('app');
 const icon = g => `<svg viewBox="0 0 100 100" aria-hidden="true">${g.art}</svg>`;
@@ -138,7 +138,7 @@ function nextPart(s) {
       if (now.at || now.playing) { if (moved(s, now)) { draw(now); return; } } else s = now;
       const id = fresh().toString(36), free = hold(id), go = going = { ...begin(s, id), free };
       let after = null;
-      const r = await run(g, part(s).seed, whole(s.total), { show: true, grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
+      const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, settle: r => { going = null; after = settle(go, r); go.free(); } });
       if (!after) { onward(slot, s); return; }
       screen(`${bar(title(s), whole(after.total))}<main class="result ${r.won ? 'good' : ''}" style="--hue:var(--${g.hue})">${strip(after)}${store.worth(r) ? '' : `<div class="art">${icon(g)}</div>`}<h2>${verdict(r)}</h2><p>${r.line}</p>${winnings(r)}<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button></main>`, 'card');
       document.getElementById('next').onclick = () => onward(slot, after);

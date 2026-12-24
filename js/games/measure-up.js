@@ -1,5 +1,5 @@
 // Measure Up: a hook runs up and down a tape measure marked in dollars. Lock it when the price is between its jaws.
-import { draw, r, c, l, p, PAL } from '../items.js';
+import { r, c, l, p, PAL } from '../items.js';
 import { card, reveal, money, h } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -16,7 +16,7 @@ export default {
   rules: ['One prize, and a tape measure marked in dollars instead of inches.', 'The hook slides up the tape and back. Press Lock when you think the price is between its jaws.', 'You get two locks. Miss the first and you’ll hear which way the price is.'],
   layout, swing,
   async play(s) {
-    const it = draw(s.rnd, 1, ['grand'], { not: ['car', 'pickup', 'camper', 'boat'] })[0], { lo, hi, jaw } = layout(it.price, s.rnd);
+    const it = s.draw(1, ['grand'], { not: ['car', 'pickup', 'camper', 'boat'] })[0], { lo, hi, jaw } = layout(it.price, s.rnd);
     const X = v => 14 + (v - lo) / (hi - lo) * 312, ticks = [];
     const big = [100, 200, 500, 1000, 2000].find(b => (hi - lo) / b <= 6) || 5000;
     for (let v = Math.ceil(lo / (big / 5)) * (big / 5); v <= hi; v += big / 5) ticks.push(v % big ? l(`M${X(v)} 40 v10`, PAL.K, 1.4) : l(`M${X(v)} 40 v18`, PAL.K, 2) + `<text x="${X(v)}" y="76" font-size="13" font-weight="800" text-anchor="middle" fill="${PAL.K}">${v >= 1000 ? `${v / 1000}K` : v}</text>`);

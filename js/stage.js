@@ -1,7 +1,7 @@
 // The studio floor every game plays on: the set up top, the announcer's line under it, the controls at the bottom.
 // A game never has to clean up. When the player walks off, the stage goes dark: its waits never end and its loops stop.
 import { mulberry } from './rng.js';
-import { picture } from './items.js';
+import { picture, draw } from './items.js';
 import * as sound from './sound.js';
 
 export const money = v => '$' + v.toLocaleString('en-US', Number.isInteger(v) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -27,6 +27,8 @@ export class Stage {
     root.replaceChildren(this.root);
     [this.set, this.line, this.ctl] = this.root.children;
   }
+  // Items off the shelves, at this show's prices if it's a show.
+  draw(n, tiers, more) { return draw(this.rnd, n, tiers, { price: this.opts.price, ...more }); }
   close() { this.on = false; this.off.abort(); }
   say(text) { this.line.textContent = text; }
   wait(ms) { return new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }

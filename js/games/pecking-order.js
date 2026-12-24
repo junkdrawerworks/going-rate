@@ -5,7 +5,7 @@ import { money, tag, h } from '../stage.js';
 import * as sound from '../sound.js';
 
 // Five from one end of the shop, so the prices are near enough to argue about.
-export const flock = rnd => draw(rnd, 5, [pick(rnd, ['handy', 'good', 'good'])], { gap: 1.1 });
+export const flock = (rnd, price) => draw(rnd, 5, [pick(rnd, ['handy', 'good', 'good'])], { gap: 1.1, price });
 export const placed = (order, prices) => { const best = [...prices].sort((a, b) => a - b); return order.map((k, i) => prices[k] === best[i]); };
 const hen = f => `<svg class="hen" viewBox="0 0 60 60" aria-hidden="true">${l('M26 48 v8 M34 48 v8', PAL.M, 2.5)}${p('M6 22 Q14 34 24 26 Q40 22 44 14 Q54 20 50 36 Q46 50 30 50 Q10 48 6 22Z', f)}${c(44, 15, 8, f)}${p('M38 9 q2 -7 5 -2 q3 -6 5 0 q5 -3 3 4Z', PAL.R)}${p('M51 14 l8 3 l-8 3Z', PAL.M)}${c(46, 13, 1.7, PAL.K)}${p('M20 32 Q30 28 36 36 Q28 44 20 32Z', '#0000001f')}</svg>`;
 const FLOCK = [PAL.W, PAL.B, PAL.O, PAL.S, PAL.M];
@@ -15,7 +15,7 @@ export default {
   rules: ['Five hens, each minding a prize. Cheapest goes on the top perch, dearest on the bottom.', 'Tap one hen, then another, to swap them.', 'All five right the first time wins all five. After that you’re told how many are right, and get one more go, for the dearest one only.'],
   flock, placed,
   async play(s) {
-    const five = flock(s.rnd), prices = five.map(i => i.price);
+    const five = flock(s.rnd, s.opts.price), prices = five.map(i => i.price);
     let order = [0, 1, 2, 3, 4], picked = -1;
     s.set.replaceChildren(h('<div class="coop"><p class="end">Cheapest</p><ol class="perches"></ol><p class="end">Dearest</p></div>'));
     const list = s.set.querySelector('.perches');

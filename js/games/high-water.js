@@ -1,5 +1,5 @@
 // High Water: the basement is flooding. Every dollar you're off is another inch, and the cat is on the highest thing there is.
-import { draw, r, c, e, l, p, PAL } from '../items.js';
+import { r, c, e, l, p, PAL } from '../items.js';
 import { card, reveal, money, h } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -13,7 +13,7 @@ export default {
   rules: ['Three things from the basement. Say what each one costs, between $12 and $65.', 'Every dollar you’re off, either way, the water comes up an inch. The cat is sitting at 20.', 'Get within a dollar and the pump kicks in: 3 inches back out. Keep the cat dry and you keep all three.'],
   rise,
   async play(s) {
-    const things = draw(s.rnd, 3, ['handy']);
+    const things = s.draw(3, ['handy']);
     const Y = v => 214 - v * 6.8; // inches to the drawing's height
     s.set.replaceChildren(h(`<div class="basement"><svg viewBox="0 0 340 236" class="scene" aria-hidden="true"><rect width="340" height="236" fill="#d9b98a"/>${[0, 1, 2, 3, 4].map(i => l(`M0 ${24 + i * 46} H340`, '#c7a472', 1.500)).join('')}
       <rect x="28" y="20" width="58" height="32" rx="3" fill="${PAL.L}"/><path d="M57 20 V52" stroke="${PAL.B}" stroke-width="3"/>${l('M300 0 V60 H340', PAL.S, 11)}${l('M300 62 v10', PAL.T, 5)}

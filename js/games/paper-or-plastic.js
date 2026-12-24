@@ -1,5 +1,5 @@
 // Paper or Plastic: groceries come down the belt one at a time. Bag none, one, two or three, and make the total come out right.
-import { draw, r, c, l, p, PAL, picture } from '../items.js';
+import { r, c, l, p, PAL, picture } from '../items.js';
 import { cents, tag, h } from '../stage.js';
 import * as sound from '../sound.js';
 
@@ -13,7 +13,7 @@ export default {
   rules: ['Seven groceries come down the belt, one at a time, with no prices on them.', 'Bag up to three of each, or let it go by. The register rings each one up after you’ve bagged it.', 'Land the total inside the $2 on the sign to win. Go over and the bag splits.'],
   where,
   async play(s) {
-    const belt = draw(s.rnd, STOPS, ['shelf']), lo = 24 + Math.floor(s.rnd() * 13);
+    const belt = s.draw(STOPS, ['shelf']), lo = 24 + Math.floor(s.rnd() * 13);
     s.set.replaceChildren(h(`<div class="checkout"><p class="goal">Between <b>$${lo}</b> and <b>$${lo + WIDE}</b></p><div class="lane"><div class="on-belt"></div><div class="belt"></div></div>
       <div class="till"><div class="bag"><svg viewBox="0 0 100 100" aria-hidden="true">${p('M14 14 L24 8 L34 14 L44 8 L54 14 L64 8 L74 14 L86 8 L86 98 L14 98Z', '#c98645')}${p('M14 14 L24 8 L34 14 L44 8 L54 14 L64 8 L74 14 L86 8 L86 26 L14 26Z', '#b57438')}</svg><b>0</b></div><div class="receipt"><ol></ol><p>Total <b>$0.00</b></p></div></div></div>`));
     const slot = s.set.querySelector('.on-belt'), list = s.set.querySelector('.receipt ol'), sum = s.set.querySelector('.receipt p b'), bag = s.set.querySelector('.bag');

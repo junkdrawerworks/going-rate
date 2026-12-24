@@ -1,5 +1,5 @@
 // Moving Day: six prizes on the lawn and a truck with a limit in dollars. Everything you load is yours if it doesn't go over.
-import { draw, r, c, l, p, PAL, picture } from '../items.js';
+import { r, c, l, p, PAL, picture } from '../items.js';
 import { money, tag, h } from '../stage.js';
 import { TRUCKS } from './fill-er-up.js';
 import * as sound from '../sound.js';
@@ -17,7 +17,7 @@ export default {
   rules: ['Six prizes on the lawn, no prices, and a truck that can only take so many dollars’ worth.', 'Tap what you want loaded, then drive off. Stay under the limit and everything on the truck is yours.', 'Go over and the axle breaks: you lose the lot. Load at least 90% of the limit and the neighbors bring over whatever you left behind.'],
   limitFor, load,
   async play(s) {
-    const six = [...draw(s.rnd, 3, ['grand'], { gap: 1.1 }), ...draw(s.rnd, 3, ['good'])].sort((a, b) => a.item.name < b.item.name ? -1 : 1);
+    const six = [...s.draw(3, ['grand'], { gap: 1.1 }), ...s.draw(3, ['good'])].sort((a, b) => a.item.name < b.item.name ? -1 : 1);
     const [name, share] = TRUCKS[s.opts.grade ?? 1 + Math.floor(s.rnd() * 3)], limit = limitFor(six.map(i => i.price), share);
     s.set.replaceChildren(h(`<div class="move"><p class="goal">Today it’s ${name}. Limit <b>${money(limit)}</b></p><div class="lawn">${six.map(it => `<button type="button" aria-pressed="false">${picture(it.item)}<b>${it.item.name}</b>${tag('$ ?', 'blank')}</button>`).join('')}</div><div class="road">${truck}</div></div>`));
     const els = [...s.set.querySelectorAll('.lawn button')], on = new Set(); let open = true;
