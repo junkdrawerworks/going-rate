@@ -187,8 +187,10 @@ const parts = {
       for (const k of d) { await f.tap(...at[k]); await f.tap(...at[k], 20); await pause(p, 150); } // and each of them twice
       const cells = n => p.locator('.calls li').nth(n).locator('span').allTextContents().then(a => a.join(''));
       await p.waitForSelector('.calls .good, .calls .bad', { timeout: 9000 }); assert.equal(await cells(0), d.join('')); assert.equal(await p.locator('.ctl button').count(), 0);
-      for (const k of d.slice(0, 2)) await f.tap(...at[k], 20);
-      await said(p, /One more call|got through/); if (/through/.test(await say(p))) continue;
+      // (On a busy machine they can come after the lamps, and then they're digits. It's another call then.)
+      await p.evaluate(() => { globalThis.late = false; addEventListener('pointerdown', () => { globalThis.late ||= !!document.querySelector('.calls .live'); }, true); });
+      for (const k of d.slice(0, 2)) await f.tap(...at[k], 20); const late = await p.evaluate(() => globalThis.late);
+      await said(p, /One more call|got through/); if (late || /through/.test(await say(p))) continue;
       await pause(p, 900); assert.equal(await cells(1), '', 'a digit from between the calls'); assert.equal(await p.locator('.num.used').count(), 0);
       // Hanging up part-way costs nothing, and the dial's as it was.
       const line = await say(p); await f.tap(...at[d[0]]); await f.tap(...at[d[1]]); await p.waitForFunction(() => document.querySelectorAll('.calls .live .in').length === 1);
@@ -196,6 +198,15 @@ const parts = {
       await p.tap('text=Hang up and start over'); await pause(p, 900); assert.equal(await cells(1), ''); assert.equal(await say(p), line); assert.equal(await p.locator('.num.used').count(), 0); assert.equal(await p.locator('.ctl button').count(), 0);
       assert.deepEqual(await p.locator('.dial').boundingBox(), box, 'the dial moved');
       for (const k of [3, 2, 1, 0]) await f.tap(...at[d[k]]); await p.waitForSelector('.last', { timeout: 9000 }); assert.equal(await cells(1), [...d].reverse().join('')); return;
+    }
+  },
+  async 'a press from before the lamps went out isn’t a digit of the next call'(p) {
+    for (let i = 0; ; i++) {
+      await open(p, 'wrong-number'); const d = (await say(p)).match(/\d/g); if (i % 2) d.reverse(); for (const k of d) await p.keyboard.press(k);
+      await said(p, /^Ringing…$/, 9000); await p.mouse.move(...await middle(p, `.spot[data-d="${d[0]}"]`)); await p.mouse.down(); assert.equal(await p.locator('.calls .live').count(), 0);
+      await said(p, /One more call|got through/); if (/through/.test(await say(p))) { await p.mouse.up(); continue; }
+      await p.mouse.up(); await pause(p, 300); assert.equal(await p.locator('.num.used').count(), 0);
+      await p.mouse.down(); await p.mouse.up(); await pause(p, 100); assert.equal(await p.locator('.num.used').count(), 1); return;
     }
   },
   async 'after a call you’re told which places were right'(p) {

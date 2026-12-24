@@ -47,14 +47,14 @@ export default {
     const run = async (to, secs, heard, ease) => { busy = true; await s.glide(at, to, secs, v => { turned(v); heard?.(v); }, ease); busy = false; };
     // Or turn it: from a digit clockwise to the stop, and let go. The wheel follows one finger, once that has gone far enough
     // not to be a tap, and only while it isn't turning by itself.
-    const NEAR = 25, spin = { by: null }; let back = Promise.resolve(), line = '', stray = false;
+    const NEAR = 25, spin = { by: null }; let back = Promise.resolve(), line = '';
     const say = text => { line = text; s.say(text); };
     // Where a finger is round the dial's middle, in degrees from the top, and how far out.
     const round = ev => { const m = dial.getScreenCTM(), x = ev.clientX - m.a * 100 - m.e, y = ev.clientY - m.d * 100 - m.f; return { deg: Math.atan2(x, -y) * 180 / Math.PI, r: Math.hypot(x, y), hub: 20 * m.a }; };
     const px = () => spin.went * Math.PI / 180 * spin.r;
     const grab = (o, ev) => {
       const d = +o.dataset.d; if (ev.button > 0 || (spin.by != null && !ev.isPrimary)) return;
-      spin.by = null; stray = false; if (!taken || taken.length > 3 || taken.includes(d) || s.early()) return;
+      spin.by = null; if (!taken || taken.length > 3 || taken.includes(d) || s.early()) return;
       const { deg, r } = round(ev); Object.assign(spin, { by: ev.pointerId, o, d, was: deg, r, went: 0, turning: false });
     };
     const follow = ev => {
@@ -68,14 +68,14 @@ export default {
       if (spin.by !== ev.pointerId) return;
       // A tap counts as the finger lifts, because after a turn a phone can swallow the next click. One that only slipped is a tap.
       const far = spin.turning && Math.abs(px()) >= 16, tap = spin.turning ? !far : document.elementFromPoint(ev.clientX, ev.clientY) === spin.o;
-      spin.by = null; stray = true; // the click that follows isn't another
+      spin.by = null;
       if (meant && (tap || (far && spin.went >= turn(spin.d) - NEAR)) && tell(spin.d)) return;
       if (at && !busy) back = run(0, .2);
       if (meant && far && taken?.length < 4) s.say(spin.went < 0 ? 'It turns the other way, round to the stop.' : 'Take it all the way round to the stop.');
     };
     s.listen(window, 'pointermove', follow); s.listen(window, 'pointerup', ev => loose(ev, true)); s.listen(window, 'pointercancel', ev => loose(ev, false));
     spots.forEach(o => {
-      s.listen(o, 'pointerdown', ev => grab(o, ev)); s.press(o, ev => { if (!ev.detail || !stray) tell(+o.dataset.d); });
+      s.listen(o, 'pointerdown', ev => grab(o, ev)); s.press(o, ev => { if (!ev.detail) tell(+o.dataset.d); }); // a finger's click is the tap again, or one from before this call
       s.listen(o, 'keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tell(+o.dataset.d); } });
     });
     s.listen(window, 'keydown', ev => { if (/^\d$/.test(ev.key) && mixed.includes(+ev.key)) tell(+ev.key); });
