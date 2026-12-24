@@ -36,6 +36,9 @@ export async function site() {
   return { base, browser, phone, problems, close: async () => { await browser.close(); server.close(); } };
 }
 export const saved = p => p.evaluate(() => JSON.parse(localStorage.getItem('going-rate.v1')));
+// Presses a button on a card, once the card has been up longer than the app takes for a double tap. On a clock that's run
+// fast that's a moment, and a press in the same place as the last one could be in time to be thrown away.
+export async function press(p, sel) { const b = p.locator(sel).first(); await b.evaluate(() => new Promise(done => setTimeout(done, 400 / (globalThis.GOING_RATE_FAST || 1)))); await b.click(); }
 export const text = (p, sel) => p.locator(sel).first().textContent({ timeout: 3000 });
 
 // Enter, for a pad that's still waiting for a number. A game can end while one is being typed, and a real Enter would press

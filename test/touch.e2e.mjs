@@ -240,9 +240,9 @@ const parts = {
   },
   async 'the kettle whistles at 50 seconds on a slow phone'(p) {
     await open(p, 'boiling-point');
-    // A frame every 100 ms, on a clock that's moved on by hand.
-    await p.evaluate(() => { let t = performance.now(); const real = setTimeout, due = []; performance.now = () => t; window.requestAnimationFrame = f => due.push(f); globalThis.frame = () => { t += 100; for (const f of due.splice(0)) f(t); }; globalThis.beat = () => new Promise(done => real(done, 0)); });
-    await pause(p, 100); await p.evaluate(() => globalThis.frame());
+    // A frame every 100 ms, on a clock that's moved on by hand, once the game has asked it for its next one.
+    await p.evaluate(() => { let t = performance.now(); const real = setTimeout, due = []; performance.now = () => t; window.requestAnimationFrame = f => due.push(f); globalThis.frame = () => { t += 100; for (const f of due.splice(0)) f(t); }; globalThis.beat = () => new Promise(done => real(done, 0)); globalThis.waiting = () => due.length; });
+    await p.waitForFunction(() => globalThis.waiting(), null, { polling: 20 }); await p.evaluate(() => globalThis.frame());
     await p.keyboard.type('80'); await p.keyboard.press('Enter');
     const secs = await p.evaluate(async () => { for (let n = 1; n < 1500; n++) { globalThis.frame(); await globalThis.beat(); if (document.querySelector('.whistling')) return n / 10; } });
     assert.ok(secs > 49 && secs < 51.5, `it whistled at ${secs} s`);

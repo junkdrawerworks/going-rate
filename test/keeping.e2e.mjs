@@ -1,6 +1,6 @@
 // What's kept, and when, in Chromium:  node test/keeping.e2e.mjs [part of a name]  (needs Playwright)
 import assert from 'node:assert/strict';
-import { site, saved, text, playOn } from './site.mjs';
+import { site, saved, text, playOn, press } from './site.mjs';
 
 const { base, phone, problems, close } = await site();
 const now = (p, sel) => p.waitForSelector(sel, { timeout: 5000 });
@@ -8,7 +8,7 @@ const parts = {
   async 'two tabs each play a game, and both count'(a, c) {
     const b = await c.newPage();
     await a.goto(base); await b.goto(base);
-    for (const [p, id] of [[b, 'high-water'], [a, 'fill-er-up'], [b, 'moving-day']]) { await p.goto(`${base}#${id}`); await p.click('#play'); await playOn(p, '#again'); await p.click('.back'); }
+    for (const [p, id] of [[b, 'high-water'], [a, 'fill-er-up'], [b, 'moving-day']]) { await p.goto(`${base}#${id}`); await press(p, '#play'); await playOn(p, '#again'); await p.click('.back'); }
     const s = await saved(a);
     assert.deepEqual(Object.entries(s.games).map(([id, g]) => [id, g.plays]).sort(), [['fill-er-up', 1], ['high-water', 1], ['moving-day', 1]]);
     // The floor showing in the other tab is up to date without a touch.
@@ -18,7 +18,7 @@ const parts = {
   async 'two tabs on today’s show play it once between them'(a, c) {
     const b = await c.newPage();
     await a.goto(`${base}#today`); await b.goto(`${base}#today`);
-    await a.click('#play'); await now(a, '.lot');
+    await press(a, '#play'); await now(a, '.lot');
     // The other tab says where it is, and leaves the part alone.
     await now(b, '#take'); assert.match(await text(b, 'main p'), /another tab/);
     await b.click('.back'); assert.match(await text(b, '.ticket.today p'), /part 1 of 5 in another tab/);
@@ -26,27 +26,27 @@ const parts = {
     await b.waitForFunction(() => /part 2 of 5, with/.test(document.querySelector('.ticket.today p').textContent));
     await b.click('.ticket.today'); assert.equal(await b.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
     // The second tab plays part 2 while the first is still on the way to it: the first lands on part 3.
-    await b.click('#play'); await playOn(b, '#next'); const t = (await saved(b)).today;
-    await a.click('#next'); assert.equal(await a.locator('.strip').getAttribute('aria-label'), 'Part 3 of 5');
+    await press(b, '#play'); await playOn(b, '#next'); const t = (await saved(b)).today;
+    await press(a, '#next'); assert.equal(await a.locator('.strip').getAttribute('aria-label'), 'Part 3 of 5');
     assert.deepEqual((await saved(a)).today, t); assert.equal(t.at, 2);
     // Two tabs on the same card: whichever goes first plays it.
-    await b.click('#next'); await now(b, '#play');
-    await a.click('#play'); await now(a, '.stage'); await now(b, '#take');
+    await press(b, '#next'); await now(b, '#play');
+    await press(a, '#play'); await now(a, '.stage'); await now(b, '#take');
     // Going on from the other tab gives the part up, so what comes of it in the first doesn't count.
-    const before = await saved(a); await b.click('#take'); await now(b, '#play');
+    const before = await saved(a); await press(b, '#take'); await now(b, '#play');
     assert.equal((await saved(b)).today.marks[2], '⬛');
     await playOn(a, '#play');
     const after = await saved(a); assert.equal(after.haul, before.haul); assert.deepEqual(after.games, before.games); assert.equal(after.today.at, 3);
-    for (const [p, stop] of [[a, '#next'], [b, '#next']]) { await now(p, '#play'); await p.click('#play'); await playOn(p, stop); }
+    for (const [p, stop] of [[a, '#next'], [b, '#next']]) { await now(p, '#play'); await press(p, '#play'); await playOn(p, stop); }
     const s = await saved(a);
     assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.equal(s.today.marks.length, 5);
     assert.equal(Object.values(s.games).reduce((n, g) => n + g.plays, 0), 4);
     assert.equal(s.today.prizes.length, Object.values(s.garage).reduce((n, x) => n + x, 0)); assert.equal(s.today.total, s.haul);
-    await a.click('#next'); await now(a, '.curtain'); assert.equal((await saved(a)).shows, 1);
+    await press(a, '#next'); await now(a, '.curtain'); assert.equal((await saved(a)).shows, 1);
   },
   async 'a tab that’s closed in the middle of a part has walked out of it'(a, c) {
     const b = await c.newPage();
-    await a.goto(`${base}#today`); await b.goto(base); await a.click('#play'); await now(a, '.lot');
+    await a.goto(`${base}#today`); await b.goto(base); await press(a, '#play'); await now(a, '.lot');
     await b.waitForFunction(() => /another tab/.test(document.querySelector('.ticket.today').textContent));
     await a.close();
     await b.waitForFunction(() => !/another tab/.test(document.querySelector('.ticket.today').textContent));
@@ -58,30 +58,30 @@ const parts = {
     // Back to it in the morning: the card has changed.
     await c.clock.setFixedTime(new Date('2026-12-25T08:00')); await wake(); assert.notEqual(await card(), eve);
     // Never away, and pressed after midnight.
-    await c.clock.setFixedTime(new Date('2026-12-26T00:01')); await p.click('#play'); await now(p, '.lot');
+    await c.clock.setFixedTime(new Date('2026-12-26T00:01')); await press(p, '#play'); await now(p, '.lot');
     assert.equal((await saved(p)).today.today, '2026-12-26');
   },
   async 'a show that runs past midnight is finished, under its own date'(p, c) {
     await c.clock.setFixedTime(new Date('2026-12-24T23:58')); await p.goto(`${base}#today`);
-    await p.click('#play'); await playOn(p, '#next'); assert.equal(await text(p, '.bar h1'), 'Today’s show'); await p.click('#next'); await now(p, '#play');
+    await press(p, '#play'); await playOn(p, '#next'); assert.equal(await text(p, '.bar h1'), 'Today’s show'); await press(p, '#next'); await now(p, '#play');
     await c.clock.setFixedTime(new Date('2026-12-25T00:02')); await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
     assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
-    for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); assert.equal(await text(p, '.bar h1'), 'December 24’s show'); await p.click('#next'); }
+    for (let i = 1; i < 5; i++) { await press(p, '#play'); await playOn(p, '#next'); assert.equal(await text(p, '.bar h1'), 'December 24’s show'); await press(p, '#next'); }
     assert.equal(await text(p, '.bar h1'), 'December 24’s show');
     const s = await saved(p); assert.equal(s.lastDay, '2026-12-24'); assert.equal(s.shows, 1);
     await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /^Five games/);
   },
   async 'walking out says what it does, before and after'(p) {
     await p.goto(`${base}#today`); assert.equal(await text(p, '.title .note'), 'One go a day. Walk out in the middle of a game and you lose that part.');
-    await p.click('#play'); await now(p, '.lot'); await p.click('.back');
+    await press(p, '#play'); await now(p, '.lot'); await p.click('.back');
     assert.match(await text(p, '.ticket.today'), /You walked out of Paddle Up, so that part’s gone\. Part 2 of 5 is next, with \$0 so far\.Back to it$/);
     await p.click('.ticket.today'); await now(p, '#play');
     assert.equal(await text(p, '.gone'), 'You walked out of Paddle Up, so that part’s gone.'); assert.equal(await p.locator('.title .note').count(), 0);
     // Played, a part is just played: nothing's said of the one before.
-    await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); assert.equal(await p.locator('.gone').count(), 0);
-    for (let i = 2; i < 4; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
+    await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); assert.equal(await p.locator('.gone').count(), 0);
+    for (let i = 2; i < 4; i++) { await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); }
     // Out of the last part: the show's over, and it's filed there and then.
-    await p.click('#play'); await now(p, '.stage'); await p.click('.back');
+    await press(p, '#play'); await now(p, '.stage'); await p.click('.back');
     assert.match(await text(p, '.ticket.today'), /You walked out of Moving Day, so that part’s gone\. You took home \$[\d,]+\. A new one at midnight\.See how it went$/);
     const s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.deepEqual([s.today.marks[0], s.today.marks[4]], ['⬛', '⬛']);
     await p.click('.ticket.today'); assert.match(await text(p, '.curtain .gone'), /Moving Day/);
@@ -96,15 +96,15 @@ const parts = {
     assert.match(await text(p, '.ticket.today p'), /^Five games/); assert.match(await text(p, '.ticket.today h2'), /7 days in a row/);
   },
   async 'another show carries on after a reload, on a card or in the middle of a game'(p) {
-    await p.goto(`${base}#show`); await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); await now(p, '#play');
+    await p.goto(`${base}#show`); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); await now(p, '#play');
     const s = (await saved(p)).other, strip = await p.locator('.strip').innerHTML();
     await p.reload(); await now(p, '#play'); assert.equal(await p.locator('.strip').innerHTML(), strip); assert.deepEqual((await saved(p)).other, s);
     await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /^You’re on part 2 of 5, with \$[\d,]+ so far\.$/);
     assert.equal(await p.locator('.ticket.other a button').count(), 0);
-    await p.click('.ticket.other a'); await p.click('#play'); await now(p, '.stage'); await p.reload(); await now(p, '#play');
+    await p.click('.ticket.other a'); await press(p, '#play'); await now(p, '.stage'); await p.reload(); await now(p, '#play');
     assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 3 of 5'); assert.match(await text(p, '.gone'), /^You walked out of /);
     await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /^You walked out of .+ Part 3 of 5 is next, with /); await p.click('.ticket.other a');
-    for (let i = 2; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
+    for (let i = 2; i < 5; i++) { await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); }
     await now(p, '.curtain'); assert.equal((await saved(p)).shows, 1);
     await p.reload(); await now(p, '.curtain'); const t = await saved(p); assert.equal(t.shows, 1); assert.equal(t.bestShow, t.other.total); assert.equal(t.haul, t.other.total);
     // Its closing card has been up, so the floor has a new one.
@@ -112,14 +112,14 @@ const parts = {
     assert.equal((await saved(p)).today, null);
   },
   async 'another show can be dropped for a new one'(p) {
-    await p.goto(`${base}#show`); await p.click('#play'); await now(p, '.lot'); await p.click('.back');
+    await p.goto(`${base}#show`); await press(p, '#play'); await now(p, '.lot'); await p.click('.back');
     const { seed } = (await saved(p)).other; await p.click('#new'); await now(p, '#play');
     assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 1 of 5'); assert.equal(await p.locator('.gone').count(), 0);
-    await p.click('#play'); await now(p, '.lot'); assert.notEqual((await saved(p)).other.seed, seed);
+    await press(p, '#play'); await now(p, '.lot'); assert.notEqual((await saved(p)).other.seed, seed);
     // Walked out of the last part: it's on the record, and its closing card is still to come.
     await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('going-rate.v1')); Object.assign(d.other, { at: 4, marks: ['🟩', '🟩', '🟩', '🟩'], total: 900 }); localStorage.setItem('going-rate.v1', JSON.stringify(d)); });
     await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /You walked out of Moving Day, so that part’s gone\. You took home \$900\. See how it went\./); assert.equal((await saved(p)).shows, 1);
-    await p.click('.ticket.other a'); await now(p, '.curtain'); await p.click('#more'); await now(p, '#play'); assert.equal((await saved(p)).shows, 1); assert.equal((await saved(p)).other, null);
+    await p.click('.ticket.other a'); await now(p, '.curtain'); await press(p, '#more'); await now(p, '#play'); assert.equal((await saved(p)).shows, 1); assert.equal((await saved(p)).other, null);
   },
   async 'a prize that’s gone from the shelves is left off the closing card'(p, c) {
     await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
@@ -130,7 +130,7 @@ const parts = {
     await p.goto(base); await now(p, '.hero'); assert.equal(await p.locator('.warn').count(), 0);
     await c.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
     await p.reload(); assert.match(await text(p, '.warn'), /isn’t saving anything/);
-    await p.click('.ticket.today'); await p.click('#play'); await playOn(p, '#next'); await p.click('#next');
+    await p.click('.ticket.today'); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next');
     assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
     await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /part 2 of 5/); assert.match(await text(p, '.warn'), /isn’t saving anything/);
   },
@@ -147,12 +147,12 @@ const parts = {
 const GAMES = ['paddle-up', 'gumdrop', 'high-water', 'boiling-point', 'paper-or-plastic', 'measure-up', 'pecking-order', 'wrong-number', 'going-up', 'fill-er-up', 'moving-day'];
 GAMES.forEach((id, i) => {
   parts[`${id} counts at its last button`] = async p => {
-    await p.goto(`${base}#${id}`); await p.click('#play'); await playOn(p, '.last');
+    await p.goto(`${base}#${id}`); await press(p, '#play'); await playOn(p, '.last');
     const s = await saved(p); assert.equal(s?.games[id]?.plays, 1);
     if (i % 2) { await p.click('.back'); await now(p, '.hero'); } else { await p.reload(); await now(p, '#play'); }
     assert.deepEqual(await saved(p), s);
-    await p.goto(`${base}#${id}`); await now(p, '#play'); await p.click('#play'); await playOn(p, '.last');
-    const t = await saved(p); await p.click('.last'); await now(p, '#again');
+    await p.goto(`${base}#${id}`); await now(p, '#play'); await press(p, '#play'); await playOn(p, '.last');
+    const t = await saved(p); await press(p, '.last'); await now(p, '#again');
     assert.deepEqual(await saved(p), t); assert.equal(t.games[id].plays, 2);
     const sum = await p.locator('.sum').count() ? Number((await text(p, '.sum')).replace(/[$,]/g, '')) : 0;
     assert.ok(Math.abs(t.haul - s.haul - sum) < .01, `kept ${t.haul - s.haul}, and the card says ${sum}`);
@@ -161,7 +161,7 @@ GAMES.forEach((id, i) => {
 parts['a part of the show counts at its last button too'] = async p => {
   await p.goto(`${base}#today`);
   for (let i = 0; i < 5; i++) {
-    await p.click('#play'); await playOn(p, '.last'); const s = await saved(p);
+    await press(p, '#play'); await playOn(p, '.last'); const s = await saved(p);
     assert.equal(s.today.at, i + 1); assert.notEqual(s.today.marks[i], '⬛'); assert.equal(s.shows, i === 4 ? 1 : 0);
     if (i % 2) { await p.click('.back'); await p.click('.ticket.today'); } else { await p.reload(); }
     await now(p, i < 4 ? '#play' : '.curtain'); assert.deepEqual((await saved(p)).today.marks, s.today.marks);
@@ -178,7 +178,7 @@ parts['a screen that can’t be drawn gives way to the floor'] = async (p, c) =>
   await p.goto(base); await p.reload(); await now(p, '.hero');
   // And a game that falls over in the middle does too.
   await p.route('**/js/games/high-water.js', async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace('const was = deep;', 'throw new Error("oh no");') }); });
-  await p.goto(`${base}#high-water`); await p.reload(); await p.click('#play'); await now(p, '.pad'); await p.keyboard.type('30'); await p.keyboard.press('Enter');
+  await p.goto(`${base}#high-water`); await p.reload(); await press(p, '#play'); await now(p, '.pad'); await p.keyboard.type('30'); await p.keyboard.press('Enter');
   assert.match(await text(p, '.warn'), /^Something went wrong/); assert.ok(await p.locator('.games a').count());
   for (const said of [/reading 'filter'/, /oh no/]) { assert.ok(problems.some(x => said.test(x)), `${said} was never said`); for (let i; (i = problems.findIndex(x => said.test(x))) >= 0;) problems.splice(i, 1); }
 };

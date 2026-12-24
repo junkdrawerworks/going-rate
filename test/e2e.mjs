@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { pw, root, TYPES, TALL, SHORT, site, saved, playOn } from './site.mjs';
+import { pw, root, TYPES, TALL, SHORT, site, saved, playOn, press } from './site.mjs';
 
 // The server answers the way GitHub Pages does: a browser may keep each file for ten minutes, and asks again by its
 // ETag. `net` is the connection: 'up', 'down' (the server drops every connection), 'stalled' (a train, a captive
@@ -76,7 +76,7 @@ async function playGames() {
   try {
     // Each game by itself, a page each: on a tall phone, and on a short one.
     const solo = (id, size) => phone(async p => {
-      await p.goto(`${base}#${id}`); await p.click('#play');
+      await p.goto(`${base}#${id}`); await press(p, '#play');
       await playOn(p, '#again');
       const s = await saved(p);
       assert.equal(s.games[id].plays, 1, `${id} wasn't counted`);
@@ -84,7 +84,7 @@ async function playGames() {
       assert.ok(Math.abs(s.haul - total) < .01, `${id}: the total kept (${s.haul}) isn't what the card says (${total})`);
       // In an empty garage every prize is new, and the card says so.
       const won = await p.locator('.won li:not(.cash)').count(); assert.equal(await p.locator('.won em').count(), won); assert.equal(await p.locator('.to-garage').count() ? await p.locator('.to-garage').textContent() : '', won ? `${won} new to the garage, ${won} of 88` : '');
-      await p.click('#again'); assert.ok(await p.locator('.stage').count(), `${id} didn't start again`);
+      await press(p, '#again'); assert.ok(await p.locator('.stage').count(), `${id} didn't start again`);
     }, { size });
     const turns = [TALL, SHORT].flatMap(size => GAMES.map(id => () => solo(id, size)));
     const lane = async () => { while (turns.length) await turns.shift()(); };
@@ -95,13 +95,13 @@ async function playGames() {
       await c.grantPermissions(['clipboard-read', 'clipboard-write']);
       await p.addInitScript(() => { localStorage.setItem('going-rate.sound', 'on'); globalThis.notes = 0; const make = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { globalThis.notes++; return make.call(this); }; });
       const notes = () => p.evaluate(() => globalThis.notes);
-      await p.goto(base); await p.click('.ticket.today'); await p.click('#play');
+      await p.goto(base); await p.click('.ticket.today'); await press(p, '#play');
       await p.waitForSelector('.lot'); const first = await p.locator('.prize').getAttribute('data-id');
-      await phone(async q => { await q.goto(`${base}#today`); await q.click('#play'); await q.waitForSelector('.lot'); assert.equal(await q.locator('.prize').getAttribute('data-id'), first, 'two people got different shows'); });
+      await phone(async q => { await q.goto(`${base}#today`); await press(q, '#play'); await q.waitForSelector('.lot'); assert.equal(await q.locator('.prize').getAttribute('data-id'), first, 'two people got different shows'); });
       await p.reload(); await p.waitForSelector('#play');
       let s = await saved(p); assert.equal(s.today.at, 1); assert.deepEqual(s.today.marks, ['⬛']);
-      for (let i = 1; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); if (i < 4) await p.click('#next'); }
-      const quiet = await notes(); assert.ok(quiet, 'the sound isn’t on'); await p.click('#next');
+      for (let i = 1; i < 5; i++) { await press(p, '#play'); await playOn(p, '#next'); if (i < 4) await press(p, '#next'); }
+      const quiet = await notes(); assert.ok(quiet, 'the sound isn’t on'); await press(p, '#next');
       assert.equal(await p.locator('.curtain h2').textContent(), 'That’s the show');
       const adds = async () => { const all = (await p.locator('.curtain .sum, .won .tag').allTextContents()).map(t => Number(t.replace(/[$,]/g, ''))); assert.ok(Math.abs(all[0] - all.slice(1).reduce((a, b) => a + b, 0)) <= .5, `the closing card lists ${all.slice(1)} under ${all[0]}`); };
       const got = Object.keys((await saved(p)).garage).length; if (got) { assert.equal(await p.locator('.won em').count(), got); assert.equal(await p.locator('.to-garage').textContent(), `${got} new to the garage, ${got} of 88`); }
@@ -120,8 +120,8 @@ async function playGames() {
       assert.match(await told('#p-eggs.none, #p-soup.none'), /^Not in here yet\. You can win it at Paper or Plastic\.$/);
       if (got) assert.match(await told('.shelf button:not(.none)'), /^\w.+ Usually about \$[\d,.]+\. Won (once|twice|\d+ times)\.$/);
       // Another show, start to finish, from the closing card of today's.
-      await p.goto(`${base}#today`); await p.click('.curtain a[href="#show"]'); assert.equal(await p.title(), 'Another show · Going Rate');
-      for (let i = 0; i < 5; i++) { await p.click('#play'); await playOn(p, '#next'); await p.click('#next'); }
+      await p.goto(`${base}#today`); await p.click('.curtain a[href="#show"]'); await p.waitForFunction(() => document.title === 'Another show · Going Rate');
+      for (let i = 0; i < 5; i++) { await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); }
       assert.equal((await saved(p)).shows, 2); assert.ok(await p.locator('#more').count()); await adds();
     });
     await Promise.all([show, lane(), lane(), lane()]);
@@ -142,7 +142,7 @@ const floor = async (p, what) => { await p.waitForFunction(() => document.queryS
   const c = await browser.newContext({ viewport: TALL, hasTouch: true }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(base); await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
   net = 'down'; await c.setOffline(true); await p.reload(); await floor(p, 'one visit wasn’t enough to open it offline');
-  await p.click('.g-gumdrop'); await p.click('#play'); await p.waitForSelector('.stage .pickme'); assert.deepEqual(errors, []);
+  await p.click('.g-gumdrop'); await press(p, '#play'); await p.waitForSelector('.stage .pickme'); assert.deepEqual(errors, []);
   net = 'up'; await c.close();
 }
 // The page opened from a link with a query string (a shared link's ?fbclid=…) is kept in the copy under its plain
