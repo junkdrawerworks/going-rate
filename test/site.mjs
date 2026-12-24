@@ -46,7 +46,7 @@ export async function playOn(p, stop) {
     const now = await p.evaluate(() => {
       const q = s => document.querySelector(s), live = [...document.querySelectorAll('.ctl button:not([disabled])')];
       const over = [document.documentElement.scrollWidth - innerWidth, q('.stage') ? document.documentElement.scrollHeight - innerHeight : 0];
-      return { over, pad: !!q('.pad:not(.idle)'), three: !!q('.g-boiling-point'), hold: !!q('.hold'), pick: !!q('.pickme:not([disabled])'), phone: [...document.querySelectorAll('.hole:not(.dead)')].map(x => x.dataset.d), hen: !!q('.perches') && !!q('.ctl button[disabled]'), dialling: !!q('.calls .live'), lawn: !!q('.lawn') && !q('.lawn [aria-pressed=true]'), buttons: live.length, say: q('.say')?.textContent || '' };
+      return { over, pad: !!q('.pad:not(.idle)'), three: !!q('.g-boiling-point'), hold: !!q('.hold'), pick: !!q('.pickme:not([disabled])'), phone: [...document.querySelectorAll('.spot:not(.dead)')].map(x => x.dataset.d), hen: !!q('.perches') && !!q('.ctl button[disabled]'), dialling: !!q('.calls .live'), lawn: !!q('.lawn') && !q('.lawn [aria-pressed=true]'), buttons: live.length, say: q('.say')?.textContent || '' };
     });
     assert.ok(now.over[0] <= 0 && now.over[1] <= 0, `it doesn't fit the screen: ${now.over} with "${now.say}"`);
     const range = now.say.match(/Between \$(\d+) and \$(\d+)/); if (range) [lo, hi] = [+range[1], +range[2]];

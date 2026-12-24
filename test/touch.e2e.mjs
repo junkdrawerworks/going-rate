@@ -91,6 +91,25 @@ const parts = {
     await f.down(1, x, y); await p.waitForSelector('.last', { timeout: 15000 }); await pause(p, 100); await f.up(1); await pause(p, 400);
     assert.match(await say(p), /on your shoes/); await p.tap('.last'); await p.waitForSelector('#again');
   },
+  async 'four quick digits are those four, and none are taken while the lamps light'(p, c) {
+    const f = await hand(p, c);
+    for (let i = 0; ; i++) {
+      await open(p, 'wrong-number'); const d = (await say(p)).match(/\d/g); assert.match(await say(p), /Tap them on the dial/);
+      if (i % 2) d.reverse(); const at = {}; for (const k of d) at[k] = await middle(p, `.spot[data-d="${k}"]`);
+      for (const k of d) { await f.tap(...at[k]); await f.tap(...at[k], 20); await pause(p, 150); } // and each of them twice
+      const cells = n => p.locator('.calls li').nth(n).locator('span').allTextContents().then(a => a.join(''));
+      await p.waitForSelector('.calls .good, .calls .bad', { timeout: 9000 }); assert.equal(await cells(0), d.join('')); assert.equal(await p.locator('.ctl button').count(), 0);
+      for (const k of d.slice(0, 2)) await f.tap(...at[k], 20);
+      await said(p, /One more call|got through/); if (/through/.test(await say(p))) continue;
+      await pause(p, 900); assert.equal(await cells(1), '', 'a digit from between the calls'); assert.equal(await p.locator('.num.used').count(), 0);
+      // Hanging up part-way costs nothing, and the dial's as it was.
+      const line = await say(p); await f.tap(...at[d[0]]); await f.tap(...at[d[1]]); await p.waitForFunction(() => document.querySelectorAll('.calls .live .in').length === 1);
+      assert.equal(await p.locator('.num.used').count(), 2); const box = await p.locator('.dial').boundingBox();
+      await p.tap('text=Hang up and start over'); await pause(p, 900); assert.equal(await cells(1), ''); assert.equal(await say(p), line); assert.equal(await p.locator('.num.used').count(), 0); assert.equal(await p.locator('.ctl button').count(), 0);
+      assert.deepEqual(await p.locator('.dial').boundingBox(), box, 'the dial moved');
+      for (const k of [3, 2, 1, 0]) await f.tap(...at[d[k]]); await p.waitForSelector('.last', { timeout: 9000 }); assert.equal(await cells(1), [...d].reverse().join('')); return;
+    }
+  },
   async 'the kettle whistles at 50 seconds on a slow phone'(p) {
     await open(p, 'boiling-point');
     // A frame every 100 ms, on a clock that's moved on by hand.
@@ -113,7 +132,7 @@ const parts = {
   async 'the set doesn’t zoom, select or pull to reload, and what’s for copying still selects'(p) {
     const styles = sel => p.evaluate(sel => { const s = getComputedStyle(document.querySelector(sel)), up = e => { const a = []; for (; e; e = e.parentElement) a.push(getComputedStyle(e).touchAction); return a; }; return [getComputedStyle(document.documentElement).overscrollBehaviorY, s.userSelect, up(document.querySelector(sel)).filter(x => x !== 'auto').at(-1) || 'auto', s.touchAction]; }, sel);
     await p.goto(base); assert.deepEqual(await styles('.hero'), ['auto', 'auto', 'auto', 'auto']);
-    await open(p, 'wrong-number'); assert.deepEqual((await styles('.hole:not(.dead)')).slice(0, 3), ['none', 'none', 'manipulation']);
+    await open(p, 'wrong-number'); assert.deepEqual((await styles('.spot')).slice(0, 3), ['none', 'none', 'manipulation']);
     await open(p, 'paddle-up'); assert.deepEqual(await styles('.hold'), ['none', 'none', 'manipulation', 'none']);
     await open(p, 'gumdrop'); assert.deepEqual((await styles('.pickme')).slice(0, 3), ['none', 'none', 'manipulation']);
   },

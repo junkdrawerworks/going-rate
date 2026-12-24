@@ -170,8 +170,10 @@ button { font: inherit; color: inherit; }
 .phone { display: grid; gap: 12px; } .calls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .calls li { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; background: #fff6e266; padding: 6px; border-radius: 10px; } .calls li.live { background: var(--W); }
 .calls span { height: 32px; border-radius: 6px; background: #0000000f; display: grid; place-items: center; font: 400 19px Shrikhand, serif; } .calls .live .next { box-shadow: inset 0 -4px 0 var(--O); } .calls .good { background: #b9d06b; } .calls .bad { background: #eeb19c; }
-.dial { width: min(100%, 320px, 42dvh); margin: 0 auto; } .hole { fill: transparent; stroke: var(--K); stroke-width: 2; cursor: pointer; } .hole:hover:not(.dead) { fill: #f0ac2e66; } .hole.dead { stroke: #0002; cursor: default; } .dial text { pointer-events: none; }
-.g-wrong-number .ctl:empty { min-height: 16px; padding-block: 0 env(safe-area-inset-bottom); }
+.dial { width: min(100%, 320px, 42dvh); margin: 0 auto; } .hole { fill: transparent; stroke: var(--K); stroke-width: 2; } .hole.dead { stroke: #0002; } .dial text { pointer-events: none; } .num { transition: opacity .15s; } .num.used { opacity: .25; }
+.spot { fill: transparent; cursor: pointer; } .spot.dead, .spot[aria-disabled='true'] { cursor: default; } .spot:not([aria-disabled='true'], .dead):active { fill: #f0ac2e99; }
+.spot:focus { outline: none; } .spot:focus-visible { stroke: var(--N); stroke-width: 4; }
+@media (hover: hover) { .spot:not([aria-disabled='true'], .dead):hover { fill: #f0ac2e66; } }
 
 /* Going Up */
 .lift { display: grid; grid-template-columns: 112px 1fr; gap: 16px; } .doors { display: grid; gap: 14px; align-content: center; min-width: 0; }
