@@ -19,7 +19,7 @@ const ENDINGS = {
   'high-water': [['dry', /On the nose/, { n: 3, mark: '🟩' }], ['damp', x => x.score === 18, { n: 3, mark: '🟩' }], ['wet', /one wet cat/, { n: 0, mark: '🟥' }]],
   'boiling-point': [[2, /exactly/, { n: 2, mark: '🟩' }], [1, /whistling/, { n: 1, mark: '🟨' }], [0, /whistling/, { n: 0, mark: '🟥' }]],
   'paper-or-plastic': [['in', /Right on the sign/, x => ({ n: x.items.length, cash: 500, mark: '🟩' })], ['over', /There goes the bag/, { n: 0, mark: '🟥' }], ['short', /belt’s empty/, { n: 0, mark: '🟥' }]],
-  'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /right there/, { n: 0, mark: '🟥' }]],
+  'measure-up': [[1, /measures up/, { n: 1, mark: '🟩' }], [2, /measures up/, { n: 1, mark: '🟨' }], [0, /^It was \$/, { n: 0, mark: '🟥' }]],
   'pecking-order': [[1, /whole coop/, { n: 5, mark: '🟩' }], [2, /is yours/, { n: 1, mark: '🟨', top: true }], [0, /not impressed/, { n: 0, mark: '🟥' }]],
   'wrong-number': [[1, /got through/, { n: 1, mark: '🟩' }], [2, /got through/, { n: 1, mark: '🟨' }], [0, /Wrong number/, { n: 0, mark: '🟥' }]],
   'going-up': [[[], /The roof/, { n: 1, cash: 500, mark: '🟩', top: true }], [[4], /The roof/, { n: 1, cash: 500, mark: '🟨', top: true }], [[1, 2], /never really closed/, { n: 0, cash: 0, mark: '🟥' }], [[7, 8], /cab fare/, { n: 0, cash: 300, mark: '🟨', won: false }], [[6, 7], /cab fare/, { n: 0, cash: 250, mark: '🟥', won: false }]],
@@ -28,7 +28,7 @@ const ENDINGS = {
 };
 const quick = (p, name, ...args) => p.evaluate(async ([name, args]) => (await import('/test/quick.mjs'))[name](...args), [name, args]);
 // The games that take a while to show how it went. It counts before that, not after.
-const SLOW = ['high-water', 'boiling-point', 'pecking-order', 'going-up', 'moving-day'];
+const SLOW = ['high-water', 'measure-up', 'boiling-point', 'pecking-order', 'going-up', 'moving-day'];
 const open = async p => { await p.goto(base); await p.waitForSelector('.hero'); };
 
 const parts = [
@@ -66,6 +66,8 @@ const parts = [
         if (id === 'moving-day' && x.won) { const [, pc] = x.line.match(/(\d+)% (?:full, and the neighbors|of the limit)/); assert.equal(+pc, x.score); assert.equal(x.score >= 90, how === 'full', x.line); }
         // Reaching $500 is a win there and then, and a loss says how far off it was.
         if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
+        // A near miss says how near.
+        if (id === 'measure-up' && how === 0) { const [lo, hi] = [...x.said.filter(t => t.startsWith('Locked at')).at(-1).matchAll(/\$([\d,]+)/g)].map(m => num(m[1])), price = x.dealt[0].price, off = Math.max(lo - price, price - hi), told = x.said.at(-1).match(/You missed it by \$([\d,]+)\.$/); if (told) assert.equal(num(told[1]), off, what); else assert.match(x.said.at(-1), /right there\.$/); assert.equal(x.line.includes('missed'), !!told); }
         // The cat has the last word, and a loss says what each thing was off by: together, that's how deep it got.
         if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), how === 'dry' ? /^Dry as a bone\. It will never/ : /^Dry, with 2 inches to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
         // The kettle's time is said as well as drawn.

@@ -194,6 +194,7 @@ html:has(.garage) { scroll-padding-bottom: 130px; }
 
 /* Measure Up */
 .bench { display: flex; flex-direction: column; gap: 6px; } .ruler { width: 100%; flex: none; } .reading { text-align: center; font: 400 23px/1.3 Shrikhand, serif; font-variant-numeric: tabular-nums; }
+.here { animation: here .35s ease-out; } @keyframes here { from { transform: translateY(-14px); opacity: 0; } 70% { transform: translateY(3px); } }
 
 /* Pecking Order */
 .coop { --hen: 56px; --thing: 52px; } .coop .end { font-weight: 800; font-size: 14px; }

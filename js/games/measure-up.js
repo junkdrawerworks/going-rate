@@ -18,12 +18,14 @@ export default {
   layout, swing, tiers, not,
   async play(s) {
     const it = s.draw(1, tiers, { not })[0], { lo, hi, jaw } = layout(it.price, s.rnd);
-    const X = v => 14 + (v - lo) / (hi - lo) * 312, ticks = [];
+    const X = v => 14 + (v - lo) / (hi - lo) * 312, wide = X(lo + jaw) - X(lo), ticks = [];
     const big = [100, 200, 500, 1000, 2000].find(b => (hi - lo) / b <= 6) || 5000;
     for (let v = Math.ceil(lo / (big / 5)) * (big / 5); v <= hi; v += big / 5) ticks.push(v % big ? l(`M${X(v)} 40 v10`, PAL.K, 1.4) : l(`M${X(v)} 40 v18`, PAL.K, 2) + `<text x="${X(v)}" y="76" font-size="13" font-weight="800" text-anchor="middle" fill="${PAL.K}">${v >= 1000 ? `${v / 1000}K` : v}</text>`);
-    s.set.replaceChildren(h(`<div class="bench">${card(it)}<svg class="ruler" viewBox="0 0 340 116"><rect x="2" y="40" width="336" height="46" fill="#f7d774"/><rect x="2" y="82" width="336" height="4" fill="${PAL.M}"/>${ticks.join('')}<g class="marks"></g>
-      <g class="hook"><rect x="0" y="30" width="${X(lo + jaw) - X(lo)}" height="66" fill="#e2622b55" stroke="${PAL.O}" stroke-width="4" rx="3"/><rect x="-5" y="24" width="9" height="78" rx="2" fill="${PAL.D}"/><rect x="${X(lo + jaw) - X(lo) - 4}" y="24" width="9" height="78" rx="2" fill="${PAL.D}"/></g></svg><p class="reading"></p></div>`));
+    s.set.replaceChildren(h(`<div class="bench">${card(it)}<svg class="ruler" viewBox="0 0 340 116"><rect x="2" y="40" width="336" height="46" fill="#f7d774"/><rect x="2" y="82" width="336" height="4" fill="${PAL.M}"/><g class="missed"></g>
+      <g class="hook"><rect x="0" y="32" width="${wide}" height="62" fill="#e2622b55" stroke="${PAL.O}" stroke-width="3" rx="3"/>${[-5, wide - 4].map(x => r(x, 20, 9, 38, PAL.D) + r(x, 88, 9, 14, PAL.D)).join('')}</g>${ticks.join('')}<g class="marks"></g></svg><p class="reading"></p></div>`));
     const hook = s.set.querySelector('.hook'), reading = s.set.querySelector('.reading'), marks = s.set.querySelector('.marks');
+    // Where the price was all along, over the top of everything.
+    const point = hue => { const x = X(it.price); marks.innerHTML = `<g class="here">${l(`M${x} 40 V86`, PAL.W, 6)}${l(`M${x} 40 V86`, hue, 3)}<path d="M${x} 44 l-14 -22 h8 v-14 h12 v14 h8Z" fill="${hue}" stroke="${PAL.W}" stroke-width="3" stroke-linejoin="round"/></g>`; };
     let t = 0;
     for (let go = 0; go < 2; go++) {
       let locked = false, from = lo, clicks = 0;
@@ -42,17 +44,24 @@ export default {
         return locked;
       });
       sound.thunk(); s.ctl.replaceChildren(); s.say(`Locked at ${money(from)} to ${money(from + jaw)}.`);
+      const off = it.price < from ? from - it.price : it.price - from - jaw, got = off <= 0, near = off < (hi - lo) / 10;
+      const result = got ? { won: true, items: [it], score: null, mark: go ? '🟨' : '🟩', line: `Locked on ${go ? 'the second try' : 'the first try'}.` } : go ? { won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.${near ? ` You missed it by ${money(off)}.` : ''}` } : null;
+      if (result) s.settle(result);
       await s.wait(1100);
-      if (it.price >= from && it.price <= from + jaw) {
-        reveal(s.set, it.price, true); marks.innerHTML = p(`M${X(it.price)} 38 l-8 -14 h16Z`, PAL.G);
+      if (got) {
+        reveal(s.set, it.price, true); point('#4d7a1f');
         sound.win(true); s.say(`${money(it.price)}. It measures up.`);
-        return s.finish('Wrap it up', { won: true, items: [it], score: null, mark: go ? '🟨' : '🟩', line: `Locked on ${go ? 'the second try' : 'the first try'}.` });
+        return s.finish('Wrap it up', result);
       }
-      if (!go) { sound.lose(); s.say(`Not in there. The price is ${it.price > from ? 'higher' : 'lower'}. One more lock.`); await s.choose([['Let it run', 1, 'main']]); }
+      if (go) {
+        reveal(s.set, it.price, false); point(PAL.R);
+        sound.lose(); s.say(`It was ${money(it.price)}${near ? `. You missed it by ${money(off)}.` : ', right there.'}`);
+        return s.finish('Reel it in', result);
+      }
+      // The first lock stays on the tape, crossed out, so the second needn't go there again.
+      s.set.querySelector('.missed').innerHTML = `<rect x="${X(from)}" y="40" width="${wide}" height="46" fill="#fff6e2d9"/>${l(`M${X(from) + 3} 83 L${X(from) + wide - 3} 43`, '#b3301f88', 2.5)}`;
+      sound.lose(); s.say(`Not in there. The price is ${it.price > from ? 'higher' : 'lower'}. One more lock.`); await s.choose([['Let it run', 1, 'main']]);
     }
-    reveal(s.set, it.price, false); marks.innerHTML = p(`M${X(it.price)} 38 l-8 -14 h16Z`, PAL.R);
-    sound.lose(); s.say(`It was ${money(it.price)}, right there.`);
-    return s.finish('Reel it in', { won: false, items: [], score: null, mark: '🟥', line: `The price was ${money(it.price)}.` });
   },
   record: wins,
 };
