@@ -1,5 +1,6 @@
 // How often people win, from simulated ones:  node test/players.mjs [rounds]
-// Each knows prices to within a spread: 0.12 is sharp, 0.2 about average, 0.35 hasn't been to a shop in years.
+// Each knows prices to within a spread: 0.12 is sharp, 0.2 about average, 0.35 hasn't been to a shop in years. Then somebody
+// who has never seen a price tag, and the obvious tricks, beside what knowing prices gets you.
 import { draw } from '../js/items.js';
 import { mulberry, normal, shuffle } from '../js/rng.js';
 import { nerve, hammer } from '../js/games/paddle-up.js';
@@ -10,16 +11,18 @@ import { layout } from '../js/games/measure-up.js';
 import { flock, placed } from '../js/games/pecking-order.js';
 import { extension, hits, CALLS } from '../js/games/wrong-number.js';
 import { ride } from '../js/games/going-up.js';
+import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
 import { limitFor, load } from '../js/games/moving-day.js';
-import { TRUCKS } from '../js/games/fill-er-up.js';
+import { TRUCKS, pumped, drip, grade } from '../js/games/fill-er-up.js';
 import { ITEMS } from '../js/items.js';
 import { fileURLToPath } from 'node:url';
 
 const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(q => [x, ...q]));
 const no = ['car', 'pickup', 'camper', 'boat'], pct = v => `${Math.round(v * 100)}%`.padStart(4);
-// How often somebody with a spread of s wins at each game, in N goes. (test/games.unit.test.mjs holds the README to it.)
+// How often somebody with a spread of s wins at each game, in N goes. (test/games.unit.test.mjs holds the README to it.) s can
+// be how they guess instead: a price in, what they'd say out.
 export function players(s, rnd, N) {
-  const g = p => p * Math.exp(normal(rnd) * s), rate = f => { let n = 0; for (let i = 0; i < N; i++) n += f(); return n / N; };
+  const g = typeof s === 'function' ? s : p => p * Math.exp(normal(rnd) * s), rate = f => { let n = 0; for (let i = 0; i < N; i++) n += f(); return n / N; };
   return {
     // Lets go a little under what they think it's worth.
     paddle: () => rate(() => { const p = draw(rnd, 1, ['good', 'grand'])[0].price; return hammer([Math.round(g(p) * .95), nerve(p, rnd), nerve(p, rnd), nerve(p, rnd)], p) === 0; }),
@@ -38,12 +41,64 @@ export function players(s, rnd, N) {
   };
 }
 
+// Boiling Point: how many guesses each of the two takes. Each guess is the middle of what's left, by what they think it's worth,
+// or by the numbers alone (halves), which takes no idea of what anything costs.
+export function guesses(s, rnd, N) {
+  const each = Array.from({ length: MOST - LEAST + 1 }), at = (sum, i) => (i < 0 ? 0 : sum[i]);
+  return Array.from({ length: N }, () => draw(rnd, 2, ['good'], { not: ['washer'] }).map(({ price }) => {
+    const e = s && Math.log(price) + normal(rnd) * s, sum = []; each.forEach((_, i) => sum.push(at(sum, i - 1) + (s ? Math.exp(-(((Math.log(LEAST + i) - e) / .22) ** 2) / 2) / (LEAST + i) + 1e-6 : 1)));
+    let lo = 0, hi = MOST - LEAST, n = 1;
+    for (; ; n++) { const half = (at(sum, lo - 1) + sum[hi]) / 2; let v = lo; while (v < hi && sum[v] < half) v++; if (LEAST + v === price) return n; if (LEAST + v < price) lo = v + 1; else hi = v - 1; }
+  }));
+}
+// How often that's one prize and both, at so many seconds a guess. The kettle goes on with the first.
+export const boiled = (all, pace) => [1, 2].map(k => all.filter(([a, b]) => (a - 1 + (k > 1 ? b : 0)) * pace < SECS).length / all.length);
+// The pump, by hands that let go within `sd` seconds of when they meant to: how often it's over, short, near enough and full.
+// They leave 60 cents for the second squeeze.
+export function hands(sd, rnd, N) {
+  const n = [0, 0, 0, 0], held = v => { let a = 0, b = 12; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (pumped(m) < v) a = m; else b = m; } return a; };
+  for (let i = 0; i < N; i++) {
+    const goal = 20 + Math.floor(rnd() * 6) * 5; let v = 0;
+    const squeeze = to => { const t = Math.max(.02, held(to - drip(held(to), () => .5)) + normal(rnd) * sd); v = Math.round((v + pumped(t) + drip(t, rnd)) * 100) / 100; };
+    squeeze(goal - .6); if (goal - v > .1) squeeze(goal - v - .05);
+    n[grade(Math.round((goal - v) * 100) / 100)]++;
+  }
+  return n.map(x => x / N);
+}
+// The tricks: what somebody could do every time without knowing what anything costs.
+export const tricks = (rnd, N) => {
+  const rate = f => { let n = 0; for (let i = 0; i < N; i++) n += f(); return n / N; }, sum = a => a.reduce((x, y) => x + y, 0);
+  return {
+    opening: x => rate(() => { const p = draw(rnd, 1, ['good', 'grand'])[0].price, start = Math.max(1, Math.round(p * (.22 + rnd() * .25))); return hammer([Math.floor(start * x), nerve(p, rnd), nerve(p, rnd), nerve(p, rnd)], p) === 0; }),
+    always: v => rate(() => draw(rnd, 3, ['handy']).reduce((w, i) => (w > DEEP ? w : rise(w, v, i.price)), 0) <= DEEP),
+    low: v => rate(() => { const l = ride(rnd).map(x => x.price); let f = 0, w = 0; for (let k = 1; f < 10 && w < 2; k++) if ((l[k - 1] < v) === (l[k] > l[k - 1])) f++; else w++; return f === 10; }),
+    butTheDearest: g => rate(() => { const p = [...draw(rnd, 3, ['grand'], { gap: 1.1 }), ...draw(rnd, 3, ['good'])].map(x => x.price); return load(sum(p) - Math.max(...p), limitFor(p, TRUCKS[g][1])) !== 'over'; }),
+  };
+};
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const N = +process.argv[2] || 1500, rnd = mulberry(5);
-  for (const s of [.12, .2, .35]) {
-    const { paddle, gumballs, water, bag, tape, hens, phone, lift, move } = Object.fromEntries(Object.entries(players(s, rnd, N)).map(([k, f]) => [k, f()]));
-    console.log(`spread ${s}:  Paddle Up ${pct(paddle)} a lot · Gumdrop ${pct(gumballs[0])} for $500, $${Math.round(gumballs[1])} a go · High Water ${pct(water)} · Paper or Plastic ${pct(bag)}\n  Measure Up ${pct(tape)} · Pecking Order ${pct(hens)} · Wrong Number ${pct(phone)} · Going Up ${pct(lift)} to the roof · Moving Day ${move.map(([ok, full]) => `${pct(ok)}/${pct(full).trim()} full`).join(', ')}`);
-  }
+  const tell = (who, s, rnd) => {
+    const all = Object.fromEntries(Object.entries(players(s, rnd, N)).map(([k, f]) => [k, f()])), { paddle, gumballs, water, bag, tape, hens, phone, lift, move } = all;
+    console.log(`${who}:  Paddle Up ${pct(paddle)} a lot · Gumdrop ${pct(gumballs[0])} for $500, $${Math.round(gumballs[1])} a go · High Water ${pct(water)} · Paper or Plastic ${pct(bag)}\n  Measure Up ${pct(tape)} · Pecking Order ${pct(hens)} · Wrong Number ${pct(phone)} · Going Up ${pct(lift)} to the roof · Moving Day ${move.map(([ok, full]) => `${pct(ok)}/${pct(full).trim()} full`).join(', ')}`);
+    return all;
+  };
+  const [, average] = [.12, .2, .35].map(s => tell(`spread ${s}`, s, rnd));
   // Where gumballs land, by where they're dropped.
   for (const x of [15, 60, 110, 160]) { const n = CUPS.map(() => 0); for (let i = 0; i < 600; i++) n[fall(x, rnd)]++; console.log(`dropped at ${x}: ${n.map(v => `${Math.round(v / 6)}%`).join(' ')}`); }
+
+  // Dice of their own from here, so the numbers above stay what they were.
+  const more = mulberry(6), middles = Object.fromEntries(['shelf', 'handy', 'good', 'grand'].map(t => { const b = ITEMS.filter(i => i.tier === t).map(i => i.base).sort((x, y) => x - y); return [t, Math.sqrt(b[(b.length - 1) >> 1] * b[b.length >> 1])]; }));
+  tell('\nnever seen a price tag, and says the middle of the shelf', p => middles[p % 1 ? 'shelf' : p < 80 ? 'handy' : p < 1000 ? 'good' : 'grand'] * Math.exp(normal(more) * .02), more);
+  const PACES = [3, 3.5, 4], kettle = all => PACES.map(t => boiled(all, t).map(v => pct(v).trim()).join('/')).join(', '), mine = guesses(.2, more, N), halves = guesses(0, more, N);
+  console.log(`\nBoiling Point, at least one prize/both, at ${PACES.join(', ')} seconds a guess: ${[.12, .2, .35].map(s => `spread ${s} ${kettle(s === .2 ? mine : guesses(s, more, N))}`).join(' · ')}`);
+  console.log(`The pump, by hands steady to .03, .05 and .08 seconds: ${[.03, .05, .08].map(sd => { const [over, short, near, full] = hands(sd, more, N).map(pct); return `${full.trim()} full, ${near.trim()} within a dollar, ${short.trim()} short, ${over.trim()} over`; }).join(' · ')}`);
+  // Each beside the average player. One that does as well, or within 5 points of it, is marked.
+  console.log('\ntricks that take no idea of prices, beside the average player (* within 5 points, or better)');
+  const t = tricks(more, N * 4), beside = (what, got, fair) => console.log(`${got > fair - .05 ? '*' : ' '} ${pct(got)} against ${pct(fair)}  ${what}`);
+  beside('Paddle Up: let go at 2.12 times the opening bid, a lot', t.opening(2.12), average.paddle);
+  beside('High Water: always $30', t.always(30), average.water);
+  beside('Going Up: more when the last was under $200, less when it wasn’t', t.low(200), average.lift);
+  PACES.forEach(s => { const [a, b] = [halves, mine].map(x => boiled(x, s)); beside(`Boiling Point: halving, ${s} seconds a guess, at least one prize`, a[0], b[0]); beside(`Boiling Point: halving, ${s} seconds a guess, both`, a[1], b[1]); });
+  TRUCKS.forEach(([name], g) => beside(`Moving Day: all but the dearest in ${name}, safe`, t.butTheDearest(g), average.move[g][0]));
 }
