@@ -34,14 +34,16 @@ const when = ev => { const now = performance.now(), t = ev.timeStamp; return t <
 // A quick press anywhere else counts.
 export const hurried = (up, now = clock()) => last.again && now - up < NEW;
 
-export const tag = (text, cls = '') => `<span class="tag ${cls}"><b>${text}</b></span>`;
+// Words for somebody who's listening instead of looking.
+export const sr = text => `<span class="sr">${text}</span>`;
+export const tag = (text, cls = '') => `<span class="tag ${cls}" ${cls === 'blank' ? 'role="img" aria-label="no price yet"><b aria-hidden="true">' : '><b>'}${text}</b></span>`;
 export const card = (it, { price = null, cls = '', blurb = true } = {}) => `<figure class="prize ${cls}" data-id="${it.item.id}">
   <div class="plinth"><div class="disc">${picture(it.item)}${tag(price == null ? '$ ?' : money(price), price == null ? 'blank' : '')}</div></div>
   <figcaption><b>${it.item.name}</b>${blurb ? `<span>${it.item.blurb}</span>` : ''}</figcaption></figure>`;
 export function reveal(el, price, good) {
   const g = el.querySelector('.tag');
   g.className = `tag flip ${good == null ? '' : good ? 'good' : 'bad'}`;
-  g.innerHTML = `<b>${money(price)}</b>`;
+  g.removeAttribute('role'); g.removeAttribute('aria-label'); g.innerHTML = `<b>${money(price)}</b>`;
 }
 
 // The button or link a key was pressed on.

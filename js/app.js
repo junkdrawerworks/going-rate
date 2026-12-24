@@ -1,7 +1,7 @@
 // Gets you round the studio: the floor, a game's card, the game, the show and the garage. Each is a #address, so Back works.
 import { GAMES, game } from './games/index.js';
 import { ITEMS, byId, picture, usual } from './items.js';
-import { Stage, byKey, clock, control, hurried, h, money, tag } from './stage.js';
+import { Stage, byKey, clock, control, hurried, h, money, sr, tag } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
 import { lineup, current, moved, begin, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
@@ -111,7 +111,10 @@ function solo(g) {
 // ---- the show
 // Today's by name, or by its date once that has gone by.
 const title = s => (!s.today ? 'The show' : s.today === store.day() ? 'Today’s show' : `${store.dayName(s.today)}’s show`);
-const strip = s => `<ol class="strip" aria-label="Part ${Math.min(5, s.at + 1)} of 5">${lineup(s.seed).map((x, i) => `<li class="${i < s.at ? 'done' : i === s.at ? 'now' : ''}">${i < s.at ? s.marks[i] : icon(game(x.id))}</li>`).join('')}</ol>`;
+// How a part went, for somebody listening.
+const WENT = { '🟩': 'went well', '🟨': 'went all right', '🟥': 'went badly', '⬛': 'walked out' };
+const partly = (s, x, i) => sr(`Part ${i + 1}, ${game(x.id).name}${i < s.at ? `: ${WENT[s.marks[i]]}` : i === s.at ? ': next' : ''}`);
+const strip = s => `<ol class="strip" aria-label="Part ${Math.min(5, s.at + 1)} of 5">${lineup(s.seed).map((x, i) => `<li class="${i < s.at ? 'done' : i === s.at ? 'now' : ''}">${i < s.at ? `<span aria-hidden="true">${s.marks[i]}</span>` : icon(game(x.id))}${partly(s, x, i)}</li>`).join('')}</ol>`;
 // While a part is being played its tab holds a lock, which the browser drops when the tab goes, however it goes. So
 // another tab can tell a part that's still being played from one that's been walked out of.
 const lock = go => `going-rate ${go}`;
@@ -173,7 +176,7 @@ function curtain(s) {
   // What isn't prizes was cash. The parts' own cards have said so one by one.
   const cash = Math.round((s.total - s.prizes.reduce((a, x) => a + x.price, 0)) * 100) / 100, first = d.shows < 2;
   const row = (x, much, pic = '') => `<li${pic ? '' : ' class="cash"'}>${pic}<b>${x}</b>${tag(money(much))}</li>`, rows = [...prizes.map(x => row(byId[x.id].name, x.price, picture(byId[x.id]))), ...(cash > 0 ? [row('In cash', cash)] : [])];
-  screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span>${s.marks[i]}</span></li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
+  screen(`${bar(title(s))}<main class="result curtain good"><h2 aria-describedby="sum how">That’s the show</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}<span aria-hidden="true">${s.marks[i]}</span>${partly(s, x, i)}</li>`).join('')}</ol>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${first ? 'Your first show. That’s the one to beat.' : s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
     ${rows.length ? `<h3>What you took home</h3><ul class="won small">${rows.join('')}</ul>` : ''}</main>`, 'card');
   sound.win(true); bow(s);

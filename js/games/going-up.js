@@ -1,6 +1,6 @@
 // Going Up: a department-store elevator. Does the next thing cost more or less? Right goes up a floor, wrong frays the cable.
 import { ITEMS, draw, r, c, l, p, PAL } from '../items.js';
-import { card, reveal, money, h } from '../stage.js';
+import { card, reveal, money, sr, h } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const TOP = 10, WRONG = 2;
@@ -26,6 +26,7 @@ export default {
     s.set.replaceChildren(h(`<div class="lift"><div class="shaft"><ol>${NAMES.map((n, i) => `<li><i>${i || 'L'}</i>${n}</li>`).reverse().join('')}</ol><div class="cable"></div><div class="car"><span></span></div></div><div class="doors"><div class="was"></div><div class="next"></div></div></div>`));
     const [shaft, was, next] = ['.shaft', '.was', '.next'].map(q => s.set.querySelector(q)), car = s.set.querySelector('.car'), cable = s.set.querySelector('.cable');
     let floor = 0, wrong = 0, i = 1;
+    const levels = [...shaft.querySelectorAll('li')].reverse(), here = () => levels.forEach((x, f) => { if (f === floor) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }); here();
     const put = f => { shaft.style.setProperty('--f', f); }; put(0);
     was.innerHTML = card(line[0], { price: line[0].price, blurb: false, cls: 'side' });
     while (true) {
@@ -35,8 +36,8 @@ export default {
       const more = await s.choose([['▼ Less', false], ['▲ More', true]]);
       const ok = more === b.price > a.price;
       reveal(next, b.price, ok);
-      if (ok) { floor++; sound.ding(); s.say(floor === TOP ? 'Roof.' : `${money(b.price)}. Going up: ${NAMES[floor]}.`); s.glide(floor - 1, floor, .7, put); }
-      else { wrong++; sound.thunk(); cable.dataset.frayed = wrong === WRONG ? 'gone' : wrong; s.say(`${money(b.price)}. ${wrong < WRONG ? 'Something up there went twang.' : 'And there goes the cable.'}`); }
+      if (ok) { floor++; here(); sound.ding(); s.say(floor === TOP ? 'Roof.' : `${money(b.price)}. Going up: ${NAMES[floor]}.`); s.glide(floor - 1, floor, .7, put); }
+      else { wrong++; sound.thunk(); cable.dataset.frayed = wrong === WRONG ? 'gone' : wrong; cable.innerHTML = sr('The cable’s frayed'); s.say(`${money(b.price)}. ${wrong < WRONG ? 'Something up there went twang.' : 'And there goes the cable.'}`); }
       const best = line.slice(0, i + 1).reduce((x, y) => (y.price > x.price ? y : x));
       const result = floor === TOP ? { won: true, items: [best], cash: TOP * 50, score: TOP, mark: wrong ? '🟨' : '🟩', line: `All the way to the roof with ${wrong ? 'one' : 'nothing'} wrong.` }
         : wrong === WRONG ? { won: false, items: [], cash: floor * 50, score: floor, mark: floor > 5 ? '🟨' : '🟥', line: floor ? `You got to floor ${floor}.` : 'You never left the lobby.' } : null;

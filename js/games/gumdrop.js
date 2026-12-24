@@ -56,14 +56,16 @@ export default {
     const dice = Array.from({ length: 5 }, () => mulberry(Math.floor(s.rnd() * 2 ** 32)));
     for (let i = 0; i < 4; i++) {
       const [a, b] = pairs.slice(i * 2, i * 2 + 2);
-      s.set.replaceChildren(h(`<div class="pair"><p class="count">${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span></p><div class="two">${[a, b].map(it => `<button type="button" class="pickme">${card(it)}</button>`).join('')}</div></div>`));
+      s.set.replaceChildren(h(`<div class="pair"><p class="count" role="img" aria-label="${balls} of 5 gumballs">${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span></p><div class="two">${[a, b].map(it => `<button type="button" class="pickme" aria-label="${it.item.name}. ${it.item.blurb}">${card(it)}</button>`).join('')}</div></div>`));
       s.ctl.replaceChildren(); s.say('Which one costs more?');
       const els = [...s.set.querySelectorAll('.pickme')];
-      const got = await new Promise(done => els.forEach((el, j) => s.listen(el, 'click', () => done(j), { once: true })));
+      // By keyboard they have the focus as they come up, and an Enter that was for the last button isn't for them.
+      s.up = s.clock(); s.focus(els[0]);
+      const got = await new Promise(done => els.forEach((el, j) => s.listen(el, 'click', () => { if (!s.early()) done(j); })));
       const right = (got === 0) === (a.price > b.price);
-      els.forEach((el, j) => { el.disabled = true; reveal(el, [a, b][j].price, (j === 0) === (a.price > b.price)); });
+      els.forEach((el, j) => { el.disabled = true; el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${money([a, b][j].price)}`); reveal(el, [a, b][j].price, (j === 0) === (a.price > b.price)); });
       els[got].classList.add('chosen');
-      if (right) { balls++; sound.ding(); s.set.querySelector('.count').innerHTML = `${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span>`; } else sound.lose();
+      if (right) { balls++; sound.ding(); const count = s.set.querySelector('.count'); count.setAttribute('aria-label', `${balls} of 5 gumballs`); count.innerHTML = `${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span>`; } else sound.lose();
       s.say(right ? 'Right. That’s another gumball.' : 'Other one. No gumball for that.');
       await s.choose([[i < 3 ? 'Next pair' : `Drop ${balls === 1 ? 'your gumball' : `all ${balls} gumballs`}`, 1, 'main']]);
     }

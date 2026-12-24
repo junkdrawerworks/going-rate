@@ -1,7 +1,7 @@
 // Paddle Up: an auction. The price climbs while you hold your paddle up; let go before it passes the going rate.
 import { r, c, l, p, PAL } from '../items.js';
 import { normal, shuffle } from '../rng.js';
-import { card, reveal, money, h, holdTo } from '../stage.js';
+import { card, reveal, money, sr, h, holdTo } from '../stage.js';
 import * as sound from '../sound.js';
 
 const CROWD = ['Dot', 'Walt', 'Marge', 'Gus', 'Fern', 'Lou', 'Opal', 'Hank', 'Trudy', 'Vern', 'Bev', 'Stan'];
@@ -30,16 +30,17 @@ export default {
       const it = lots[i], limits = crowd.map(() => nerve(it.price, s.rnd));
       const start = Math.max(1, Math.round(it.price * (.22 + s.rnd() * .25))), rate = .15 + s.rnd() * .07;
       s.set.replaceChildren(h(`<div class="lot"><p class="lot-n">Lot ${i + 1} of 3</p>${card(it)}<p class="whose">The bidding</p><p class="ask" aria-live="off">${money(start)}</p>
-        <ol class="paddles">${['You', ...crowd].map((n, j) => `<li class="${j ? 'up' : ''}">${paddle(j ? 12 + j * 7 : 7, PAL[HUES[j]])}<b>${n}</b><i></i></li>`).join('')}</ol></div>`));
+        <ol class="paddles">${['You', ...crowd].map((n, j) => `<li class="${j ? 'up' : ''}">${paddle(j ? 12 + j * 7 : 7, PAL[HUES[j]])}<b>${n}</b><i></i>${sr(j ? 'in' : 'not in yet')}</li>`).join('')}</ol></div>`));
       const ask = s.set.querySelector('.ask'), seats = [...s.set.querySelectorAll('.paddles li')], bids = [null, null, null, null];
       s.say(`Bidding opens at ${money(start)}. ${i ? 'Hold to get in.' : holdTo('get in')}`);
+      const is = (j, how) => { seats[j].querySelector('.sr').textContent = how; };
       let off = Infinity, slipped, at = start, chant = 0, go;
       // A rival's bid is the limit, not wherever the price has got to when the screen is next drawn.
-      const drop = j => { bids[j] = j ? Math.max(start, limits[j - 1]) : Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); sound.thunk(); };
-      s.hold('Hold your paddle up', () => { off = Infinity; slipped = false; seats[0].classList.add('up'); s.say('Going up…'); go(); }, when => { off = when; }, { down: 'Let go', slip() {
+      const drop = j => { bids[j] = j ? Math.max(start, limits[j - 1]) : Math.floor(at); while (bids.some((b, k) => k !== j && b === bids[j])) bids[j]--; seats[j].classList.remove('up'); seats[j].classList.add('down'); seats[j].querySelector('i').textContent = money(bids[j]); is(j, 'out'); sound.thunk(); };
+      s.hold('Hold your paddle up', () => { off = Infinity; slipped = false; seats[0].classList.add('up'); is(0, 'in'); s.say('Going up…'); go(); }, when => { off = when; }, { down: 'Let go', slip() {
         // A tap isn't a bid: the lot's put back as it opened.
         slipped = true; at = start; ask.textContent = money(start); bids.fill(null);
-        seats.forEach((el, j) => { el.className = j ? 'up' : ''; el.querySelector('i').textContent = ''; });
+        seats.forEach((el, j) => { el.className = j ? 'up' : ''; el.querySelector('i').textContent = ''; is(j, j ? 'in' : 'not in yet'); });
         s.say('Keep holding. Letting go is your bid.');
       } });
       do {
@@ -62,7 +63,7 @@ export default {
       sound.gavel();
       const w = hammer(bids, it.price), close = bids[0] <= it.price && it.price - bids[0] <= it.price * .01;
       reveal(s.set, it.price, w === 0);
-      seats.forEach((el, j) => el.classList.add(bids[j] > it.price ? 'over' : j === w ? 'took' : 'short'));
+      seats.forEach((el, j) => { const how = bids[j] > it.price ? 'over' : j === w ? 'took' : 'short'; el.classList.add(how); is(j, how === 'took' ? 'took it' : how); });
       if (bids[0] <= it.price) best = Math.min(best ?? Infinity, it.price - bids[0]);
       if (w === 0) { won.push(it); if (close) cash += 500; sound.win(); s.say(close ? `Sold to you, within ${money(it.price - bids[0])}. That’s $500 on top.` : `Sold to you for ${money(bids[0])}. It goes for ${money(it.price)}.`); }
       else { sound.lose(); s.say(bids[0] > it.price ? `${w > 0 ? 'Over.' : 'Over, and so was everybody.'} The going rate is ${money(it.price)}.${w > 0 ? ` ${crowd[w - 1]} takes it.` : ''}` : `${crowd[w - 1]} was closer, at ${money(bids[w])}.`); }

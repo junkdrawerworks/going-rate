@@ -272,6 +272,22 @@ const parts = {
     await p.goto(`${base}#high-water`); await p.evaluate(() => { const seen = globalThis.seen = []; new MutationObserver(() => { const s = document.querySelector('.say'); if (s) seen.push(s.textContent); }).observe(document.getElementById('app'), { childList: true, subtree: true }); });
     await p.click('#play'); await said(p, /What does it cost/); assert.equal(await p.evaluate(() => globalThis.seen[0]), ''); assert.equal(await p.locator('.say').getAttribute('role'), 'status');
   },
+  async 'everything to press has a name, and the pictures have words'(p, c) {
+    const cdp = await c.newCDPSession(p), tree = async () => (await cdp.send('Accessibility.getFullAXTree')).nodes.filter(n => !n.ignored).map(n => [n.role?.value, n.name?.value || '', n.properties?.find(x => x.name === 'focusable')?.value.value]);
+    const names = async where => { const a = (await tree()).filter(n => n[0] === 'button' || n[0] === 'link'); assert.ok(a.length, where); assert.deepEqual(a.filter(n => !n[1].trim()), [], `no name, in ${where}`); return a.map(n => n[1]); };
+    const words = async () => (await tree()).map(n => n[1]).join(' | ');
+    await p.goto(base); await names('the floor'); const ids = await p.locator('.games a').evaluateAll(a => a.map(x => x.hash.slice(1)));
+    for (const id of ids) { await p.goto('about:blank'); await p.goto(`${base}#${id}`); await p.waitForSelector('#play'); await names(`${id}'s card`); await p.click('#play'); await said(p, /\w/); if (id !== 'fill-er-up') assert.doesNotMatch(await words(), /\$ ?\?/, `a tag in ${id}`); await names(id); }
+    await open(p, 'gumdrop'); assert.match(await words(), /1 of 5 gumballs/); const two = (await names('gumdrop')).slice(1), shown = await p.locator('.pickme').evaluateAll(a => a.map(x => [x.querySelector('figcaption b').textContent, x.querySelector('figcaption span').textContent]));
+    assert.deepEqual(two, shown.map(([a, b]) => `${a}. ${b}`)); await p.locator('.pickme').first().click(); await p.waitForSelector('.ctl button');
+    const told = (await tree()).filter(n => n[0] === 'button').map(n => n[1]).slice(0, 2), prices = await p.locator('.pickme .tag').allTextContents(); assert.deepEqual(told, shown.map(([a, b], i) => `${a}. ${b} ${prices[i]}`));
+    await open(p, 'paddle-up'); assert.match(await words(), /no price yet/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'not in yet,in,in,in');
+    await p.locator('.hold').hover(); await p.mouse.down(); await pause(p, 400); assert.match((await p.locator('.paddles .sr').allTextContents()).join(), /^in,/); await p.mouse.up(); await said(p, /Going once/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'out,out,out,out');
+    await open(p, 'going-up'); const here = () => p.locator('.shaft [aria-current]').allTextContents(); assert.deepEqual(await here(), ['LLobby']); for (let i = 0; i < 12 && await p.locator('.ctl .n2').count(); i++) { await p.click('.ctl button'); await said(p, /Going up|twang|goes the cable/); if (/Going up/.test(await say(p))) { assert.match((await here())[0], /^1Notions/); break; } await p.waitForSelector('.ctl button', { timeout: 9000 }); }
+    await p.goto(`${base}#garage`); await names('the garage');
+    await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, marks: ['🟩', '🟨', '⬛'] } })); }); await p.goto(`${base}#show`); await names('a show');
+    const strip = await p.locator('.strip .sr').allTextContents(); assert.match(strip.join(' | '), /^Part 1, Paddle Up: went well \| Part 2, .+: went all right \| Part 3, .+: walked out \| Part 4, Fill ’Er Up: next \| Part 5, Moving Day$/);
+  },
   async 'a number sent just too late doesn’t press the button that ends the game'(p) {
     await open(p, 'high-water'); await p.keyboard.type('99'); await p.keyboard.press('Enter'); await p.waitForSelector('.last', { timeout: 8000 }); await pause(p, 400);
     await p.keyboard.type('45'); await p.keyboard.press('Enter'); await pause(p, 200); assert.ok(await p.locator('.last').count(), 'the end went by unseen');
