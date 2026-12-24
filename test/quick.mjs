@@ -77,6 +77,7 @@ const players = {
     const work = () => {
       const lo = num(s.q('.goal b').textContent);
       const go = (k, t, a) => { if (t >= lo) return t <= lo + 2 ? a : null; if (k === 7) return null; for (let n = 0; n < 4; n++) { const x = go(k + 1, Math.round((t + n * s.items[k].price) * 100) / 100, [...a, n]); if (x) return x; } return null; };
+      if (how === 'each') return Array(7).fill(1);
       return how === 'in' ? go(0, 0, []) || Array(7).fill(0) : Array(7).fill(how === 'over' ? 3 : 0);
     };
     return () => { if (s.ctl.querySelector('.n4')) { plan ||= work(); s.ctl.querySelectorAll('button')[plan[i++]].click(); } else s.button()?.click(); };
@@ -169,7 +170,7 @@ export function eyes() {
       if (x.ownerSVGElement || x.closest('.paddles svg, .gone, .broke, .split, .cable, .car, .steam')) continue;
       const b = box(x); if (!b.width || !b.height || getComputedStyle(x).display === 'inline') continue;
       if (b.top < set.top - 1 || b.bottom > set.bottom + 1 || b.left < -1 || b.right > W + 1) out.push(`${name(x)} is off the set: ${px(b.top)} to ${px(b.bottom)}, and the set is ${px(set.top)} to ${px(set.bottom)}${b.left < -1 || b.right > W + 1 ? `; ${px(b.left)} to ${px(b.right)} across` : ''}`);
-      else if (!x.closest('.disc .tag, .look .tag, .receipt ol') && x.parentElement !== s.set) { const a = box(x.parentElement); if (b.top < a.top - 1.5 || b.bottom > a.bottom + 1.5) out.push(`${name(x)} sticks out of ${name(x.parentElement)}: ${px(b.top)} to ${px(b.bottom)}, not ${px(a.top)} to ${px(a.bottom)}`); }
+      else if (!x.closest('.disc .tag, .look .tag') && x.parentElement !== s.set) { const a = box(x.parentElement); if (b.top < a.top - 1.5 || b.bottom > a.bottom + 1.5) out.push(`${name(x)} sticks out of ${name(x.parentElement)}: ${px(b.top)} to ${px(b.bottom)}, not ${px(a.top)} to ${px(a.bottom)}`); }
     }
     // Everything to press is on the screen with nothing over it, and big enough.
     for (const x of s.root.querySelectorAll('.ctl button, .pickme, .spot:not(.dead), .lawn button, .perches button')) {
@@ -178,6 +179,7 @@ export function eyes() {
       if (Math.min(b.width, b.height) < low - .5) out.push(`${name(x)} "${x.textContent}" is ${px(b.width)} x ${px(b.height)}`);
       for (const y of [b.top + 6, b.bottom - 6]) if (!x.disabled && !x.contains(document.elementFromPoint(b.left + b.width / 2, y))) out.push(`${name(x)} "${x.textContent}" is under something`);
     }
+    for (const x of s.set.querySelectorAll('.receipt span')) if (x.scrollWidth > x.clientWidth) out.push(`"${x.textContent}" is cut off the receipt`);
     // Words over words.
     const words = [...s.set.querySelectorAll('p, figcaption b, figcaption span, .tag, .goal, li > b, button > b')].filter(x => box(x).height && !x.closest('.paddles')).map(x => { const r = document.createRange(); r.selectNodeContents(x); const b = r.getBoundingClientRect(), trim = b.height * .15; return [x, { left: b.left, right: b.right, top: b.top + trim, bottom: b.bottom - trim }]; });
     words.forEach(([x, a], i) => { for (const [y, b] of words.slice(i + 1)) if (!x.contains(y) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3) out.push(`${name(x)} "${x.textContent}" is over ${name(y)} "${y.textContent}"`); });

@@ -18,16 +18,16 @@ export default {
     s.set.replaceChildren(h(`<div class="checkout"><p class="goal">Between <b>$${lo}</b> and <b>$${lo + WIDE}</b></p><div class="lane"><div class="on-belt"></div><div class="belt"></div></div>
       <div class="till"><div class="bag"><svg viewBox="0 0 100 100" aria-hidden="true">${p('M14 14 L24 8 L34 14 L44 8 L54 14 L64 8 L74 14 L86 8 L86 98 L14 98Z', '#c98645')}${p('M14 14 L24 8 L34 14 L44 8 L54 14 L64 8 L74 14 L86 8 L86 26 L14 26Z', '#b57438')}</svg><b>0</b></div><div class="receipt"><ol></ol><p>Total <b>$0.00</b></p></div></div></div>`));
     const slot = s.set.querySelector('.on-belt'), list = s.set.querySelector('.receipt ol'), sum = s.set.querySelector('.receipt p b'), bag = s.set.querySelector('.bag');
-    let total = 0, count = 0; const took = [];
+    let total = 0, count = 0; const took = [], need = () => `You need ${aloud(lo - total)} to ${aloud(lo + WIDE - total)} more`;
     for (let i = 0; i < STOPS; i++) {
       const it = belt[i];
       slot.innerHTML = `<div class="rolling"><b>${it.item.name}</b><span>${it.item.blurb}</span><div class="look">${picture(it.item)}${tag('$ ?', 'blank')}</div></div>`;
-      s.say(`${aloud(lo - total)} to go, ${i === STOPS - 1 ? 'and this is the last thing' : `${STOPS - i} things left`}. How many go in the bag?`);
+      s.say(`${need()}${i === STOPS - 1 ? ', and this is the last thing' : `, with ${STOPS - i} things left`}. How many go in the bag?`);
       const n = await s.choose([['Pass', 0, 'plain'], ['1', 1], ['2', 2], ['3', 3]]);
       slot.querySelector('.tag').outerHTML = tag(cents(it.price), 'flip');
       if (n) {
         total = Math.round((total + n * it.price) * 100) / 100; count += n; took.push(...Array(n).fill(it));
-        list.prepend(h(`<li><span>${n} × ${SHORT[it.item.id] || it.item.id}</span> ${cents(n * it.price)}</li>`));
+        list.append(h(`<li><span>${n} × ${SHORT[it.item.id] || it.item.id}</span> ${cents(n * it.price)}</li>`));
         sum.textContent = cents(total); bag.querySelector('b').textContent = count; bag.classList.remove('bump'); void bag.offsetWidth; bag.classList.add('bump'); sound.ding();
       } else sound.tick();
       const w = where(total, lo);
@@ -39,7 +39,7 @@ export default {
         sound.lose(); bag.classList.add('split'); s.say(`${cents(total)} is over ${cents(lo + WIDE)}. There goes the bag.`);
         return s.finish('Clean-up on four', { won: false, items: [], score: null, mark: '🟥', line: `${cents(total)} went over, and the bag split.` });
       }
-      s.say(n ? `${cents(it.price)} each. ${aloud(lo - total)} to go before the sign.` : `That was ${cents(it.price)}.`);
+      s.say(`${n ? `${cents(it.price)} each.` : `That was ${cents(it.price)}.`} ${need()}.`);
       await s.wait(1400);
     }
     sound.lose(); s.say(`The belt’s empty at ${cents(total)}. The sign says $${lo}.`);
