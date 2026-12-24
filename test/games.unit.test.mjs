@@ -88,10 +88,15 @@ test('Gumdrop: no spot to aim at is a sure thing', () => {
 test('High Water: an inch a dollar, and the pump within one', () => { assert.equal(rise(4, 30, 36), 10); assert.equal(rise(4, 36, 30), 10); assert.equal(rise(4, 30, 31), 1); assert.equal(rise(2, 30, 30), 0); });
 test('Paper or Plastic: both ends of the sign count', () => { assert.deepEqual([29.99, 30, 32, 32.01].map(t => where(t, 30)), ['under', 'in', 'in', 'over']); });
 test('Measure Up: the price can always be caught', () => seeds(500, rnd => {
-  const { price } = draw(rnd, 1, ['grand'])[0], { lo, hi, jaw } = layout(price, rnd); assert.ok(jaw / (hi - lo) > .1 && jaw / (hi - lo) < .15, `the jaws are ${jaw} of ${hi - lo}`);
+  const { price } = draw(rnd, 1, ['grand'])[0], { lo, hi, jaw } = layout(price, rnd); assert.ok(jaw / price > .09 && jaw / price < .26 && jaw < (hi - lo) / 2, `the jaws are ${jaw} of ${hi - lo}, for ${price}`);
   assert.ok(price > lo + 1 && price < hi - 1 && jaw > 0, `${price} in ${lo}-${hi}`);
   assert.equal(swing(0), 0); assert.equal(swing(1), 1); assert.equal(swing(1.75), .25);
 }));
+test('Measure Up: neither the tape nor the jaws give the price away', () => {
+  const N = 8000, fair = players(.2, mulberry(7), N).tape(), t = tricks(mulberry(8), N), best = (by, ks) => Math.max(...ks.map(k => t.tape((lo, hi, jaw) => by(lo, hi, jaw) * k)));
+  const tape = best((lo, hi) => hi - lo, [.5, .6, .7, .75, .8, .9, 1]), jaws = best((lo, hi, jaw) => jaw, [4, 5, 5.5, 6, 7, 8]), middle = best((lo, hi) => (lo + hi) / 2, [1]);
+  for (const [what, got] of Object.entries({ tape, jaws, middle })) assert.ok(got < fair - .05, `going by the ${what} wins ${got}, and the fair player ${fair}`);
+});
 test('Pecking Order', () => { assert.deepEqual(placed([2, 0, 1], [20, 30, 10]), [true, true, true]); assert.deepEqual(placed([0, 2, 1], [20, 30, 10]), [false, false, true]); seeds(1000, (rnd, i) => { const five = flock(rnd).map(x => x.price).sort((a, b) => a - b); assert.equal(five.length, 5); for (let k = 1; k < 5; k++) assert.ok(five[k] / five[k - 1] >= 1.1, `seed ${i}: ${five[k - 1]} and ${five[k]}`); }); });
 test('Wrong Number: four different digits, no zero', () => {
   for (const i of ITEMS.filter(x => x.base >= 1100 && x.base < 9000)) seeds(100, rnd => { const v = extension(i.base, rnd); assert.match(String(v), /^[1-9]{4}$/); assert.equal(new Set(String(v)).size, 4); assert.ok(v / i.base > .84 && v / i.base < 1.16, `${i.id} ${v}`); });

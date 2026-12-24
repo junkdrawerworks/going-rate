@@ -27,6 +27,8 @@ const auction = (rnd, bid) => [0, 1, 2].map(i => {
 });
 // So many seconds after the price got to `at`.
 const later = (at, start, rate, secs) => { let a = 0, b = 9; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (start * Math.exp(climb(m)) < at) a = m; else b = m; } return start * Math.exp(climb(b + rate * secs)); };
+// The tape measure: aimed at what aim says, by the price, the ends of the tape and the jaws, then next door on the side it said.
+const locked = (rnd, aim) => { const p = draw(rnd, 1, ['grand'], { not: no })[0].price, { lo, hi, jaw } = layout(p, rnd), slip = () => normal(rnd) * (hi - lo) * .012; const e = Math.min(hi - jaw / 2, Math.max(lo + jaw / 2, aim(p, lo, hi, jaw))), a = e - jaw / 2 + slip(); if (p >= a && p <= a + jaw) return 1; const b = (p > a ? a + jaw : a - jaw) + slip(); return p >= b && p <= b + jaw; };
 // How often somebody with a spread of s wins at each game, in N goes. (test/games.unit.test.mjs holds the README to it.) s can
 // be how they guess instead: a price in, what they'd say out.
 export function players(s, rnd, N) {
@@ -42,7 +44,7 @@ export function players(s, rnd, N) {
     },
     water: () => rate(() => draw(rnd, 3, ['handy']).reduce((w, i) => w > DEEP ? w : rise(w, Math.round(g(i.price)), i.price), 0) <= DEEP),
     bag: () => rate(() => { const b = draw(rnd, STOPS, ['shelf']), lo = 24 + Math.floor(rnd() * 13); let t = 0; for (const it of b) { const e = g(it.price), left = b.length - b.indexOf(it) - 1, room = lo + 1 - t; let best = 0, off = Infinity; for (let n = 0; n < 4; n++) { const after = room - n * e, o = after < -1 ? 99 : Math.abs(after) < 1 ? 0 : Math.abs(after - left * 4); if (o < off) { off = o; best = n; } } t += best * it.price; const w = where(t, lo); if (w !== 'under') return w === 'in'; } return 0; }),
-    tape: () => rate(() => { const p = draw(rnd, 1, ['grand'], { not: no })[0].price, { lo, hi, jaw } = layout(p, rnd), slip = () => normal(rnd) * (hi - lo) * .012; const e = Math.min(hi - jaw / 2, Math.max(lo + jaw / 2, g(p))), a = e - jaw / 2 + slip(); if (p >= a && p <= a + jaw) return 1; const f = p > a ? a + jaw * 1.5 : a - jaw / 2, b = f - jaw / 2 + slip(); return p >= b && p <= b + jaw; }),
+    tape: () => rate(() => locked(rnd, p => g(p))),
     hens: () => rate(() => { const it = flock(rnd).map(i => i.price), e = it.map(g), o = [0, 1, 2, 3, 4].sort((a, b) => e[a] - e[b]), k = placed(o, it).filter(Boolean).length; if (k === 5) return 1; const alt = perms(o).filter(q => q.filter((x, i) => x === o[i]).length === k).map(q => [q.reduce((a, x, i) => a + (i ? Math.max(0, Math.log(e[q[i - 1]] / e[x])) : 0), 0), q]).sort((a, b) => a[0] - b[0])[0][1]; return placed(alt, it).every(Boolean); }),
     phone: () => rate(() => { const pool = ITEMS.filter(i => i.base >= 1100 && i.base < 9000), p = extension(pool[Math.floor(rnd() * pool.length)].base, rnd), e = g(p); let c = perms([...String(p)].map(Number)); for (let i = 0; i < CALLS; i++) { c.sort((a, b) => Math.abs(Math.log(+a.join('') / e)) - Math.abs(Math.log(+b.join('') / e))); const t = c[0], h = hits(t, p); if (h.every(Boolean)) return 1; c = c.filter(q => q !== t && q.every((d, j) => (d === t[j]) === h[j])); } return 0; }),
     lift() { let top = 0; for (let i = 0; i < N; i++) { const l = ride(rnd).map(x => x.price); let f = 0, w = 0; for (let k = 1; f < 10 && w < 2; k++) { if ((g(l[k]) > l[k - 1]) === (l[k] > l[k - 1])) f++; else w++; } top += f === 10; } return top / N; },
@@ -80,6 +82,7 @@ export const tricks = (rnd, N) => {
   return {
     opening: x => rate(() => auction(rnd, (p, start) => start * x).filter(Boolean).length / 3),
     copying: late => rate(() => auction(rnd, (p, start, room, pace) => later(room[0], start, pace, late)).filter(Boolean).length / 3),
+    tape: aim => rate(() => locked(rnd, (p, ...it) => aim(...it))),
     always: v => rate(() => draw(rnd, 3, ['handy']).reduce((w, i) => (w > DEEP ? w : rise(w, v, i.price)), 0) <= DEEP),
     low: v => rate(() => { const l = ride(rnd).map(x => x.price); let f = 0, w = 0; for (let k = 1; f < 10 && w < 2; k++) if ((l[k - 1] < v) === (l[k] > l[k - 1])) f++; else w++; return f === 10; }),
     butTheDearest: g => rate(() => { const p = [...draw(rnd, 3, ['grand'], { gap: 1.1 }), ...draw(rnd, 3, ['good'])].map(x => x.price); return load(sum(p) - Math.max(...p), limitFor(p, TRUCKS[g][1])) !== 'over'; }),
@@ -109,6 +112,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [often, x] = Array.from({ length: 15 }, (_, i) => 1.2 + i / 10).map(x => [t.opening(x), x]).sort((a, b) => b[0] - a[0])[0];
   beside(`Paddle Up: let go at ${x.toFixed(1)} times the opening bid, the best there is, a lot`, often, average.paddle);
   beside('Paddle Up: let go 0.3 seconds after the first paddle drops, a lot', t.copying(.3), average.paddle);
+  beside('Measure Up: always the middle of the tape', t.tape((lo, hi) => (lo + hi) / 2), average.tape);
+  beside('Measure Up: seven tenths of the tape’s length', t.tape((lo, hi) => (hi - lo) * .7), average.tape);
+  beside('Measure Up: five and a half times the jaws', t.tape((lo, hi, jaw) => jaw * 5.5), average.tape);
   beside('High Water: always $30', t.always(30), average.water);
   beside('Going Up: more when the last was under $200, less when it wasn’t', t.low(200), average.lift);
   PACES.forEach(s => { const [a, b] = [halves, mine].map(x => boiled(x, s)); beside(`Boiling Point: halving, ${s} seconds a guess, at least one prize`, a[0], b[0]); beside(`Boiling Point: halving, ${s} seconds a guess, both`, a[1], b[1]); });
