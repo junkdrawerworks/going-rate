@@ -4,7 +4,7 @@ import { ITEMS, about, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
 import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
 import { hammer, nerve, rivals, opening, pace, climb, CLOSE, BONUS } from '../js/games/paddle-up.js';
-import { deal, dearer, drop, CUPS, WIN, BALLS } from '../js/games/gumdrop.js';
+import { deal, dearer, drop, ball, going, landed, aimed, CUPS, WIN, BALLS } from '../js/games/gumdrop.js';
 import { rise, DEEP, PUMPED, PRIZE as DRY } from '../js/games/high-water.js';
 import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
 import { where, WIDE, STOPS, PRIZE } from '../js/games/paper-or-plastic.js';
@@ -85,8 +85,21 @@ test('Gumdrop: a ball that does get caught slips free', () => {
   const old = Array.from({ length: 8 }, (_, row) => Array.from({ length: row % 2 ? 7 : 8 }, (_, i) => [(row % 2 ? 40 : 20) + i * 40, 70 + row * 33])).flat();
   seeds(1000, (rnd, i) => assert.ok(drop(i / 1000 * 320, rnd, old).cup >= 0, `dropped at ${i / 1000 * 320}`));
 });
+test('Gumdrop: a ball falls the same however fast the screen is drawn', () => seeds(200, (rnd, i) => {
+  const x = i / 200 * 320, ends = [30, 60, 120].map(fps => { const b = ball(x, mulberry(i)); let t = 0; while (!going(b, 1 / fps)) t += 1 / fps; assert.ok(landed(b) && t < 9, `dropped at ${x}, at ${fps} a second: ${t}s`); return [b.x, b.y]; });
+  assert.deepEqual(ends[0], ends[1]); assert.deepEqual(ends[1], ends[2]);
+}));
+// How many of n balls land in each cup, from each place on the left half of the board. (The right half is its mirror.)
+const landing = (x, n) => { const cups = CUPS.map(() => 0); seeds(n, rnd => cups[drop(x, rnd).cup]++); return cups; };
+test('Gumdrop: where it’s aimed matters', () => {
+  // From near a wall it mostly stays on that side, and a cup that pays well is worth aiming at.
+  const left = n => (n[0] + n[1] + n[2]) / 600, worth = n => n.reduce((a, v, i) => a + v * CUPS[i] / 600, 0), [wall, by, over] = [30, 45, 114].map(x => landing(x, 600));
+  assert.ok(left(wall) > .8 && left(by) > .8, `${wall}, and ${by}`); assert.ok(worth(over) > worth(by) * 1.1, `$${worth(over)} over the $250 cup, and $${worth(by)} by the wall`);
+});
 test('Gumdrop: no spot to aim at is a sure thing', () => {
-  for (let x = 0; x <= 320; x += 20) { const n = CUPS.map(() => 0); seeds(200, rnd => n[drop(x, rnd).cup]++); assert.ok(Math.max(...n) < 160, `dropped at ${x}: ${n}`); }
+  // Not for the cup it lands in and, since a cup that pays is worth double after, not for winning with every ball at that spot.
+  const wins = (cups, balls, cash = 0, pay = CUPS) => (cash >= WIN ? 1 : balls ? cups.reduce((a, p, i) => a + (p && p * wins(cups, balls - 1, cash + pay[i], pay.map((v, k) => (k === i ? v * 2 : v)))), 0) : 0);
+  for (let x = aimed(0); x <= 162; x += 9) { const n = landing(x, 300).map(v => v / 300); assert.ok(Math.max(...n) < .6, `dropped at ${x}: ${n}`); const w = wins(n, BALLS); assert.ok(w < .95, `every ball at ${x} wins ${w}`); }
 });
 test('High Water: an inch a dollar, and the pump within one', () => { assert.equal(rise(4, 30, 36), 10); assert.equal(rise(4, 36, 30), 10); assert.equal(rise(4, 30, 31), 1); assert.equal(rise(2, 30, 30), 0); });
 test('Paper or Plastic: both ends of the sign count', () => { assert.deepEqual([29.99, 30, 32, 32.01].map(t => where(t, 30)), ['under', 'in', 'in', 'over']); });

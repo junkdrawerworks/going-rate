@@ -5,23 +5,26 @@ import { card, reveal, money, h, control, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
 export const W = 320, H = 400, R = 10, PEG = 4, CUPS = [100, 50, 250, 25, 250, 50, 100], CUP_TOP = 342;
-// Six pegs to a row. Every other row is shifted half a gap, which puts its end pegs in the walls. A gap a ball can get
-// into has to be one it can get out of: the narrowest, from an end peg to the wall, is 22.7 for a ball 20 across.
-const GAP = W / 6, EDGE = GAP / 2;
-export const PEGS = Array.from({ length: 8 }, (_, row) => Array.from({ length: row % 2 ? 7 : 6 }, (_, i) => [(row % 2 ? 0 : EDGE) + i * GAP, 70 + row * 33])).flat();
+// Six rows: with more, a ball forgets where it was dropped from. Six pegs to a row and seven to the next, half a gap over, which
+// puts the end pegs of the seven in the walls. A gap a ball can get into has to be one it can get out of: the narrowest, from
+// an end peg to the wall, is 22.7 for a ball 20 across.
+const GAP = W / 6, EDGE = GAP / 2, ROWS = 6, TOP = 70, APART = 44;
+export const PEGS = Array.from({ length: ROWS }, (_, row) => Array.from({ length: row % 2 ? 6 : 7 }, (_, i) => [(row % 2 ? EDGE : 0) + i * GAP, TOP + row * APART])).flat();
 const DIV = W / CUPS.length;
-// A ball can be dropped from anywhere between the end pegs of the top row.
+// A ball can be dropped from anywhere between the middles of the end gaps in the top row.
 export const aimed = x => Math.max(EDGE, Math.min(W - EDGE, x));
 // One step of the ball's fall. Returns 'peg' when it hits one.
 export function step(b, dt, pegs = PEGS) {
   let hit = '';
-  b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+  // It's slowed on its way across, not on its way down, so a bounce doesn't carry it far from where it was aimed. Any more of
+  // that and it can be aimed too well: one spot by the wall that keeps finding the same cup, for double every time.
+  b.vy += 1000 * dt; b.vx *= 1 - 3.5 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
   const bounce = (px, py, rad) => {
     const dx = b.x - px, dy = b.y - py, d = Math.sqrt(dx * dx + dy * dy), min = R + rad;
     if (d >= min) return;
     const nx = d ? dx / d : 1, ny = d ? dy / d : 0, vn = b.vx * nx + b.vy * ny;
     b.x = px + nx * min; b.y = py + ny * min;
-    if (vn < 0) { b.vx -= 1.5 * vn * nx; b.vy -= 1.5 * vn * ny; b.vx += (b.rnd() - .5) * 26; hit = 'peg'; }
+    if (vn < 0) { b.vx -= 1.55 * vn * nx; b.vy -= 1.55 * vn * ny; b.vx += (b.rnd() - .5) * 40; hit = 'peg'; }
   };
   if (!(b.y < b.slip)) for (const [x, y] of pegs) if (Math.abs(y - b.y) < 20) bounce(x, y, PEG);
   for (let i = 1; i < CUPS.length; i++) if (b.y > CUP_TOP - R) bounce(i * DIV, Math.max(CUP_TOP, Math.min(b.y, H)), 2);
@@ -33,11 +36,13 @@ export function step(b, dt, pegs = PEGS) {
 }
 const DOWN = H - R - 4, STEP = 1 / 240, LONGEST = 12 / STEP;
 export const cupAt = x => Math.max(0, Math.min(CUPS.length - 1, Math.floor(x / DIV)));
-// A ball let go at x, with dice of its own for the wobble and the bounces. It falls a step at a time and stops on the
+// A ball let go at x, with dice of its own for the wobble, a slight push to one side and the bounces. It falls a step at a time and stops on the
 // step that gets it down, so the same aim and the same dice are the same fall, however fast the screen is drawn.
-export const ball = (x, rnd) => ({ x: aimed(x) + (rnd() - .5) * 2, y: 14, vx: 0, vy: 0, rnd, steps: 0 });
+export const ball = (x, rnd) => ({ x: aimed(x) + (rnd() - .5) * 2, y: 14, vx: (rnd() - .5) * 80, vy: 0, rnd, steps: 0, spare: 0 });
 export const landed = b => b.y > DOWN || b.steps >= LONGEST;
 export const onward = (b, pegs) => { b.steps++; return step(b, STEP, pegs); };
+// As much of a fall as there is in dt seconds, whole steps at a time. Calls hit each time a peg's hit, and returns true once it's down.
+export function going(b, dt, hit) { for (b.spare += dt; b.spare > STEP && !landed(b); b.spare -= STEP) if (onward(b)) hit?.(); return landed(b); }
 // A whole fall: the cup it lands in and the seconds it takes, or no cup (-1) if it isn't down in 12.
 export function drop(x, rnd, pegs) { const b = ball(x, rnd); while (!landed(b)) onward(b, pegs); return { cup: b.y > DOWN ? cupAt(b.x) : -1, secs: b.steps * STEP }; }
 export const fall = (x, rnd) => drop(x, rnd).cup;
@@ -87,7 +92,7 @@ export default {
       <text class="till" x="160" y="-7" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.M}">$0 of $${WIN}</text><g class="waiting">${HUE.slice(0, balls).map((f, i) => c(268 + (i - 1) * 14, -13, 6.5, f)).join('')}</g><g class="balls"></g><g class="aim"><path d="M0 34 l-6 -9 h12Z" fill="${PAL.K}"/><circle cy="14" r="${R}"/></g></svg>`));
     const svg = s.set.firstElementChild, aim = svg.querySelector('.aim'), cups = [...svg.querySelectorAll('.cups g')], layer = svg.querySelector('.balls'), pegs = svg.querySelector('.pegs').children, waiting = [...svg.querySelector('.waiting').children], till = svg.querySelector('.till');
     // The peg the ball has just come off: the one it's touching. (A wall between two cups isn't one.)
-    const flash = b => { const i = PEGS.findIndex(([x, y]) => Math.hypot(b.x - x, b.y - y) < R + PEG + .5); if (i < 0) return; pegs[i].classList.add('hit'); s.wait(120).then(() => pegs[i].classList.remove('hit')); return Math.round((PEGS[i][1] - 70) / 33); };
+    const flash = b => { const i = PEGS.findIndex(([x, y]) => Math.hypot(b.x - x, b.y - y) < R + PEG + .5); if (i < 0) return; pegs[i].classList.add('hit'); s.wait(120).then(() => pegs[i].classList.remove('hit')); return Math.round((PEGS[i][1] - TOP) / APART); };
     let x = W / 2;
     const place = v => { x = aimed(v); aim.setAttribute('transform', `translate(${x} 0)`); };
     for (let n = 0; n < balls; n++) {
@@ -114,11 +119,10 @@ export default {
       const b = ball(x, dice[n]);
       const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       dot.setAttribute('r', R); dot.setAttribute('fill', f); layer.append(dot);
-      let spare = 0;
       await s.loop(dt => {
-        for (spare += dt; spare > STEP && !landed(b); spare -= STEP) if (onward(b)) { const row = flash(b); if (b.vy < 400) sound.peg(row); }
+        const down = going(b, dt, () => { const row = flash(b); if (b.vy < 400) sound.peg(row); });
         dot.setAttribute('cx', b.x); dot.setAttribute('cy', Math.min(b.y, H - R - 2));
-        return landed(b);
+        return down;
       });
       const k = cupAt(b.x);
       const made = cash < WIN && cash + pay[k] >= WIN;
