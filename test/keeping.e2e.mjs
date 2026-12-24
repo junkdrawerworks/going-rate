@@ -150,6 +150,18 @@ const parts = {
     assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
     await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /part 2 of 5/); assert.match(await text(p, '.warn'), /isn’t saving anything/);
   },
+  async 'a game that’s been played three times starts without its card'(p) {
+    const put = async (plays, at = 0) => { await p.goto(`${base}#garage`); await p.evaluate(([plays, at, ids]) => localStorage.setItem('going-rate.v1', JSON.stringify({ games: Object.fromEntries(ids.map(id => [id, { plays, wins: 1, best: null }])), other: { seed: 7, today: '', at, total: 0, marks: Array(at).fill('🟥'), prizes: [], grade: 1, playing: '', left: '', over: false } })), [plays, at, GAMES]); await p.goto(`${base}#show`); };
+    // Played twice, the next one has its card.
+    await put(2); await offers(p, 'Start the show'); await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); await offers(p, 'Play');
+    // Three times, and only the first does. Coming back to one brings the card, and so does coming from the floor.
+    await put(3); await offers(p, 'Start the show'); await press(p, '#play');
+    await playOn(p, '#next'); const on = (await text(p, '#next')).replace('On to ', ''); await press(p, '#next'); await now(p, '.stage'); assert.equal(await text(p, '.bar h1'), on);
+    assert.equal(await p.locator('#play').count(), 0); assert.deepEqual([(await saved(p)).other.at, (await saved(p)).other.moves], [1, []]);
+    await p.click('.back'); await p.click('.ticket.other a'); await offers(p, 'Go on'); assert.equal(await p.locator('.rules li').count(), 3); await press(p, '#play'); await playOn(p, '#next');
+    await p.click('.back'); await p.click('.ticket.other a'); await offers(p, 'Play'); await press(p, '#play');
+    for (let i = 2; i < 5; i++) { await playOn(p, '#next'); await press(p, '#next'); } await now(p, '.curtain'); assert.equal((await saved(p)).shows, 1);
+  },
   async 'a clock put back shows the day that’s been played'(p, c) {
     await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
     await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 2, streak: 2, lastDay: '2026-12-24', today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, total: 5200, marks: ['🟩', '🟩', '🟩', '🟩', '🟩'], prizes: [], grade: 1, playing: '', over: true, filed: true } })));

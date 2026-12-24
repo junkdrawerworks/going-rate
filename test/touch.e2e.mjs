@@ -129,6 +129,14 @@ const parts = {
     const [x, y] = await middle(p, '#next'); await f.tap(x, y); await pause(p, 60); await f.tap(x, y); await pause(p, 300);
     assert.equal(await p.locator('.stage').count(), 0, 'the next part started by itself'); const play = await p.locator('#play').boundingBox(); assert.ok(y > play.y && y < play.y + play.height, 'Play isn’t where the button was, so this shows nothing');
     await pause(p, 500); await f.tap(x, y); await p.waitForSelector('.stage');
+    // A game that's been played three times comes up without its card, and isn't played by the second tap either.
+    for (const next of ['gumdrop', 'measure-up', 'pecking-order', 'fill-er-up', 'moving-day', 'going-up']) {
+      const other = await p.evaluate(async next => { const { lineup, newShow } = await import('/js/show.js'), { game } = await import('/js/games/index.js'); for (let s = 0; s < 2000; s++) { const at = lineup(s).findIndex(x => x.id === next) - 1; if (at >= 0) { game(lineup(s)[at].id).play = async s => s.finish('Wrap it up', { head: 'So', won: false, items: [], cash: 0, mark: '🟥', line: 'So.' }); return { ...newShow(s), at, marks: Array(at).fill('🟥') }; } } }, next);
+      await p.evaluate(([other, next]) => { localStorage.setItem('going-rate.v1', JSON.stringify({ games: { [next]: { plays: 3, wins: 1, best: null } }, other })); location.hash = '#garage'; }, [other, next]); await p.waitForSelector('.shelf'); await p.evaluate(() => { location.hash = '#show'; });
+      await p.waitForSelector('#play'); await pause(p, 800); await p.tap('#play'); await p.waitForSelector('.last'); await pause(p, 800); await p.tap('.last'); await p.waitForSelector('#next'); await pause(p, 800);
+      const [x, y] = await middle(p, '#next'); await f.tap(x, y); await pause(p, 60); await f.tap(x, y); await p.waitForSelector('.stage'); await pause(p, 700);
+      assert.deepEqual(await p.evaluate(() => { const { at, moves, draft } = JSON.parse(localStorage.getItem('going-rate.v1')).other; return { at, moves, draft }; }), { at: other.at + 1, moves: [], draft: null }, `${next} was played by the second tap`);
+    }
   },
   async 'a second finger doesn’t end a hold'(p, c) {
     const f = await hand(p, c); await open(p, 'paddle-up'); const [x, y] = await middle(p, '.hold');

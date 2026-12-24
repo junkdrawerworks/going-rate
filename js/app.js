@@ -206,6 +206,7 @@ const draw = safely((s, just) => {
   nextPart(s);
   again = () => { const t = current(slot, s); if (moved(s, t)) draw(t); };
 });
+const KNOWN = 3;
 // The card for the part that's next, or that they're in the middle of, here or in another tab.
 function nextPart(s) {
   const { game: g } = part(s), notes = [];
@@ -227,7 +228,11 @@ async function playPart(s) {
   const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, moves: go.moves, draft: go.draft, keep: (moves, draft) => jot(go, moves, draft), settle: r => { going = null; after = settle(go, r); go.free(); } });
   if (!after) { onward(slot, s); return; }
   screen(bar(title(s), whole(after.total)) + went(g, r, `<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button>`, { first: r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [], over: strip(after) }), 'card');
-  document.getElementById('next').onclick = () => onward(slot, after, after.over);
+  // A game they've played three times starts without its card. One they're coming back to always has it (nextPart).
+  document.getElementById('next').onclick = () => {
+    const t = current(slot, after);
+    if (after.over || moved(after, t) || !(store.get().games[part(t).game.id]?.plays >= KNOWN)) onward(slot, after, after.over); else { sound.tap(); playPart(t); }
+  };
 }
 // When the next one is, on the closing card of a day's show.
 function tomorrow(s, d) {

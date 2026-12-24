@@ -32,6 +32,8 @@ Each part gets a colored square: green for as good as it gets, yellow for winnin
 
 Leave either show whenever you like, even in the middle of a game, and it's waiting where you left it: today's until midnight, the other for as long as you like. Whatever you'd settled stays settled, with the same prizes at the same prices. If your paddle was up or the pump was running, leaving lets go of it, and a gumball that was in the air falls again the same way.
 
+Once you've played a game three times, the show goes straight into it from the part before. The first part always has its rules up first, and so does one you're coming back to.
+
 ## The games
 
 - **Paddle Up.** The price climbs while you hold your paddle up, and letting go is your bid. The highest bid that isn't over the going rate takes the lot. You're up against one rival for the first lot, two for the second and three for the third, and you can watch their paddles.
