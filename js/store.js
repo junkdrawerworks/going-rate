@@ -17,6 +17,11 @@ function save() {
   try { localStorage.setItem(KEY, raw); seen = raw; ahead = false; } catch { ahead = true; }
 }
 
+// Whether anything is being kept, tried once at the start and then with every save.
+read();
+try { localStorage.setItem(`${KEY}.try`, ''); localStorage.removeItem(`${KEY}.try`); } catch { ahead = true; }
+export const keeps = () => !ahead;
+
 // Good for one look: ask again rather than hold on to it, and change it only in update().
 export const get = () => { read(); return data; };
 export const update = fn => { read(); seen = null; const out = fn(data); save(); return out; };

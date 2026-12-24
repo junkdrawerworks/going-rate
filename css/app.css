@@ -59,6 +59,7 @@ button { font: inherit; color: inherit; }
 .ticket.today p { font-weight: 700; } .ticket.today .btn { margin-top: 10px; width: 100%; }
 .haul { display: flex; justify-content: space-between; gap: 10px; padding: 14px 4px; color: inherit; font-size: 15px; font-weight: 600; text-decoration: none; }
 .haul:hover { text-decoration: underline; }
+.warn { background: var(--K); color: var(--W); border-radius: 12px; padding: 10px 16px; font-size: 15px; font-weight: 700; margin-bottom: 14px; text-wrap: balance; }
 .aisle { font: 400 21px Shrikhand, serif; margin: 4px 4px 10px; }
 .games { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .games a { display: flex; flex-direction: column; background: var(--W); color: inherit; border-radius: 14px; overflow: hidden; text-decoration: none; padding-bottom: 12px; }

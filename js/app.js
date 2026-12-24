@@ -23,7 +23,7 @@ function screen(html, cls) {
 const redraw = () => { const y = scrollY; again?.(); scrollTo(0, y); };
 
 // ---- the floor
-const gone = s => (s.left ? `You walked out of ${game(s.left).name}, so that part’s gone.` : '');
+const gone = s => (game(s.left) ? `You walked out of ${game(s.left).name}, so that part’s gone.` : '');
 const sofar = t => (t.left ? `${gone(t)} Part ${t.at + 1} of 5 is next,` : `You’re on part ${t.at + 1} of 5${t.playing ? ' in another tab' : ''},`) + ` with ${whole(t.total)} so far.`;
 function todayLine() {
   const t = current('today'), d = store.day();
@@ -36,24 +36,32 @@ function otherLine() {
   const t = store.get().other;
   return t && (t.over ? `${gone(t) || t.marks.join('')} You took home ${whole(t.total)}. See how it went.` : sofar(t));
 }
-function floor() {
+// `note` is a line for the top, when something has gone wrong.
+function floor(note = '') {
   if (store.get().other?.bowed) clear();
   const d = store.get(), other = otherLine(), own = ITEMS.filter(i => d.garage[i.id]).length, [a, b, c] = todayLine();
   const streak = d.streak > 1 && d.lastDay >= store.dayBefore(store.day()) ? `<em>${d.streak} days in a row</em>` : '';
   screen(`<header class="hero"><svg class="stripes" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${['#1f7f78', '#f0ac2e', '#e2622b', '#c23b2a'].map((f, i) => `<path d="M${-20} ${40 + i * 20} H${250 - i * 20} Q${330 - i * 20} ${40 + i * 20} ${330 - i * 20} ${120 + i * 1} V320" fill="none" stroke="${f}" stroke-width="20.500"/>`).join('')}</svg>
       <h1 class="logo"><span>Going</span><span>Rate</span></h1><p>Eleven games about what things cost, and a whole show made of them.</p></header>
-    <main><section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
+    <main>${note && `<p class="warn" role="alert">${note}</p>`}<section class="shows"><a class="ticket today" href="#today"><h2>${a} ${streak}</h2><p>${b}</p><b class="btn main">${c}</b></a>
       <div class="ticket other"><a href="#show"><h2>Another show</h2><p>${other || 'A new one every time. Play as many as you like.'}</p></a>${other ? '<button type="button" class="btn plain" id="new">Start a new one</button>' : ''}</div></section>
     <a class="haul" href="#garage"><span><b>${whole(d.haul)}</b> won so far</span><span>The garage: ${own} of ${ITEMS.length} ›</span></a>
-    <h2 class="aisle">Or play one by itself</h2>
+    ${store.keeps() ? '' : '<p class="warn">This browser isn’t saving anything, so your winnings go when you close the page.</p>'}<h2 class="aisle">Or play one by itself</h2>
     <nav class="games" aria-label="The games">${GAMES.map(g => `<a href="#${g.id}" class="g-${g.id}" style="--hue:var(--${g.hue})"><span class="art">${icon(g)}</span><b>${g.name}</b><span class="line">${g.line}</span>${d.games[g.id] ? `<i>${g.record(d.games[g.id])}</i>` : ''}</a>`).join('')}</nav></main>
     <footer class="jd-foot"><p><button type="button" class="btn plain" id="sound">Sound: ${sound.enabled() ? 'on' : 'off'}</button></p>
       <p class="note">The brands are made up. The prices are about what things like these cost in the US in late 2026, and they move a little from one show to the next. Nothing here costs money or pays any.</p>
       <p><a href="https://junkdrawer.works/">Part of junkdrawer.works</a> <span aria-hidden="true">·</span> <a href="https://junkdrawer.works/privacy.html">Privacy</a></p></footer>`, 'floor');
   document.getElementById('sound').onclick = ev => { sound.setEnabled(!sound.enabled()); ev.target.textContent = `Sound: ${sound.enabled() ? 'on' : 'off'}`; };
   if (other) document.getElementById('new').onclick = () => { clear(); go('#show'); };
-  again = floor;
+  again = () => floor(note);
 }
+
+// A screen that can't be drawn, or a game that can't go on: back to the floor, rather than nothing at all.
+function stumble(err) {
+  console.error(err); walkOut();
+  floor('Something went wrong with that one, so here’s the floor.');
+}
+const safely = fn => (...a) => { try { fn(...a); } catch (err) { stumble(err); } };
 
 // ---- the garage
 function garage() {
@@ -77,7 +85,7 @@ function run(g, seed, right, opts) {
   stage = new Stage(document.getElementById('set'), g.id, seed, opts);
   stage.root.style.setProperty('--hue', `var(--${g.hue})`);
   const mine = stage;
-  return g.play(mine).then(r => new Promise(done => { if (mine.on) done(r); }));
+  return new Promise(done => { g.play(mine).then(r => { if (mine.on) done(r); }).catch(err => { if (mine.on) stumble(err); }); });
 }
 const winnings = r => r.items?.length || r.cash ? `<ul class="won">${(r.items || []).map(({ item, price }) => `<li>${picture(item)}<b>${item.name}</b>${tag(money(price))}</li>`).join('')}${r.cash ? `<li class="cash"><b>In cash</b>${tag(money(r.cash))}</li>` : ''}</ul><p class="sum">${money(store.worth(r))}</p>` : '';
 const verdict = r => (r.won ? 'You win' : store.worth(r) ? 'Not a total loss' : 'No sale');
@@ -116,12 +124,12 @@ const look = () => Promise.all(['today', 'other'].map(watch));
 function walkOut() { if (going) { const go = going; going = null; settle(go, null); go.free(); } }
 
 const onward = (slot, s) => draw(current(slot, s));
-function draw(s) {
+const draw = safely(s => {
   const slot = slotOf(s);
   if (s.over) { curtain(s); return; }
   if (s.playing) elsewhere(s); else nextPart(s);
   again = () => { const t = current(slot, s); if (moved(s, t)) draw(t); };
-}
+});
 function elsewhere(s) {
   const { game: g } = part(s);
   screen(`${bar(g.name, whole(s.total))}<main class="title" style="--hue:var(--${g.hue})">${strip(s)}<div class="art">${icon(g)}</div><h2>${g.name}</h2><p>You’re in the middle of this one in another tab. Go on from here and you lose that part.</p><button type="button" class="btn big main" id="take">Go on from here</button></main>`, 'card');
@@ -146,9 +154,9 @@ function nextPart(s) {
   });
 }
 function curtain(s) {
-  const d = store.get();
+  const d = store.get(), prizes = s.prizes.filter(x => byId[x.id]); // one may have gone from the shelves since
   screen(`${bar(title(s))}<main class="result curtain good"><h2>That’s the show</h2><p class="marks">${s.marks.join(' ')}</p>${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum">${whole(s.total)}</p><p>${s.total && s.total >= d.bestShow ? 'Your best show yet.' : `Your best is ${whole(d.bestShow)}.`}${s.today && d.streak > 1 ? ` ${d.streak} days in a row.` : ''}</p>
-    ${s.prizes.length ? `<ul class="won small">${s.prizes.map(x => `<li>${picture(byId[x.id])}<b>${byId[x.id].name}</b>${tag(money(x.price))}</li>`).join('')}</ul>` : ''}
+    ${prizes.length ? `<ul class="won small">${prizes.map(x => `<li>${picture(byId[x.id])}<b>${byId[x.id].name}</b>${tag(money(x.price))}</li>`).join('')}</ul>` : ''}
     <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p></main>`, 'card');
   sound.win(true); bow(s);
   const more = document.getElementById('more'), share = document.getElementById('share');
@@ -161,7 +169,7 @@ function curtain(s) {
   };
 }
 
-function route() {
+const route = safely(() => {
   walkOut(); look();
   const to = location.hash.slice(1);
   if (to === 'garage') garage();
@@ -170,7 +178,7 @@ function route() {
   else if (game(to)) solo(game(to));
   else floor();
   document.title = game(to) ? `${game(to).name} · Going Rate` : 'Going Rate';
-}
+});
 addEventListener('hashchange', route);
 // Back after a while: past midnight a new show is up, on the floor and on the first card of today's.
 const back = () => { if (!document.hidden) { look(); redraw(); } };

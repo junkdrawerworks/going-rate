@@ -121,6 +121,19 @@ const parts = {
     await p.click('.back'); assert.match(await text(p, '.ticket.other p'), /You walked out of Moving Day, so that part’s gone\. You took home \$900\. See how it went\./); assert.equal((await saved(p)).shows, 1);
     await p.click('.ticket.other a'); await now(p, '.curtain'); await p.click('#more'); await now(p, '#play'); assert.equal((await saved(p)).shows, 1); assert.equal((await saved(p)).other, null);
   },
+  async 'a prize that’s gone from the shelves is left off the closing card'(p, c) {
+    await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
+    await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 1, today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, total: 5200, marks: ['🟩', '🟩', '🟩', '🟩', '🟩'], prizes: [{ id: 'sofa', price: 1200 }, { id: 'gone', price: 4000 }], grade: 1, playing: '', left: '', over: true, filed: true } })));
+    await p.goto(`${base}#today`); await p.reload(); await now(p, '.curtain'); assert.equal(await p.locator('.won li').count(), 1); assert.equal(await text(p, '.sum'), '$5,200');
+  },
+  async 'a browser that saves nothing says so, and the games go on'(p, c) {
+    await p.goto(base); await now(p, '.hero'); assert.equal(await p.locator('.warn').count(), 0);
+    await c.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+    await p.reload(); assert.match(await text(p, '.warn'), /isn’t saving anything/);
+    await p.click('.ticket.today'); await p.click('#play'); await playOn(p, '#next'); await p.click('#next');
+    assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
+    await p.click('.back'); assert.match(await text(p, '.ticket.today p'), /part 2 of 5/); assert.match(await text(p, '.warn'), /isn’t saving anything/);
+  },
   async 'a clock put back shows the day that’s been played'(p, c) {
     await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
     await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ shows: 2, streak: 2, lastDay: '2026-12-24', today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, total: 5200, marks: ['🟩', '🟩', '🟩', '🟩', '🟩'], prizes: [], grade: 1, playing: '', over: true, filed: true } })));
@@ -154,6 +167,17 @@ parts['a part of the show counts at its last button too'] = async p => {
     await now(p, i < 4 ? '#play' : '.curtain'); assert.deepEqual((await saved(p)).today.marks, s.today.marks);
   }
   const s = await saved(p); assert.equal(s.today.total, s.haul); assert.equal(s.shows, 1);
+};
+parts['a screen that can’t be drawn gives way to the floor'] = async (p, c) => {
+  await c.clock.setFixedTime(new Date('2026-12-24T12:00')); await p.goto(base);
+  await p.evaluate(() => localStorage.setItem('going-rate.v1', JSON.stringify({ today: { seed: 'day 2026-12-24', today: '2026-12-24', at: 5, marks: [], over: true, filed: true, total: 0 } })));
+  await p.goto(`${base}#today`); await p.reload(); assert.match(await text(p, '.warn'), /^Something went wrong/);
+  await p.click('.g-gumdrop'); await now(p, '#play');
+  // And a game that falls over in the middle does too.
+  await p.route('**/js/games/high-water.js', async r => { const res = await r.fetch(); await r.fulfill({ response: res, body: (await res.text()).replace('const was = deep;', 'throw new Error("oh no");') }); });
+  await p.goto(`${base}#high-water`); await p.reload(); await p.click('#play'); await now(p, '.pad'); await p.keyboard.type('30'); await p.keyboard.press('Enter');
+  assert.match(await text(p, '.warn'), /^Something went wrong/); assert.ok(await p.locator('.games a').count());
+  for (const said of [/reading 'filter'/, /oh no/]) { assert.ok(problems.some(x => said.test(x)), `${said} was never said`); for (let i; (i = problems.findIndex(x => said.test(x))) >= 0;) problems.splice(i, 1); }
 };
 const only = process.argv[2];
 try {
