@@ -1,6 +1,7 @@
 // Everything on the shelves: a made-up product, what a thing like it typically costs in the US, and its picture.
 // The prices are the usual going rate as of late 2026, judged by hand and rounded: no shop's, no brand's.
 // Each show moves them a little (priceOf below), so an answer remembered from last time is only a good guess.
+// The one price that isn't here is a gallon of gas: that's in games/fill-er-up.js.
 
 export const PAL = { K: '#2b1710', W: '#fff6e2', O: '#e2622b', M: '#f0ac2e', T: '#1f7f78', G: '#7c8f33', B: '#8a4b2a', S: '#cdc6b8', D: '#5d5650', N: '#2d4a6b', I: '#f3b79c', R: '#c23b2a', L: '#9fd0c7' };
 const { K, W, O, M, T, G, B, S, D, N, I, R: Z, L: A } = PAL;

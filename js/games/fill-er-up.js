@@ -3,6 +3,9 @@ import { r, c, l, p, PAL } from '../items.js';
 import { aloud, calm, cents, h, holdTo, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
+// What a gallon of regular goes for in late 2026, and how a gas station writes it. It only turns the gallons over.
+export const GALLON = 3.459;
+const GAS = `Regular, ${cents(Math.floor(GALLON * 100) / 100)} ${Math.round(GALLON * 1000) % 10}/10 a gallon`;
 // Dollars a second, t seconds into a squeeze: a trickle that opens right up.
 export const flow = t => 1 + 7 * Math.min(1, t / 2.5) ** 1.5;
 // What that comes to after t seconds, however many frames they were drawn in.
@@ -21,10 +24,10 @@ export default {
   async play(s) {
     // Both squeezes' drips are rolled now, so today's pump is the same pump for everyone.
     const goal = 20 + Math.floor(s.rnd() * 6) * 5, drips = [s.rnd(), s.rnd()];
-    s.set.replaceChildren(h(`<div class="station"><div class="pump"><p class="sign">Stop at <b>${cents(goal)}</b></p><div class="wheels" aria-live="off"></div><p class="gal"><span>0.000</span> gallons</p><svg viewBox="0 20 200 108" aria-hidden="true">${c(70, 66, 42, PAL.M)}${c(70, 66, 35, PAL.W)}${p('M70 38 q-18 26 -18 38 a18 18 0 0 0 36 0 q0 -12 -18 -38Z', PAL.O)}${l('M134 128 V54 Q134 28 153 28 Q172 28 172 50', PAL.K, 9)}${r(122, 121, 24, 7, PAL.K, 1)}${l('M164 60 Q152 66 163 76', PAL.K, 3)}${p('M162 46 H182 L179 76 H165Z', PAL.D)}${r(168, 74, 8, 12, PAL.S, 1)}<g class="drops">${[0, 1, 2].map(i => p(`M172 ${88 + i * 13} q-7 11 0 11 q7 0 0 -11Z`, PAL.M)).join('')}</g></svg></div></div>`));
+    s.set.replaceChildren(h(`<div class="station"><div class="pump"><p class="sign">Stop at <b>${cents(goal)}</b></p><div class="wheels" aria-live="off"></div><p class="gal"><span>0.000</span> gallons<br>${GAS}</p><svg viewBox="0 20 200 108" aria-hidden="true">${c(70, 66, 42, PAL.M)}${c(70, 66, 35, PAL.W)}${p('M70 38 q-18 26 -18 38 a18 18 0 0 0 36 0 q0 -12 -18 -38Z', PAL.O)}${l('M134 128 V54 Q134 28 153 28 Q172 28 172 50', PAL.K, 9)}${r(122, 121, 24, 7, PAL.K, 1)}${l('M164 60 Q152 66 163 76', PAL.K, 3)}${p('M162 46 H182 L179 76 H165Z', PAL.D)}${r(168, 74, 8, 12, PAL.S, 1)}<g class="drops">${[0, 1, 2].map(i => p(`M172 ${88 + i * 13} q-7 11 0 11 q7 0 0 -11Z`, PAL.M)).join('')}</g></svg></div></div>`));
     const wheels = s.set.querySelector('.wheels'), gal = s.set.querySelector('.gal span'), pump = s.set.querySelector('.pump');
     let v = 0;
-    const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / 3.199).toFixed(3); }; show();
+    const show = () => { const str = v.toFixed(2).padStart(5, '0'); wheels.innerHTML = '<i>$</i>' + [...str].map(ch => ch === '.' ? '<i>.</i>' : `<b>${ch}</b>`).join(''); gal.textContent = (v / GALLON).toFixed(3); }; show();
     // What it comes to with this much on the pump.
     const outcome = v => {
       const left = Math.round((goal - v) * 100) / 100, g = grade(left), truck = s.opts.show ? TRUCKS[g][0] : '';
