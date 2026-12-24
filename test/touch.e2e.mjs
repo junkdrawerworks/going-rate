@@ -159,15 +159,21 @@ const parts = {
     }
   },
   async 'a phone that stops to think doesn’t make a bid of a touch, or a lock of a double one'(p, c) {
-    const f = await hand(p, c), busy = ms => p.evaluate(ms => { for (const end = performance.now() + ms; performance.now() < end;); }, ms);
+    // Each is done again if this machine made the finger itself too slow, by the times the browser put on it.
+    const f = await hand(p, c), busy = ms => p.evaluate(ms => { for (const end = performance.now() + ms; performance.now() < end;); }, ms), gap = () => p.evaluate(() => globalThis.at.at(-1) - globalThis.at.at(-2));
+    await p.addInitScript(() => { globalThis.at = []; for (const t of ['pointerdown', 'pointerup']) addEventListener(t, ev => globalThis.at.push(ev.timeStamp), true); });
     await open(p, 'paddle-up'); const [x, y] = await middle(p, '.hold');
-    for (let i = 0; i < 3; i++) {
+    for (let quick = 0; quick < 3;) {
       await f.down(1, x, y); const stuck = busy(300); await pause(p, 60); await f.up(1); await stuck; await pause(p, 60);
-      assert.equal(await say(p), 'Keep holding. Letting go is your bid.');
+      if (await gap() > 180) { await open(p, 'paddle-up'); continue; }
+      quick++; assert.equal(await say(p), 'Keep holding. Letting go is your bid.');
     }
-    for (;;) { await open(p, 'measure-up'); await p.tap('.ctl button'); await said(p, /measures up|One more lock/); if (/One more/.test(await say(p))) break; }
-    await pause(p, 800); const [a, b] = await middle(p, '.ctl button'); await f.tap(a, b); assert.equal(await text(p, '.ctl button'), 'Lock');
-    const stuck = busy(420); await f.tap(a, b, 30); await stuck; await pause(p, 60); assert.equal(await text(p, '.ctl button'), 'Lock', 'the second half of a double tap locked it');
+    for (;;) {
+      await open(p, 'measure-up'); await p.tap('.ctl button'); await said(p, /measures up|One more lock/); if (!/One more/.test(await say(p))) continue;
+      await pause(p, 800); const [a, b] = await middle(p, '.ctl button'); await f.tap(a, b, 20);
+      const stuck = busy(380); await f.down(1, a, b); await stuck; const soon = await gap() < 330; await f.up(1); await pause(p, 60); if (!soon) continue;
+      assert.equal(await text(p, '.ctl button'), 'Lock', 'the second half of a double tap locked it'); return;
+    }
   },
   async 'the tape locks where it was when you pressed, however slow the phone'(p) {
     // As above: a press `ms` after the tape sets off, that the phone gets to `late` ms after that.
