@@ -9,6 +9,8 @@ const SIZES = ['390x844', '360x640', '1280x800', '1280x720', '430x740', '412x780
 const EDGES = { 390: [47, 0, 34, 0], 375: [50, 0, 34, 0], 844: [0, 47, 21, 47] };
 // A phone set to very big print is as good as this narrow. The hens fit it.
 const NARROW = { '260x600': 'pecking-order' };
+// Deals that take the most room: long names in the coop, and a cup that pays $1,000.
+const HARD = { 'pecking-order': [[0, 0], [1, 0]], gumdrop: [[14, 'right']] };
 // 'each' is one of everything at a price that never gets there, so the receipt has all seven lines.
 const HOWS = {
   'paddle-up': ['sharp', 'greedy'], gumdrop: ['right', 'wrong'], 'high-water': ['damp', 'wet'], 'boiling-point': [2, 0], 'paper-or-plastic': ['in', 'over', 'short', 'each'], 'measure-up': [1, 0],
@@ -19,8 +21,8 @@ async function look(p, c, size) {
   const [width, height] = size.match(/\d+/g).map(Number);
   if (size.includes('installed')) { const [top, right, bottom, left] = EDGES[width]; await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } }); }
   await p.goto(base); await p.waitForSelector('.hero'); await p.evaluate(() => document.fonts.ready);
-  for (const [id, hows] of Object.entries(HOWS)) if (!(only || NARROW[size]) || id === (only || NARROW[size])) for (const [i, how] of hows.entries()) {
-    const odd = await p.evaluate(async ([id, seed, how]) => { const { play, eyes } = await import('/test/quick.mjs'); return (await play(id, seed, how, { eyes: eyes(), show: seed % 2 > 0, grade: id === 'moving-day' ? seed % 4 : undefined, dt: 1 / 20, price: how === 'each' ? () => 3.29 : undefined })).odd; }, [id, i + 3 + (+process.env.SEED || 0), how]);
+  for (const [id, hows] of Object.entries(HOWS)) if (!(only || NARROW[size]) || id === (only || NARROW[size])) for (const [seed, how] of [...hows.map((how, i) => [i + 3 + (+process.env.SEED || 0), how]), ...HARD[id] || []]) {
+    const odd = await p.evaluate(async ([id, seed, how]) => { const { play, eyes } = await import('/test/quick.mjs'); return (await play(id, seed, how, { eyes: eyes(), show: seed % 2 > 0, grade: id === 'moving-day' ? seed % 4 : undefined, dt: 1 / 20, price: how === 'each' ? () => 3.29 : undefined })).odd; }, [id, seed, how]);
     wrong.push(...odd.map(x => `${size}, ${id}, ${how}: ${x}`));
   }
 }

@@ -166,6 +166,7 @@ html:has(.garage) { scroll-padding-bottom: 130px; }
 .machine { touch-action: none; cursor: grab; } .cups .hit rect { animation: pop .5s; } .cups text { font-size: 13px; } .cups .rich { font-size: 11px; } .pegs .hit { fill: var(--M); stroke: var(--M); stroke-width: 5; }
 .machine .won { animation: till .3s 5 alternate; } @keyframes till { to { fill: #fff; font-size: 24px; } }
 @container (max-height: 480px) { .cups text { font-size: 16px; } .cups .rich { font-size: 14px; } }
+@container (max-height: 300px) { .cups .rich { font-size: 16px; } }
 @keyframes pop { 40% { fill: #fff; } }
 
 /* High Water */
@@ -204,6 +205,8 @@ html:has(.garage) { scroll-padding-bottom: 130px; }
 .perches .hen { width: var(--hen); margin-bottom: -5px; } .perches .pic { width: var(--thing); } .perches b { font-size: 16px; line-height: 1.2; align-self: center; } .perches .tag { align-self: center; font-size: 16px; min-width: 84px; text-align: center; } /* as wide before the price as after, so the name beside it stays put */
 .perches .picked button { background: var(--M); border-radius: 10px 10px 0 0; } .perches .picked .hen { animation: hop .4s infinite alternate; } @keyframes hop { to { transform: translateY(-6px); } }
 .perches .laid .hen { animation: hop .16s 4 alternate; } .egg { position: absolute; left: calc(var(--hen) * .82); bottom: 7px; width: 15px; animation: lay .3s ease-out; } @keyframes lay { from { transform: translateY(-12px) scale(.3); } }
+/* on a small phone the birds give way, so a long name doesn't take three lines and push the last perch off */
+@container (max-width: 300px) { .g-pecking-order .coop { --hen: 38px; --thing: 34px; } .perches button { gap: 6px; } .perches b { font-size: 14.5px; line-height: 1.15; } }
 @container (max-width: 270px) { .coop { --hen: 32px; --thing: 32px; } .perches button { grid-template: auto auto / var(--hen) var(--thing) 1fr auto; gap: 0 6px; padding-top: 2px; } .perches b { font-size: 14px; } .perches button > b { grid-area: 1 / 1 / 2 / 5; } .perches .hen { grid-area: 2 / 1; } .perches .pic { grid-area: 2 / 2; } .perches .tag { grid-area: 2 / 4; } }
 
 /* Wrong Number */
