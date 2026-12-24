@@ -57,7 +57,7 @@ const parts = [
   // Every ending pays what the rules say, by itself and in a show, and fits the screen; then the lot of them add up.
   ...[TALL, SHORT].map(size => [async p => {
     await open(p); const paid = [];
-    let more = false, sparse = false; // sparse: a lawn that couldn't have filled the truck
+    const gauges = new Set(); let more = false, sparse = false; // sparse: a lawn that couldn't have filled the truck
     for (const [id, endings] of Object.entries(ENDINGS)) for (const [how, reached, pays] of endings) {
       let got = 0;
       for (let seed = 1; seed <= 12 && got < 2; seed++) {
@@ -92,7 +92,11 @@ const parts = [
         if (id === 'moving-day' && x.won) { const [, pc] = x.line.match(/(\d+)% (?:full, and the neighbors|of the limit)/); assert.equal(+pc, x.score); assert.equal(x.score >= 90, how === 'full', x.line);
           // The best load there was is green however full it was, and a lawn that couldn't have filled the truck owns up to it.
           const limit = num(x.shown.match(/ of \$([\d,]+)</)[1]), top = Math.floor(best(x.dealt.map(i => i.price), limit) * 100 / limit), told = [x.line, x.said.at(-1)].map(t => t.match(/The most this lawn could do was (\d+)%\./)?.[1]);
-          assert.equal(x.mark === '🟩', x.score === top || how === 'full', x.line); assert.deepEqual(told, how === 'some' && top < 90 ? [`${top}`, `${top}`] : [undefined, undefined], x.line); sparse ||= how === 'some' && top < 90; }
+          assert.equal(x.mark === '🟩', x.score === top || how === 'full', x.line); assert.deepEqual(told, how === 'some' && top < 90 ? [`${top}`, `${top}`] : [undefined, undefined], x.line); sparse ||= how === 'some' && top < 90;
+          // The gauge is the same on every lawn before the truck's loaded. After, it's as full as the truck, and the mark is at 90% only if that could be done.
+          gauges.add(x.start); const gauge = x.shown.match(/<div class="gauge([^"]*)".*?<\/div>/), at = gauge[0].match(/scaleX\(([\d.]+)\)/)[1]; assert.equal(Math.floor(at * 100 + 1e-9), x.score, what); assert.equal(gauge[1].trim(), x.mark === '🟩' ? 'made' : '', what);
+          assert.equal(gauge[0].replace(/<[^>]+>/g, ''), top < 90 ? `Most: ${top}%` : '90%', what); assert.ok(gauge[0].includes(`aria-label="${x.score}% of the limit. The ${top < 90 ? `most this lawn could do was ${top}%` : 'neighbors come at 90%'}."`), gauge[0]);
+          assert.equal(x.told.filter(t => /% of the limit\.$/.test(t)).length, how === 'full' ? x.told.length : x.items.length, what); }
         // Reaching $500 is a win there and then, and a loss says how far off it was.
         if (id === 'gumdrop') assert.equal(x.said.filter(t => t.includes('glass')).length, 1, `${what}: how to drop one is said once`);
         if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
@@ -147,7 +151,7 @@ const parts = [
       }
       assert.ok(got, `never got ${id} to end with ${how}`);
     }
-    assert.ok(more, 'nobody bagged two of anything'); assert.ok(sparse, 'every lawn could fill the truck');
+    assert.ok(more, 'nobody bagged two of anything'); assert.ok(sparse, 'every lawn could fill the truck'); assert.equal(gauges.size, 1, 'the gauge gives something away');
     // Kept, one after another without a reload.
     await p.evaluate(async paid => { const { record } = await import('/js/store.js'); for (const { id, items, ...r } of paid) record(id, { ...r, items: items.map(i => ({ item: { id: i.id }, price: i.price })) }); }, paid);
     const s = await saved(p), items = paid.flatMap(x => x.items), tally = {}; for (const i of items) tally[i.id] = (tally[i.id] || 0) + 1;

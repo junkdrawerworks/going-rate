@@ -33,7 +33,13 @@ export default {
   async play(s) {
     const six = [...s.draw(3, ['grand'], { gap: 1.1 }), ...s.draw(3, ['good'])].sort((a, b) => a.item.name < b.item.name ? -1 : 1);
     const g = s.opts.grade ?? 1 + Math.floor(s.rnd() * 3), [name, share] = TRUCKS[g], limit = limitFor(six.map(i => i.price), share);
-    s.set.replaceChildren(h(`<div class="move"><p class="goal ${g === 3 ? 'long' : ''}">${s.opts.show ? `You got the ${name.slice(name.indexOf(' ') + 1)}` : `Today it’s ${name}`}. Limit <b>${money(limit)}</b></p><div class="lawn">${six.map(it => `<button type="button" aria-pressed="false">${picture(it.item)}<b>${it.item.name}</b>${tag('$ ?', 'blank')}</button>`).join('')}</div><div class="road">${truck(g)}</div></div>`));
+    s.set.replaceChildren(h(`<div class="move"><p class="goal ${g === 3 ? 'long' : ''}">${s.opts.show ? `You got the ${name.slice(name.indexOf(' ') + 1)}` : `Today it’s ${name}`}. Limit <b>${money(limit)}</b></p><div class="gauge" role="img"><i></i><b>90%</b></div><div class="lawn">${six.map(it => `<button type="button" aria-pressed="false">${picture(it.item)}<b>${it.item.name}</b>${tag('$ ?', 'blank')}</button>`).join('')}</div><div class="road">${truck(g)}</div></div>`));
+    // How full the truck is, with a mark where the neighbors come. The mark's the same on every lawn, whether or not this one
+    // can get there: knowing which would be a hint about the prices. That's owned up to once the count is over.
+    const gauge = s.set.querySelector('.gauge'), fill = v => {
+      const w = v ? load(v, limit) : ''; gauge.firstElementChild.style.transform = `scaleX(${Math.min(1, v / limit)})`;
+      gauge.classList.toggle('made', w === 'full'); gauge.classList.toggle('bad', w === 'over'); gauge.setAttribute('aria-label', `${Math.floor(v * 100 / limit)}% of the limit. The neighbors come at ${FULL * 100}%.`);
+    }; fill(0);
     const els = [...s.set.querySelectorAll('.lawn button')], on = new Set(); let open = true;
     els.forEach((el, i) => s.listen(el, 'click', () => { if (!open) return; on.has(i) ? on.delete(i) : on.add(i); el.setAttribute('aria-pressed', on.has(i)); sound.thunk(); go.disabled = !on.size; go.textContent = on.size ? `Drive off with ${on.size}` : 'Load something'; }));
     s.say('Tap a prize to load it, and again to take it off.');
@@ -61,9 +67,13 @@ export default {
     s.say('Let’s see what that comes to.');
     for (const i of [...on].sort((a, b) => six[a].price - six[b].price)) {
       await s.wait(950); total += six[i].price; show(i); sound.ding(); aboard(i);
-      goal.classList.remove('long'); goal.innerHTML = `<b>${money(total)}</b> of ${money(limit)}`; goal.classList.toggle('bad', total > limit);
+      goal.classList.remove('long'); goal.innerHTML = `<b>${money(total)}</b> of ${money(limit)}`; goal.classList.toggle('bad', total > limit); fill(total); s.tell(`${money(total)}, ${Math.floor(total * 100 / limit)}% of the limit.`);
     }
     await s.wait(800);
+    if (load(top, limit) !== 'full') {
+      const mark = gauge.lastElementChild; mark.innerHTML = `<span>Most: </span>${most}%`; gauge.style.setProperty('--at', `${top * 100 / limit}%`); mark.classList.toggle('after', most < 50);
+      gauge.classList.toggle('made', packed); gauge.setAttribute('aria-label', `${filled}% of the limit. The most this lawn could do was ${most}%.`);
+    }
     if (w === 'over') sound.lose(); else sound.win(w === 'full');
     s.say(w === 'over' ? `${money(total - limit)} too much. ${s.one(['That was the axle.', 'And that was the sound of the axle.', 'The axle has handed in its notice.'])}` : w === 'full' ? 'Packed to the doors. Here come the neighbors with the rest of it.' : packed ? 'No other load would have come closer. Nicely packed.' : `${money(limit - total)} of room left. ${short ? `The most this lawn could do was ${most}%.` : 'Off it goes.'}`);
     if (w === 'full') {

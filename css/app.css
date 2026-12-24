@@ -265,6 +265,10 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
 .lawn button { background: #fff6e2cc; border: 0; border-radius: 10px; padding: 6px 4px 8px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 3px; min-height: 0; cursor: pointer; position: relative; touch-action: manipulation; } .lawn .pic { width: 74%; flex: 0 1 auto; min-height: 38px; } .lawn b { font-size: 13px; line-height: 1.15; } .lawn .tag { font-size: 14px; padding: 1px 8px 1px 18px; } .lawn .tag b { font-size: inherit; line-height: inherit; }
 .lawn [aria-pressed='true'] { background: var(--M); box-shadow: 0 0 0 3px var(--K); } .lawn [aria-pressed='true']::after { content: '✓'; position: absolute; right: 5px; top: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--K); color: var(--W); font: 800 13px/22px Figtree, sans-serif; text-align: center; }
 .lawn .aboard .pic { opacity: .25; } .fly { position: absolute; z-index: 1; pointer-events: none; }
+/* How full the truck is: up to the mark, past it, and over the limit. Before anything's counted the mark is only dashes. */
+.gauge { --at: 90%; position: relative; flex: none; height: 24px; border: 3px solid var(--K); border-radius: 99px; background: var(--W); overflow: hidden; } .gauge i { position: absolute; inset: 0; background: var(--M); transform-origin: 0 0; transition: transform .4s ease-out; }
+.gauge b { position: absolute; inset-block: 0; right: calc(100% - var(--at)); padding-right: 6px; border: dashed var(--K); border-width: 0 2px 0 0; font: 800 12.500px/18px Figtree, sans-serif; white-space: nowrap; transition: right .5s; } .gauge .after { right: auto; left: var(--at); padding: 0 0 0 6px; border-width: 0 0 0 2px; }
+.gauge.made i { background: var(--good); } .gauge.bad i { background: var(--R); } .gauge:is(.made, .bad) b { color: var(--W); border-color: var(--W); border-style: solid; } .gauge.made .after { color: inherit; border-color: var(--K); }
 .road { display: flex; flex-shrink: 4; min-height: 56px; border-bottom: 8px solid #5d5650; margin-inline: -16px; position: relative; } /* to the edge of the screen, both ways */ .truck { flex: 1; min-width: 0; min-height: 48px; max-height: 118px; margin-bottom: -3px; } .truck.gone { animation: gone 1.6s ease-in forwards; } @keyframes gone { to { transform: translateX(560px); } } .truck.sinks { animation: sinks .25s; } @keyframes sinks { 50% { transform: translateY(3px); } }
 .spill { position: absolute; left: 4px; bottom: -4px; padding: 5px; display: flex; animation: spill .5s ease-in; } .spill .pic { width: 30px; } .spill .pic + .pic { margin-left: -13px; } .spill .pic:nth-child(even) { rotate: 18deg; } .spill .pic:nth-child(3n) { rotate: -24deg; } @keyframes spill { from { transform: translate(var(--out, 110px), -34px) scale(.5); } }
  .truck.broke { transform: rotate(-7deg) translateY(5px); transition: transform .3s; }
@@ -318,7 +322,7 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
   .lift { grid-template-columns: 136px 1fr; } .shaft li { white-space: nowrap; }
   .pump { max-width: 300px; } .pump .sign { line-height: 1.1; } .wheels { margin: 4px 0; padding-block: 4px; }
   .road { margin-inline: 0 -14px; } .spill { bottom: 0; --out: 40px; } .spill .pic { width: 22px; }
-  .move { display: grid; grid-template: 1fr auto / minmax(0, 2.6fr) minmax(0, 1fr); column-gap: 14px; height: 100%; } .lawn { grid-area: 1 / 1 / 3; align-self: center; max-height: 100%; } .move .goal { align-self: end; } .road { align-self: end; }
+  .move { display: grid; grid-template: 1fr auto auto / minmax(0, 2.6fr) minmax(0, 1fr); column-gap: 14px; height: 100%; } .lawn { grid-area: 1 / 1 / 4; align-self: center; max-height: 100%; } .move .goal { align-self: end; } .road { align-self: end; }
 }
 /* The smallest phones on their side: the buttons get more of the width, the dial less, and the bag goes over its receipt. */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) and (max-width: 699px) {
@@ -326,7 +330,7 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
   .lot { column-gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } .paddles i { font-size: min(13px, 3.5cqw); letter-spacing: -.03em; }
   .phone { column-gap: 10px; } .phone .dial { height: min(100cqh, 58cqw); } .calls li { padding: 4px; } .phone .disc .tag, .lot .disc .tag { right: -8%; } .next .disc .tag { right: 0; } .key.go { font-size: 15px; }
   .checkout { grid-template-columns: minmax(0, 1fr) 166px; column-gap: 12px; } .till { grid-template-columns: none; gap: 2px; } .bag { width: 48px; margin: 0 auto; } .bag b { font-size: 22px; }
-  .lawn .tag { font-size: 12.5px; padding: 1px 5px; } .lawn .tag:not(.good, .bad)::before { display: none; }
+  .gauge span { display: none; } .lawn .tag { font-size: 12.5px; padding: 1px 5px; } .lawn .tag:not(.good, .bad)::before { display: none; }
   .look { place-items: center; } .look .pic { width: min(100cqw - 34px, 100cqh); } .look .tag { left: auto; right: 0; top: auto; bottom: 0; }
 }
 /* Between those and the next, an auction has room for what a thing's called but not for the line about it. */

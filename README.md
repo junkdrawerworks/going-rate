@@ -16,7 +16,7 @@
   &nbsp;
   <img src="docs/phone-wrong-number.png" alt="Wrong Number: a rotary dial part-way round, a pool table with a blank price tag, and a first call with two of its four digits in the right place, ticked, and the line saying which" width="250">
   &nbsp;
-  <img src="docs/phone-moving-day.png" alt="Moving Day: six prizes on a lawn, three of them picked, over a box truck with a $22,900 limit" width="250">
+  <img src="docs/phone-moving-day.png" alt="Moving Day: six prizes on a lawn, three of them picked, over a box truck with a $22,900 limit, and an empty gauge with a mark at 90%" width="250">
 </p>
 
 ## The show
@@ -42,7 +42,7 @@ Each part gets a colored square: green for as good as it gets, yellow for winnin
 - **Wrong Number.** The price is a four-digit extension and you have the digits, scrambled. Two calls to get through, and $1,000 on top if you do it on the first.
 - **Going Up.** A department-store elevator: does the next thing cost more or less than the last? Ten floors to the roof, and the cable takes one wrong answer.
 - **Fill 'Er Up.** Hold to pump, let go to stop. Two squeezes to get as close to the sign as you can without a cent over.
-- **Moving Day.** Six prizes on the lawn, no prices, and a truck with a limit in dollars. Stay under and it's all yours. Fill it to 90% and the neighbors bring the rest of the lawn. About half the lawns can't do that, so the most that would have fit counts as the best there is too.
+- **Moving Day.** Six prizes on the lawn, no prices, and a truck with a limit in dollars. Stay under and it's all yours. A gauge shows how full it is as it's added up. Get to 90% and the neighbors bring the rest of the lawn. About half the lawns can't do that, so the most that would have fit counts as the best there is too.
 
 ## The prices
 

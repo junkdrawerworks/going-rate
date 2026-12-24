@@ -141,6 +141,7 @@ const players = {
     let done = false;
     return () => {
       if (done || !s.q('.lawn')) { s.button()?.click(); return; }
+      s.start = s.q('.gauge').outerHTML;
       const rows = [...s.root.querySelectorAll('.lawn button')], six = rows.map(r => s.items.find(i => i.item.name === r.querySelector('b').textContent).price), limit = num(s.q('.goal b').textContent);
       const sum = m => six.reduce((a, v, k) => a + (m >> k & 1 ? v : 0), 0), masks = Array.from({ length: 63 }, (_, m) => m + 1);
       const m = how === 'full' ? masks.find(m => load(sum(m), limit) === 'full') || 1 : how === 'over' ? 63 : how === 'best' ? masks.filter(m => sum(m) <= limit).sort((a, b) => sum(b) - sum(a))[0] : masks.filter(m => !(m & m - 1)).sort((a, b) => sum(a) - sum(b))[0];
@@ -161,7 +162,7 @@ export async function play(id, seed, how, { dt = 1 / 60, eyes, ...opts } = {}) {
   s.close();
   const r = { ...over, items: over.items.map(i => ({ id: i.item.id, price: i.price })) };
   const rnd = mulberry(seed), dealt = { gumdrop: () => deal(rnd, opts.price), 'pecking-order': () => flock(rnd, opts.price), 'wrong-number': () => [caller(rnd)], 'going-up': () => ride(rnd, opts.price) }[id]?.() || s.items;
-  return { ...r, settled, said: s.said, told: s.told, shown: s.shown, tune: heard.at(-2), ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
+  return { ...r, settled, said: s.said, told: s.told, start: s.start, shown: s.shown, tune: heard.at(-2), ahead: s.ahead, spills: s.spills, odd: [...s.odd], dealt: dealt.map(i => ({ id: i.item.id, price: i.price })) };
 }
 // What's wrong with the screen, by where everything on it has ended up. The page is as tall as the window, so what doesn't
 // fit isn't off the end of it: it's under the bar or the announcer, or on top of its neighbor. `still` is the picture that
