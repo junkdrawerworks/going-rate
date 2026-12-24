@@ -7,6 +7,7 @@ import { join, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { pw, root, TYPES, TALL, SHORT, site, saved, playOn, press } from './site.mjs';
+import { regulars } from '../js/regulars.js';
 
 // The server answers the way GitHub Pages does: a browser may keep each file for ten minutes, and asks again by its
 // ETag. `net` is the connection: 'up', 'down' (the server drops every connection), 'stalled' (a train, a captive
@@ -112,8 +113,15 @@ async function playGames() {
       await adds(); assert.equal(await p.locator('#how').textContent(), `Your first show. ${total ? 'That’s the one to beat' : 'It only goes up from here'}. There’s a new one at midnight.`);
       s = await saved(p); assert.equal(s.shows, 1); assert.equal(s.streak, 1); assert.equal(s.today.marks.length, 5);
       await p.evaluate(() => { delete Navigator.prototype.share; }); await p.click('#share'); await p.waitForFunction(() => document.querySelector('.told').textContent);
-      assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^Going Rate, .*\n.+ \$[\d,]+ won\nhttps:\/\/going-rate\.junkdrawer\.works\/$/);
-      await p.reload(); await p.waitForSelector('.curtain', { timeout: 5000 }); assert.equal((await saved(p)).shows, 1, 'today’s show could be played twice');
+      assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^Going Rate, .*\n.+ \$[\d,]+ won\n(Beat (all|(\d|none) of) 3 regulars|Beaten by all 3 regulars)\nhttps:\/\/going-rate\.junkdrawer\.works\/$/);
+      // The regulars are up there with them, dearest first, and they're the three everybody has: nobody's told this browser who they are.
+      const { today } = await saved(p), three = regulars(today.seed); assert.deepEqual(today.regulars, three.map(x => x.total));
+      const up = [{ name: 'You', total: today.total }, ...three].map(x => [x.name, Math.round(x.total)]).sort((a, b) => b[1] - a[1]).map(([name, v]) => `${name}$${v.toLocaleString('en-US')}`);
+      const board = () => p.locator('.board li').allTextContents(); assert.deepEqual(await board(), up); assert.equal(await p.locator('.board .you').count(), 1);
+      await p.reload(); await p.waitForSelector('.curtain', { timeout: 5000 }); assert.equal((await saved(p)).shows, 1, 'today’s show could be played twice'); assert.deepEqual(await board(), up);
+      // One that's come this far without them has them worked out there and then, and what it was told once, it's told again.
+      const seated = async all => { await p.evaluate(all => { const s = JSON.parse(localStorage.getItem('going-rate.v1')); s.today.regulars = all; localStorage.setItem('going-rate.v1', JSON.stringify(s)); }, all); await p.reload(); await p.waitForSelector('.board'); return board(); };
+      assert.deepEqual(await seated(undefined), up); assert.deepEqual((await seated([3, 2, 1])).filter(t => !t.startsWith('You')), ['Marge$3', 'Walt$2', 'Gus$1']);
       await p.click('.back'); await p.waitForSelector('.ticket.today'); assert.match(await p.locator('.ticket.today').textContent(), /See how it went/);
       await p.click('.haul'); await p.waitForSelector('.shelf'); assert.equal(await p.locator('.shelf li').count(), 88);
       // Every place says something: what's there, or where to win it without giving away what it is.
@@ -123,7 +131,7 @@ async function playGames() {
       // Another show, start to finish, from the closing card of today's.
       await p.goto(`${base}#today`); await p.click('.curtain a[href="#show"]'); await p.waitForFunction(() => document.title === 'Another show · Going Rate');
       for (let i = 0; i < 5; i++) { await press(p, '#play'); await playOn(p, '#next'); await press(p, '#next'); }
-      assert.equal((await saved(p)).shows, 2); assert.ok(await p.locator('#more').count()); await adds();
+      assert.equal((await saved(p)).shows, 2); assert.ok(await p.locator('#more').count()); assert.equal(await p.locator('.regulars').count(), 0); await adds();
     });
     await Promise.all([show, lane(), lane(), lane()]);
     assert.deepEqual(problems, [], 'problems while playing');

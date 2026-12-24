@@ -15,7 +15,7 @@ import { extension, hits, caller, angle, turn, clicks, CALLS, FIRST } from '../j
 import { ride, TOP, WRONG, FARE } from '../js/games/going-up.js';
 import { flow, pumped, drip, grade, FULL, NEAR, PAYS } from '../js/games/fill-er-up.js';
 import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js';
-import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
+import { lineup, newShow, advance, prices, compared, shareText } from '../js/show.js';
 import { Stage, aloud, money } from '../js/stage.js';
 import { dayAfter } from '../js/store.js';
 import { regulars, totals, REGULARS } from '../js/regulars.js';
@@ -173,6 +173,7 @@ test('a show: same seed, same show; five parts; the pump picks the truck', () =>
   advance(s, { mark: '🟨' }, 0);
   assert.ok(s.over); assert.equal(s.total, 2300);
   assert.equal(shareText(s), 'Going Rate, December 24\n🟩⬛🟥🟩🟨 $2,300 won\nhttps://going-rate.junkdrawer.works/');
+  assert.equal(shareText({ ...s, regulars: [9000, 2299, 0] }), 'Going Rate, December 24\n🟩⬛🟥🟩🟨 $2,300 won\nBeat 2 of 3 regulars\nhttps://going-rate.junkdrawer.works/');
 });
 test('today’s show takes turns through the eight middle games', () => {
   const on = Array.from({ length: 4000 }, (_, i) => lineup(`day ${dayAfter('2025-12-31', i)}`).slice(1, 3).map(x => x.id)), last = {}, away = [];
@@ -259,6 +260,11 @@ test('the regulars: sharp, fair and years since they’ve been to a shop, and no
 });
 const WENT = ['🟩', '🟨', '🟥'];
 test('the regulars’ totals come to the same a part at a time', async () => assert.deepEqual(await Promise.all(DAYS.slice(0, 5).map(totals)), days.slice(0, 5).map(d => d.map(x => x.total))));
+test('how you did against them goes by the dollars on the card, and a tie’s nobody’s', () => {
+  const says = (total, ...regulars) => { const { told, shared } = compared({ total, regulars }); return [told, shared]; };
+  assert.deepEqual(says(100, 1, 2, 3), ['You beat all 3 regulars', 'Beat all 3 regulars']); assert.deepEqual(says(100, 1, 200, 3), ['You beat 2 of the 3 regulars', 'Beat 2 of 3 regulars']); assert.deepEqual(says(100, 300, 200, 3), ['You beat 1 of the 3 regulars', 'Beat 1 of 3 regulars']);
+  assert.deepEqual(says(0, 1, 2, 3), ['All 3 regulars beat you', 'Beaten by all 3 regulars']); assert.deepEqual(says(100.4, 100.1, 200, 300), ['You beat none of the 3 regulars', 'Beat none of 3 regulars']); assert.deepEqual(says(100.1, 100.4, 5, 5), ['You beat 2 of the 3 regulars', 'Beat 2 of 3 regulars']);
+});
 test('a show and its regulars come out the same in every browser: none of it goes by what a browser may round its own way', async () => {
   const loose = ['exp', 'expm1', 'log', 'log2', 'log10', 'log1p', 'pow', 'sin', 'cos', 'tan', 'atan', 'atan2', 'hypot', 'cbrt', 'sinh', 'cosh', 'tanh'], was = Object.fromEntries(loose.map(k => [k, Math[k]]));
   try { for (const k of loose) Math[k] = () => { throw new Error(`it used Math.${k}`); }; assert.deepEqual(DAYS.slice(0, 200).map(regulars), days.slice(0, 200)); } finally { Object.assign(Math, was); }

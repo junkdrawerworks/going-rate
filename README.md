@@ -30,6 +30,8 @@ Today's show is the same for everyone and you get one go a day. Another show is 
 
 Each part gets a colored square: green for as good as it gets, yellow for winning something, and red for winning nothing. They mean the same in every game, and they're what you share. Nobody is sent home early. Everything you win goes in the garage, which has a place for all 88 prizes. Tap a place there for what it is, or which games you can win it at.
 
+**The regulars** play today's show too. Marge knows her prices, Walt's about average, and Gus hasn't been to a shop in years. When you're done you see what each of them came home with, and how many you beat goes in what you share. They play all five parts by the same rules as you, with dice that go by the day, so everybody sees the same three totals and nothing is sent anywhere. Marge beats Walt about two days in three, and Gus has his moments.
+
 Leave either show whenever you like, even in the middle of a game, and it's waiting where you left it: today's until midnight, the other for as long as you like. Whatever you'd settled stays settled, with the same prizes at the same prices. If your paddle was up or the pump was running, leaving lets go of it, and a gumball that was in the air falls again the same way.
 
 Once you've played a game three times, the show goes straight into it from the part before. The first part always has its rules up first, and so does one you're coming back to.

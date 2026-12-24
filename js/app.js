@@ -4,7 +4,8 @@ import { ITEMS, about, byId, picture } from './items.js';
 import { Stage, byKey, clock, control, hurried, h, money, sr, tag, timed } from './stage.js';
 import * as store from './store.js';
 import * as sound from './sound.js';
-import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, slotOf, part, prices, shareText } from './show.js';
+import { lineup, current, moved, begin, jot, release, taken, settle, bow, clear, slotOf, part, prices, compared, seat, shareText } from './show.js';
+import { REGULARS, totals } from './regulars.js';
 
 const app = document.getElementById('app');
 const icon = (g, art = g.art) => `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
@@ -231,6 +232,7 @@ async function playPart(s) {
   let after = null;
   const r = await run(g, part(s).seed, whole(s.total), { show: true, price: prices(s.seed), grade: g.id === 'moving-day' ? s.grade : undefined, moves: go.moves, draft: go.draft, keep: (moves, draft) => jot(go, moves, draft), settle: r => { going = null; after = settle(go, r); go.free(); } });
   if (!after) { onward(slot, s); return; }
+  if (after.over && after.today) neighbors(after); // they've time to play it while this one's read
   screen(bar(title(s), whole(after.total)) + went(g, r, `<button type="button" class="btn big main" id="next">${after.over ? 'Take a bow' : `On to ${part(after).game.name}`}</button>`, { first: r.items?.length ? after.prizes.slice(-r.items.length).filter(x => x.first).map(x => x.id) : [], over: strip(after) }), 'card');
   // A game they've played three times starts without its card. One they're coming back to always has it (nextPart).
   document.getElementById('next').onclick = () => {
@@ -244,6 +246,17 @@ function tomorrow(s, d) {
   if (!next) return 'There’s a new one up already.';
   return d.streak > 1 && d.lastDay === s.today ? `${d.streak} days in a row. The next one’s ${next}.` : `There’s a new one ${next}.`;
 }
+// The regulars' totals for a day's show, once they're worked out. A show keeps them after that.
+const seats = new Map();
+function neighbors(s) {
+  if (!seats.has(s.seed)) seats.set(s.seed, (s.regulars ? Promise.resolve(s.regulars) : totals(s.seed).then(all => seat(s, all))).then(all => (s.regulars = all)).catch(err => { console.error(err); }));
+  return seats.get(s.seed);
+}
+// Everybody's, dearest first. If it's a tie, you're over them.
+function board(s) {
+  const all = [{ name: 'You', total: s.total, you: true }, ...REGULARS.map(({ name }, i) => ({ name, total: s.regulars[i] }))].sort((a, b) => Math.round(b.total) - Math.round(a.total));
+  return `<h3>${compared(s).told}</h3><p class="note">They play today’s show too. Marge knows her prices, Walt’s about average, and Gus hasn’t been to a shop in years.</p><ol class="board">${all.map(x => `<li${x.you ? ' class="you"' : ''}><b>${x.name}</b><span>${whole(x.total)}</span></li>`).join('')}</ol>`;
+}
 function curtain(s, just) {
   const d = store.get(), prizes = s.prizes.filter(x => byId[x.id]); // one may have gone from the shelves since
   // What isn't prizes was cash. The parts' own cards have said so one by one.
@@ -252,13 +265,14 @@ function curtain(s, just) {
   const [head, line] = !s.total ? ['So that was the show', first ? 'Your first show. It only goes up from here.' : `You came with nothing and you kept all of it.${d.bestShow ? ` ${best}` : ''}`]
     : top ? ['What a show', 'Your best show yet.'] : ['That’s the show', first ? 'Your first show. That’s the one to beat.' : best];
   screen(`${bar(title(s))}<main class="result curtain ${s.total ? 'good' : ''}"><h2 aria-describedby="sum how">${head}</h2><ol class="strip marks">${lineup(s.seed).map((x, i) => `<li>${icon(game(x.id))}${mark(s.marks[i])}${partly(s, x, i)}</li>`).join('')}</ol>${legend}${s.left ? `<p class="gone">${gone(s)}</p>` : ''}<p class="sum" id="sum">${whole(s.total)}</p><p id="how">${line}${s.today ? ` ${tomorrow(s, d)}` : ''}</p>
-    <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>
+    <div class="row n2">${s.today ? '<button type="button" class="btn main" id="share">Share it</button><a class="btn plain" href="#show">Another show</a>' : '<button type="button" class="btn main" id="more">Another show</button>'}<a class="btn plain" href="#">The floor</a></div><p class="told" role="status"></p>${s.today ? `<section class="regulars">${s.regulars ? board(s) : ''}</section>` : ''}
     ${list && `<h3>What you took home</h3>${filling(new Set(prizes.filter(x => x.first).map(x => x.id)).size)}<ul class="won small">${list}</ul>`}</main>`, 'card');
   if (just && s.total) sound.win(top);
-  bow(s);
+  bow(s); const seated = app.querySelector('.regulars:empty'); if (seated) neighbors(s).then(all => { if (all) seated.innerHTML = board(s); });
   const more = document.getElementById('more'), share = document.getElementById('share');
   if (more) more.onclick = () => { clear(); onward('other'); };
   if (share) share.onclick = async () => {
+    if (!s.regulars) await neighbors(s);
     const text = shareText(s), told = document.querySelector('.told');
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; } } catch (err) { if (err.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); told.textContent = 'Copied. Paste it to somebody.'; }

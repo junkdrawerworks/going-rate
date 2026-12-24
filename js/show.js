@@ -43,9 +43,14 @@ export function advance(show, r, worth, first = []) {
   if (show.at >= 5) show.over = true;
   return show;
 }
-export const shareText = show => {
-  return `Going Rate, ${store.dayName(show.today)}\n${show.marks.join('')} $${Math.round(show.total).toLocaleString('en-US')} won\nhttps://going-rate.junkdrawer.works/`;
-};
+// How a day's show compares with the regulars' (js/regulars.js), whose totals are put with it once it's over. It goes by whole
+// dollars, as they're shown. Beating none of them isn't being beaten by them all, if one came to the same.
+export function compared({ total, regulars: all }) {
+  const mine = Math.round(total), n = all.filter(v => mine > Math.round(v)).length, all3 = n === all.length;
+  if (!n && all.every(v => Math.round(v) > mine)) return { n, told: `All ${all.length} regulars beat you`, shared: `Beaten by all ${all.length} regulars` };
+  return { n, told: `You beat ${all3 ? 'all' : n || 'none'}${all3 ? '' : ' of the'} ${all.length} regulars`, shared: `Beat ${all3 ? 'all' : `${n || 'none'} of`} ${all.length} regulars` };
+}
+export const shareText = show => `Going Rate, ${store.dayName(show.today)}\n${show.marks.join('')} $${Math.round(show.total).toLocaleString('en-US')} won\n${show.regulars ? `${compared(show).shared}\n` : ''}https://going-rate.junkdrawer.works/`;
 export const part = (show, i = show.at) => ({ ...lineup(show.seed)[i], game: game(lineup(show.seed)[i].id) });
 
 // Two shows are kept: today's, and another one. The kept one is the one that counts, because another tab may have taken
@@ -89,6 +94,8 @@ export function settle({ slot, seed, game: id, id: go }, r) {
     return structuredClone(s);
   });
 }
+// What the regulars came home with, put with the day's show it was. A new version may play them differently, and this one's been told.
+export const seat = (s, totals) => store.update(d => { const t = d.today; return t?.seed === s.seed ? t.regulars ??= totals : totals; });
 // The closing card has been up, and has said what there was to say.
 export const bow = s => store.update(d => { const t = d[slotOf(s)]; if (t?.seed === s.seed) { t.left = ''; t.bowed = true; } });
 // Another show makes way for a new one.

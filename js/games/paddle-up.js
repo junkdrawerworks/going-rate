@@ -4,7 +4,7 @@ import { exp, ln, normal, shuffle } from '../rng.js';
 import { card, reveal, money, sr, h, holdTo, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
-const CROWD = ['Dot', 'Walt', 'Marge', 'Gus', 'Fern', 'Lou', 'Opal', 'Hank', 'Trudy', 'Vern', 'Bev', 'Stan'];
+const CROWD = ['Dot', 'Irma', 'Merle', 'Ned', 'Fern', 'Lou', 'Opal', 'Hank', 'Trudy', 'Vern', 'Bev', 'Stan'];
 const HUES = ['O', 'T', 'G', 'M'];
 const paddle = (n, f) => `<svg viewBox="0 0 60 90" aria-hidden="true">${r(26, 48, 8, 40, PAL.B, 4)}${c(30, 30, 26, PAL.K)}${c(30, 30, 23, f)}<text x="30" y="40" font-size="26" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.W}">${n}</text></svg>`;
 
