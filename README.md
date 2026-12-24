@@ -39,7 +39,7 @@ Nobody is sent home early. Everything you win goes in the garage, which has a pl
 - **Paper or Plastic.** Seven groceries come down the belt one at a time. Bag up to three of each and land the total inside a $2 window.
 - **Measure Up.** A hook runs up and down a tape measure marked in dollars. Lock it with the price between its jaws. You get two tries.
 - **Pecking Order.** Five hens, each minding a prize. Put them in order from cheapest to dearest.
-- **Wrong Number.** The price is a four-digit extension and you have the digits, scrambled. Two calls to get through.
+- **Wrong Number.** The price is a four-digit extension and you have the digits, scrambled. Two calls to get through, and $1,000 on top if you do it on the first.
 - **Going Up.** A department-store elevator: does the next thing cost more or less than the last? Ten floors to the roof, and the cable takes one wrong answer.
 - **Fill 'Er Up.** Hold to pump, let go to stop. Two squeezes to get as close to the sign as you can without a cent over.
 - **Moving Day.** Six prizes on the lawn, no prices, and a truck with a limit in dollars. Stay under and it's all yours.

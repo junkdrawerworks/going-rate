@@ -10,7 +10,7 @@ import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
 import { where, WIDE, STOPS, PRIZE } from '../js/games/paper-or-plastic.js';
 import { layout, swing } from '../js/games/measure-up.js';
 import { placed, flock } from '../js/games/pecking-order.js';
-import { extension, hits, caller, angle, turn, clicks, CALLS } from '../js/games/wrong-number.js';
+import { extension, hits, caller, angle, turn, clicks, CALLS, FIRST } from '../js/games/wrong-number.js';
 import { ride, TOP, WRONG, FARE } from '../js/games/going-up.js';
 import { flow, pumped, drip, grade, FULL, NEAR, PAYS } from '../js/games/fill-er-up.js';
 import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js';
@@ -167,7 +167,7 @@ test('the amounts in the rules are the ones the games go by', () => {
   says('high-water', 'comes up an inch', `sitting at ${DEEP}.`, 'within a dollar', `${PUMPED} inches back out`, `all three, with ${money(DRY)} on top`);
   says('boiling-point', `whistles in ${SECS} seconds`, `between ${money(LEAST)} and ${money(MOST)}`);
   says('paper-or-plastic', `${words[STOPS]} groceries`, `${money(WIDE)} apart`, `win ${money(PRIZE)}`);
-  says('wrong-number', `${words[CALLS]} calls`);
+  says('wrong-number', `${words[CALLS]} calls`, `on the first and there’s ${money(FIRST)} on top`);
   says('going-up', `every floor is ${money(FARE)}`, `${words[TOP]} floors up`, 'takes one wrong answer. The second'); assert.equal(WRONG, 2);
   says('fill-er-up', `Within ${aloud(FULL).replace(/\d+/, n => words[n])} fills the tank: ${money(PAYS[3])}`, `Within a dollar is ${money(PAYS[2])}`); assert.equal(NEAR, 1);
   says('moving-day', `at least ${PACKED * 100}% of the limit`);

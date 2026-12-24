@@ -4,7 +4,7 @@ import { pick, shuffle } from '../rng.js';
 import { card, reveal, money, nth as place, h, wins } from '../stage.js';
 import * as sound from '../sound.js';
 
-export const CALLS = 2;
+export const CALLS = 2, FIRST = 1000; // and what getting through on the first one pays, on top of the prize
 // A price near the usual with four different digits and no zero, so there's one right way to dial it.
 export function extension(base, rnd) {
   for (let i = 0; i < 500; i++) { const v = Math.round(base * (.85 + rnd() * .3)), d = String(v); if (d.length === 4 && !d.includes('0') && new Set(d).size === 4) return v; }
@@ -26,7 +26,7 @@ export const heard = ok => { const at = ok.flatMap((x, i) => (x ? [place(i)] : [
 export default {
   id: 'wrong-number', name: 'Wrong Number', hue: 'K', line: 'Dial the price',
   art: p('M10 34 Q10 16 50 16 Q90 16 90 34 L90 42 L72 42 L68 32 L32 32 L28 42 L10 42Z', PAL.R) + p('M26 44 L74 44 L88 90 L12 90Z', PAL.R) + c(50, 66, 19, PAL.W) + Array.from({ length: 10 }, (_, i) => { const a = angle(i) * Math.PI / 180; return c(Math.round(500 + 130 * Math.sin(a)) / 10, Math.round(660 - 130 * Math.cos(a)) / 10, 2.6, PAL.K); }).join('') + c(50, 66, 5, PAL.O),
-  rules: ['The price is four digits, and you’re given all four, scrambled.', 'Dial them in the order you think is right. The digits in the right place turn green.', 'You get two calls. Get through on either and the prize is yours.'],
+  rules: ['The price is four digits, and you’re given all four, scrambled.', 'Dial them in the order you think is right. The digits in the right place turn green.', 'You get two calls. Get through on the first and there’s $1,000 on top.'],
   extension, hits, sets: caller, tiers, not,
   async play(s) {
     const it = caller(s.rnd);
@@ -103,14 +103,14 @@ export default {
       }
       calls[n].classList.remove('live'); taken = null; s.ctl.replaceChildren();
       const ok = hits(got, it.price), through = ok.every(Boolean);
-      const result = through ? { head: 'You got through', won: true, items: [it], score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: `On the ${n < 1 ? 'first' : 'second'} call.` }
+      const result = through ? { head: 'You got through', won: true, items: [it], cash: n ? 0 : FIRST, score: n + 1, low: true, mark: n < 1 ? '🟩' : '🟨', line: n ? 'On the second call.' : `On the first call, with ${money(FIRST)} on top.` }
         : n === CALLS - 1 ? { head: 'Nobody home', won: false, items: [], score: null, mark: '🟥', line: `Two wrong numbers. It was ${money(it.price)}.` } : null;
       if (result) s.settle(result);
       s.say('Ringing…'); sound.ring(); await s.wait(1300);
       for (let i = 0; i < 4; i++) { cells[i].classList.remove('next'); cells[i].classList.add(ok[i] ? 'good' : 'bad'); cells[i].setAttribute('role', 'img'); cells[i].setAttribute('aria-label', `${got[i]}, ${ok[i] ? 'right' : 'wrong'} place`); if (ok[i]) sound.ding(); else sound.thunk(); await s.wait(260); }
       if (through) {
         const hub = dial.querySelector('.hub'); hub.textContent = money(it.price); hub.classList.add('got');
-        reveal(s.set, it.price, true); sound.win(true); s.say(`Hello? ${money(it.price)}. You got through.`);
+        reveal(s.set, it.price, true); sound.win(true); s.say(`Hello? ${money(it.price)}. You got through${n ? '.' : `, first time. That’s ${money(FIRST)} on top.`}`);
         return s.finish('Hang up', result);
       }
       if (!result) { sound.busy(); say(`${heard(ok)} One more call.`); continue; }
