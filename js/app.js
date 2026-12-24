@@ -20,8 +20,9 @@ const here = () => location.hash.slice(1);
 // Going to the floor is going back to it, so the phone's own Back leaves from there instead of walking through every page
 // that's been opened. Each page keeps how many steps back the floor is, through a reload too. One that was opened by a link
 // or a shortcut has no floor behind it, and gives its place up to it. So does today's show to another one.
-let place = 0, leaving = 0; // how far down the floor you were, and whether you're on the way back to it
-history.scrollRestoration = 'manual';
+const { down = 0, ...kept } = history.state || {}; // how far down it was, if the page has only been loaded again for a new version
+let place = down, leaving = 0; // how far down the floor you were, and whether you're on the way back to it
+history.scrollRestoration = 'manual'; if (down) history.replaceState(kept, '');
 function step(how, up, to) { try { history[how]({ up }, '', to); } catch { location.hash = to; return; } route(); }
 function go(to) {
   const up = NAMES.has(here()) ? history.state?.up : 0, home = () => step('replaceState', 0, to);
@@ -34,7 +35,7 @@ const bar = (title, right = '') => `<header class="bar"><a class="back" href="#"
 function screen(html, cls) {
   stage?.close(); stage = null; again = null;
   app.className = redrawing ? cls : `${cls} enter`; app.replaceChildren(...h(`<div>${html}</div>`).childNodes);
-  scrollTo(0, 0); came = clock();
+  scrollTo(0, 0); came = clock(); queueMicrotask(renew);
   // By keyboard or with a screen reader you start from the screen's own heading, and hear it. (On its side, a phone's
   // closing card doesn't show one.)
   if (byKey()) focus([...app.querySelectorAll(cls === 'card' ? 'main h2, h1' : 'h1')].findLast(x => x.offsetParent));
@@ -116,7 +117,7 @@ const rules = g => `<ol class="rules">${g.rules.map(r => `<li>${r}</li>`).join('
 function titleCard(g, { over = '', action = 'Play', then, head = '', foot = '' }) {
   const seen = store.get().games[g.id];
   screen(`${bar(g.name, over)}<main class="title" style="--hue:var(--${g.hue})"><div class="who">${head}<div class="art">${icon(g)}</div><h2>${g.name}</h2>${seen && !head ? `<p class="best">${g.record(seen)}</p>` : ''}</div><div class="how">${rules(g)}${foot}<button type="button" class="btn big main" id="play">${action}</button></div></main>`, 'card');
-  document.getElementById('play').onclick = () => { sound.tap(); then(); };
+  document.getElementById('play').onclick = async ev => { const b = ev.currentTarget; sound.tap(); if (renewing) { b.onclick = null; stay(); await new Promise(done => setTimeout(done, 50)); if (!b.isConnected) return; } then(); };
 }
 // Plays a game. settle(r) is told what came of it as soon as that's known, before the last button (Stage.finish), and
 // not at all if the player leaves first.
@@ -251,8 +252,32 @@ function curtain(s, just) {
   };
 }
 
+// ---- a new version
+// An app that's left open, or woken on a home screen after days, isn't loaded again, so it has to ask: when it's come back
+// to, and once an hour at most. The worker (sw.js) fetches the whole of a new one and takes over from the old, and the page
+// goes on as it was. The next time the floor or the first card of a game or a show comes up, it's loaded again, to have it.
+const since = t => Math.abs(Date.now() - t), opened = Date.now(), RENEWED = 'going-rate.renewed';
+let worker = null, asked = opened, stale = false, renewing = false;
+const ask = () => { if (worker && since(asked) >= 36e5) { asked = Date.now(); worker.update().catch(() => {}); } };
+function renew() {
+  if (!stale || renewing || going || stage || !store.keeps() || !navigator.onLine) return;
+  // Nothing's lost from here: not in the middle of a show, on how a game went, or with something to say about what went wrong.
+  if (!(app.matches('.floor') ? !app.querySelector('[role=alert]') : app.querySelector('#play') && !app.querySelector('.strip .done'))) return;
+  // Not twice in ten minutes, whatever the server says: it can't go round and round.
+  try { if (since(+sessionStorage.getItem(RENEWED)) < 6e5) return; sessionStorage.setItem(RENEWED, Date.now()); history.replaceState({ ...history.state, down: app.matches('.floor') ? scrollY : place }, ''); } catch { return; }
+  renewing = true; location.reload();
+}
+// Somebody who's faster than that carries on with what they've got. (A page that's just about to go still goes: a game waits a
+// moment to see before it starts.)
+function stay() { if (renewing) { renewing = false; stop(); } }
+function tend(sw) {
+  let had = sw.controller; // the first worker there is isn't a new version, and nor is one found as the page was opened, which has it already
+  sw.addEventListener('controllerchange', () => { if (had && since(opened) > 6e4) stale = true; had = true; });
+  sw.register('sw.js').then(r => { worker = r; }).catch(() => {});
+}
+
 const route = safely(() => {
-  clearTimeout(leaving); leaving = 0; walkOut(); look();
+  clearTimeout(leaving); leaving = 0; stay(); walkOut(); look();
   // The floor is where you left it, but after a show has closed it starts from the top, where the shows are.
   if (app.matches('.floor')) place = scrollY; else if (app.querySelector('.curtain')) place = 0;
   const to = here();
@@ -265,7 +290,7 @@ const route = safely(() => {
 });
 addEventListener('hashchange', route);
 // Back after a while: past midnight a new show is up, on the floor and on the first card of today's.
-const back = () => { if (!document.hidden) { look(); redraw(); } };
+const back = () => { if (!document.hidden) { ask(); look(); redraw(); } };
 document.addEventListener('visibilitychange', back);
 addEventListener('pageshow', ev => { if (ev.persisted) back(); });
 // A key held down doesn't press a button over and over. (A game looks after its own.)
@@ -276,4 +301,4 @@ document.addEventListener('click', ev => { const a = ev.target.closest('a[href^=
 store.onChange(() => { look(); redraw(); });
 // A part left by a tab that's gone is settled before anything's drawn. If another tab still has it, that's not waited for.
 Promise.race([look(), new Promise(done => setTimeout(done, 200))]).then(route, route);
-try { if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* a frame that isn't allowed one can't even ask */ }
+try { if ('serviceWorker' in navigator && /^http/.test(location.protocol)) tend(navigator.serviceWorker); } catch { /* a frame that isn't allowed one can't even ask */ }

@@ -15,10 +15,10 @@ import { pw, root, TYPES, TALL, SHORT, site, saved, playOn, press } from './site
 // release (see the end); with `release` 'files', a next release that changes the css and js but not index.html.
 let net = 'up', release = false;
 const held = [];
-let lastAsked = 0;
+let lastAsked = 0, workers = 0; // and how often sw.js has been asked for
 const server = createServer((req, res) => {
   lastAsked = Date.now();
-  const path = new URL(req.url, 'http://x').pathname;
+  const path = new URL(req.url, 'http://x').pathname; if (path === '/sw.js') workers++;
   if (net === 'down') { req.socket.destroy(); return; }
   if (net === 'stalled' || (net === 'files stalled' && !/(\/|\.html)$/.test(path)) || (net === 'scripts stalled' && path.endsWith('.js'))) {
     held.push([req, res]);
@@ -154,16 +154,58 @@ const floor = async (p, what) => { await p.waitForFunction(() => document.queryS
   await f.locator('.g-gumdrop').click(); await f.locator('#play').click(); await f.locator('.stage .pickme').first().waitFor(); await f.locator('.back').click(); await f.locator('.hero').waitFor();
   assert.deepEqual(errors, []); await c.close();
 }
-// A release that comes in the middle of a lot leaves the lot where it was, and it plays on to the end.
-const takes = p => p.waitForFunction(async () => (await (await caches.match('js/app.js'))?.text())?.includes('the next release'), null, { timeout: 10000, polling: 200 });
-{
-  const c = await browser.newContext({ viewport: TALL, hasTouch: true }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message)); await p.addInitScript(() => { globalThis.GOING_RATE_FAST = 10; });
-  await p.goto(base); await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
-  await p.click('.ticket.today'); await press(p, '#play'); await p.waitForSelector('.lot'); await p.evaluate(() => { document.querySelector('.lot').dataset.mine = 1; });
-  release = true; await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); }); await takes(p);
-  assert.equal(await p.locator('.lot[data-mine]').count(), 1, 'the lot went when the release came'); await playOn(p, '#next');
-  assert.deepEqual([(await saved(p)).today.at, (await saved(p)).today.marks.includes('⬛')], [1, false]); assert.deepEqual(errors, []); release = false; await c.close();
-}
+// A new version, for an app that's been left open. `on` is a phone with its own clock to wind on, and `mine` marks a page
+// that hasn't been loaded again since.
+const left = async (fn, before = () => {}) => {
+  const c = await browser.newContext({ viewport: TALL, hasTouch: true }), errors = []; let hour = 0;
+  const later = async p => { hour += 2; await c.clock.setFixedTime(new Date(Date.UTC(2026, 11, 24, 6 + hour))); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); };
+  await c.clock.setFixedTime(new Date('2026-12-24T06:00Z')); await c.addInitScript(() => { globalThis.GOING_RATE_FAST = 10; const sw = navigator.serviceWorker; let had = sw.controller; sw.addEventListener('controllerchange', () => { globalThis.fresh = had; had = true; }); }); await before(c);
+  try {
+    const p = await c.newPage(); p.on('pageerror', e => errors.push(e.stack)); await p.goto(base); await p.waitForSelector('.hero'); await p.evaluate(() => { globalThis.mine = 1; });
+    await fn(p, { c, later, mine: () => p.evaluate(() => globalThis.mine === 1), took: () => p.waitForFunction(() => globalThis.mine !== 1 && document.querySelector('.hero, #play'), null, { timeout: 8000 }), isNew: () => p.evaluate(() => [...document.childNodes].some(n => n.nodeType === Node.COMMENT_NODE && n.data.includes('the next release'))) });
+    assert.deepEqual(errors, []);
+  } finally { release = false; net = 'up'; await c.close(); }
+};
+const working = p => p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
+// The new version is all here, and its worker has taken over this page.
+const arrives = p => until(() => p.evaluate(async () => !!globalThis.fresh && !!(await (await caches.match('js/app.js'))?.text())?.includes('the next release')), 10000, 'the new version never came');
+const visit = async p => { await p.click('.haul'); await p.waitForSelector('.shelf'); await p.click('.back'); await p.waitForSelector('.hero'); }, settled = p => p.waitForTimeout(400);
+await left(async (p, { later, mine, took, isNew }) => {
+  // The first worker there ever is isn't a new version, however late it comes.
+  await later(p); await p.evaluate(() => globalThis.register()); await working(p); await visit(p); await settled(p); assert.ok(await mine(), 'the first install loaded the page again');
+  await later(p); await settled(p); assert.ok(await mine()); // asked, and there's nothing new
+  // Come back to within the hour, it doesn't ask. After that it does, and goes on as it was until the floor next comes up: then it's the new one, where it was.
+  release = true; workers = 0; await p.evaluate(() => { for (let i = 0; i < 3; i++) document.dispatchEvent(new Event('visibilitychange')); }); await settled(p); assert.equal(workers, 0, 'it asked for a new version again within the hour');
+  await later(p); await arrives(p); assert.equal(workers, 1); assert.ok(await mine()); assert.equal(await isNew(), false);
+  await p.locator('.g-moving-day').evaluate(a => a.scrollIntoView({ block: 'center' })); const y = await p.evaluate(() => scrollY); assert.ok(y > 100);
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await took(); assert.ok(await isNew()); await p.waitForFunction(y => scrollY === y, y, { timeout: 3000 });
+  // Once.
+  await p.evaluate(() => { globalThis.mine = 1; }); await visit(p); await later(p); await visit(p); await settled(p); assert.ok(await mine(), 'it was loaded again for nothing');
+}, c => c.addInitScript(() => { const { register } = ServiceWorkerContainer.prototype, first = !sessionStorage.getItem('been'); sessionStorage.setItem('been', 1); if (first) ServiceWorkerContainer.prototype.register = function (...a) { return new Promise(done => { globalThis.register = () => done(register.apply(this, a)); }); }; }));
+// One that comes in the middle of a lot leaves the lot where it was, and it plays on to the end. The card for how it went
+// stays up, and so does the show. It's on the floor that it's taken, and the show goes on from there.
+await left(async (p, { later, mine, took, isNew }) => {
+  await working(p); await p.click('.ticket.today'); await press(p, '#play'); await p.waitForSelector('.lot'); await p.evaluate(() => { document.querySelector('.lot').dataset.mine = 1; });
+  release = true; await later(p); await arrives(p); await settled(p); assert.equal(await p.locator('.lot[data-mine]').count(), 1, 'the lot went when the release came');
+  await playOn(p, '#next'); const { today } = await saved(p); assert.equal(today.at, 1); assert.ok(!today.marks.includes('⬛')); await later(p); await settled(p); assert.ok(await mine() && await p.locator('#next').count(), 'the card for how it went was taken away');
+  await press(p, '#next'); await p.waitForSelector('#play'); await settled(p); assert.ok(await mine(), 'it was loaded again in the middle of a show');
+  await p.click('.back'); await took(); assert.ok(await isNew()); assert.deepEqual((await saved(p)).today, today); await p.click('.ticket.today'); assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 2 of 5');
+});
+// A game's first card takes it too, unless Play's pressed before the server answers: then the game goes on. (Pressed from in the
+// page, because Playwright waits for a page that's on its way before it presses anything.)
+for (const quick of [false, true]) await left(async (p, { later, mine, took, isNew }) => {
+  await working(p); release = true; await later(p); await arrives(p); if (quick) net = 'stalled';
+  await p.evaluate(quick => { document.querySelector('.ticket.today').click(); if (quick) setTimeout(() => document.querySelector('#play').click(), 1000); }, quick);
+  if (!quick) { await took(); assert.ok(await isNew()); assert.equal(await p.locator('.strip').getAttribute('aria-label'), 'Part 1 of 5'); return; }
+  await until(() => held.length, 5000, 'it never asked for the page'); await p.waitForSelector('.lot'); await p.waitForTimeout(5000); assert.ok(await mine() && await p.locator('.lot').count(), 'the lot went when the server answered'); assert.equal((await saved(p)).today.at, 0); await unstall();
+});
+// Not with no signal, nor when something won hasn't been saved: it would go.
+await left(async (p, { c, later, mine }) => { await working(p); release = true; await later(p); await arrives(p); await c.setOffline(true); await visit(p); await settled(p); assert.ok(await mine(), 'it was loaded again with no signal'); });
+await left(async (p, { later, mine }) => {
+  await working(p); await p.evaluate(() => { const { setItem } = Storage.prototype; Storage.prototype.setItem = function (...a) { if (this === localStorage) throw new DOMException('full', 'QuotaExceededError'); setItem.apply(this, a); }; });
+  await p.click('.ticket.today'); await press(p, '#play'); await p.waitForSelector('.lot'); release = true; await later(p); await arrives(p);
+  await p.click('.back'); await p.waitForSelector('.warn'); await visit(p); await settled(p); assert.ok(await mine(), 'it was loaded again with something not saved');
+});
 // The page opened from a link with a query string (a shared link's ?fbclid=…) is kept in the copy under its plain
 // address: see the release below.
 await page.goto(base + '?x=1');
