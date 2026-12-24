@@ -272,4 +272,4 @@ document.addEventListener('click', ev => { const a = ev.target.closest('a[href^=
 store.onChange(() => { look(); redraw(); });
 // A part left by a tab that's gone is settled before anything's drawn. If another tab still has it, that's not waited for.
 Promise.race([look(), new Promise(done => setTimeout(done, 200))]).then(route, route);
-if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+try { if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch { /* a frame that isn't allowed one can't even ask */ }

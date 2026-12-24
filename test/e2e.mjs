@@ -35,7 +35,7 @@ async function serve(req, res) {
   else if (release && /\.(css|js)$/.test(path)) body = Buffer.concat([body, Buffer.from('\n/* the next release */\n')]);
   if (release === true && path === '/index.html') body = Buffer.concat([body, Buffer.from('<!-- the next release -->\n')]);
   const etag = `"${createHash('sha1').update(body).digest('hex').slice(0, 16)}"`;
-  const head = { etag, 'cache-control': 'max-age=600', 'content-type': TYPES[extname(path)] || 'text/html' };
+  const head = { etag, 'cache-control': 'max-age=600', 'access-control-allow-origin': '*', 'content-type': TYPES[extname(path)] || 'text/html' };
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, head); res.end(); return; }
   res.writeHead(200, head);
   res.end(body);
@@ -143,7 +143,16 @@ const floor = async (p, what) => { await p.waitForFunction(() => document.queryS
   await p.goto(base); await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
   net = 'down'; await c.setOffline(true); await p.reload(); await floor(p, 'one visit wasn’t enough to open it offline');
   await p.click('.g-gumdrop'); await press(p, '#play'); await p.waitForSelector('.stage .pickme'); assert.deepEqual(errors, []);
-  net = 'up'; await c.close();
+  // An address that was never a page opens the app too, whatever folder it says it's in.
+  for (const to of ['some/deep/page', 'nope', 'some/deep/']) { await p.goto(base + to); await floor(p, `offline, ${to} opened nothing`); assert.equal(p.url(), to === 'nope' ? base + to : base); }
+  assert.deepEqual(errors, []); net = 'up'; await c.close();
+}
+// In somebody else's frame that isn't allowed a worker, or anything saved, it plays all the same.
+{
+  const c = await browser.newContext({ viewport: TALL }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.goto(`${base}README.md`); await p.setContent(`<iframe sandbox="allow-scripts" width="390" height="800" src="${base}"></iframe>`); const f = p.frameLocator('iframe');
+  await f.locator('.g-gumdrop').click(); await f.locator('#play').click(); await f.locator('.stage .pickme').first().waitFor(); await f.locator('.back').click(); await f.locator('.hero').waitFor();
+  assert.deepEqual(errors, []); await c.close();
 }
 // The page opened from a link with a query string (a shared link's ?fbclid=…) is kept in the copy under its plain
 // address: see the release below.
