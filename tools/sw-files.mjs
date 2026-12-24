@@ -1,6 +1,7 @@
 // Rewrites SHELL and FILES in sw.js from what's in the repo:  node tools/sw-files.mjs
+// With --check it writes nothing, and fails if there's anything to change. npm test does that.
 // Every page, script, style sheet, font, icon and floor picture goes in the offline copy; the tools, tests, docs and
-// the README don't. Bumps CACHE when the list itself changes. test/e2e.mjs checks FILES the same way.
+// the README don't. Bumps CACHE when the list itself changes.
 import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { join, dirname, relative, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,10 +41,17 @@ for (const f of shell) all.update(createHash('sha1').update(await readFile(join(
 const fp = all.digest('hex').slice(0, 8);
 
 let sw = await readFile(join(root, 'sw.js'), 'utf8');
+const was = sw;
 const old = sw.match(/const SHELL = \[([\s\S]*?)\];/)[1];
 const listChanged = old.replace(/\s+/g, '') !== lines.join('\n').replace(/\s+/g, '');
 sw = sw.replace(/const SHELL = \[[\s\S]*?\];/, `const SHELL = [\n${lines.join('\n')}\n];`);
 sw = sw.replace(/const FILES = '[0-9a-f]*'/, `const FILES = '${fp}'`);
 if (listChanged) sw = sw.replace(/const CACHE = 'going-rate-v(\d+)'/, (m, n) => `const CACHE = 'going-rate-v${+n + 1}'`);
-await writeFile(join(root, 'sw.js'), sw);
+if (process.argv.includes('--check')) {
+  if (sw !== was) {
+    const listed = [...old.matchAll(/'([^']*)'/g)].map(m => m[1]), out = shell.filter(f => !listed.includes(f)), gone = listed.filter(f => !shell.includes(f));
+    console.error(`sw.js is out of date${out.length ? `, and doesn't have ${out.join(', ')}` : ''}${gone.length ? `, and has ${gone.join(', ')}, which isn't there` : ''}. Run node tools/sw-files.mjs`);
+    process.exit(1);
+  }
+} else await writeFile(join(root, 'sw.js'), sw);
 console.log(`sw.js: ${shell.length} files, FILES ${fp}${listChanged ? ', CACHE bumped' : ''}`);

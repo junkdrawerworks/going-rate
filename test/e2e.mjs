@@ -1,8 +1,9 @@
 // Uses the app in Chromium through the real page:  node test/e2e.mjs  (needs Playwright)
 // Plays every game to its end and a whole show, on phones of two sizes, and checks that it opens offline.
 import { createServer } from 'node:http';
-import { readFile, readdir } from 'node:fs/promises';
-import { join, extname, relative } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { join, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { pw, root, TYPES, TALL, SHORT, site, saved, playOn } from './site.mjs';
@@ -119,7 +120,16 @@ assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= i
 // Works offline once it has been opened. The server goes down as well as the browser: in some Chromium builds the
 // browser's offline switch alone doesn't stop the service worker's own requests, and this passed with no copy at all.
 await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
-const title = await page.title();
+// The page's own script ran, with everything it needs: all eleven games are on the floor.
+const floor = async (p, what) => { await p.waitForFunction(() => document.querySelectorAll('.games a').length === 11, null, { timeout: 5000 }).catch(() => {}); assert.equal(await p.locator('.games a').count(), 11, what); };
+// One visit is enough. This one is by somebody who's never been, so there's nothing in the copy but what sw.js put there.
+{
+  const c = await browser.newContext({ viewport: TALL, hasTouch: true }), p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.goto(base); await p.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
+  net = 'down'; await c.setOffline(true); await p.reload(); await floor(p, 'one visit wasn’t enough to open it offline');
+  await p.click('.g-gumdrop'); await p.click('#play'); await p.waitForSelector('.stage .pickme'); assert.deepEqual(errors, []);
+  net = 'up'; await c.close();
+}
 // The page opened from a link with a query string (a shared link's ?fbclid=…) is kept in the copy under its plain
 // address: see the release below.
 await page.goto(base + '?x=1');
@@ -127,7 +137,7 @@ await page.goto(base);
 net = 'down';
 await ctx.setOffline(true);
 await page.reload();
-assert.equal(await page.title(), title, 'the page did not open offline');
+await floor(page, 'the page did not open offline');
 await ctx.setOffline(false);
 
 // On a connection that's up but not answering, it opens from the copy too, after the worker's few seconds' wait for
@@ -137,7 +147,7 @@ const t0 = Date.now();
 await page.reload({ timeout: 10000 }).catch(() => {});
 const took = Date.now() - t0;
 assert.ok(took < 8000, `the page took ${took} ms to open on a stalled connection`);
-assert.equal(await page.title(), title, 'the page did not open on a stalled connection');
+await floor(page, 'the page did not open on a stalled connection');
 await unstall();
 
 // On a connection that answers for the page but then holds on to the files it loads, it opens too: after the same
@@ -191,16 +201,7 @@ await browser.close();
 server.close();
 await games;
 
-// sw.js changes whenever a file it keeps does, so a release replaces the whole offline copy at once: FILES in sw.js is
-// a fingerprint of every file in SHELL (sha1 of each, in the list's order, an address like './' read as its
-// index.html; the first 8 hex of the sha1 of those).
-const sw = await readFile(join(root, 'sw.js'), 'utf8');
-const shell = [...sw.match(/SHELL = \[([^\]]*)\]/)[1].replace(/\/\/.*/g, '').matchAll(/'([^']*)'/g)].map(m => m[1]);
-// Everything in these folders is in the list, or it wouldn't open offline.
-const inside = async dir => (await readdir(join(root, dir), { withFileTypes: true, recursive: true })).filter(f => f.isFile()).map(f => relative(root, join(f.parentPath, f.name)));
-assert.deepEqual([...await inside('js'), ...await inside('css'), ...await inside('fonts')].filter(f => /\.(js|css|woff2)$/.test(f) && !shell.includes(f)), [], 'left out of the offline copy: run node tools/sw-files.mjs');
-const all = createHash('sha1');
-for (const f of shell) all.update(createHash('sha1').update(await readFile(join(root, f.endsWith('/') ? f + 'index.html' : f))).digest());
-const files = all.digest('hex').slice(0, 8);
-assert.equal(sw.match(/const FILES = '([0-9a-f]*)'/)?.[1], files, `a file sw.js keeps for offline has changed: set FILES in sw.js to '${files}'`);
+// sw.js names every file the app needs, and changes whenever one of them does, so a release replaces the whole offline
+// copy at once: it's what tools/sw-files.mjs would write.
+execFileSync(process.execPath, [join(root, 'tools/sw-files.mjs'), '--check'], { stdio: 'inherit' });
 console.log('all good');
