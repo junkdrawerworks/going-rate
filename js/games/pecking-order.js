@@ -61,7 +61,7 @@ export default {
         const ranked = [...five].sort((a, b) => a.price - b.price), top = ranked[4];
         const result = { head: n === 5 ? 'Rules the roost' : 'Ruffled feathers', won: n === 5, items: n < 5 ? [] : go ? [top] : ranked, score: null, mark: n < 5 ? '🟥' : go ? '🟨' : '🟩', line: n === 5 ? `All five in order on the ${go ? 'second' : 'first'} go.` : `${n} of the 5 on the right perch.` };
         s.settle(result);
-        s.say('Let’s see what they’re sitting on.'); await s.wait(700);
+        s.say('Let’s see what they’re sitting on.'); s.fromTop(); await s.wait(700);
         for (let i = 0; i < 5; i++) {
           const row = rows[order[i]]; row.querySelector('.tag').outerHTML = tag(money(prices[order[i]]), `flip ${ok[i] ? 'good' : 'bad'}`);
           if (ok[i]) { row.classList.add('laid'); row.firstElementChild.insertAdjacentHTML('beforeend', EGG); sound.ding(); } else sound.thunk();

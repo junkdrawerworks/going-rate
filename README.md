@@ -50,6 +50,8 @@ Once you've played a game three times, the show goes straight into it from the p
 
 Three of them go by a clock: the auction, the tape and the pump. **Take your time**, beside Sound on the front page, runs all three at half speed. The prizes, the prices and what you win stay the same, and so do your records.
 
+Zoom in, or ask your browser for larger type, and the games rearrange themselves to suit. At twice the size on a phone the page scrolls, with the announcer staying at the top and the buttons at the bottom.
+
 ## The prices
 
 The brands are invented. Each price is a judgment of what a thing like that costs in the US in late 2026, not any shop's price, and it moves by up to a tenth either way from show to show, so remembering last time's answer only gets you close. Within a show a thing has one price all the way through, so one you've been told is worth remembering. (Wrong Number stretches its prize's price a little further, to find four different digits.) They're all in `js/items.js`, one line each.

@@ -121,6 +121,8 @@ export class Stage {
     const rest = ways.filter(w => w !== before.get(ways[0])), way = rest[Math.floor(Math.random() * rest.length)];
     before.set(ways[0], way); return way;
   }
+  // In very big type the page is longer than the screen. What's about to happen is at the top of it.
+  fromTop() { if (!this.redoing) scrollTo(0, 0); }
   // For somebody who's listening: what everybody else can see for themselves. The announcer's line stays as it is.
   tell(text) { if (!this.redoing) this.aside.textContent = text; }
   wait(ms) { return this.redoing ? Promise.resolve() : new Promise(done => setTimeout(() => this.on && done(), ms / FAST())); }

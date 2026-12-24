@@ -67,7 +67,7 @@ export default {
       fly.animate([{ transform: 'none' }, { transform: `translate(${x * .4}px, ${y * .4 - 26}px) scale(.8)`, offset: .45 }, { transform: `translate(${x}px, ${y}px) scale(${k})` }], { duration: 350, easing: 'ease-in', fill: 'forwards' });
       s.wait(350).then(() => { fly.remove(); van.classList.remove('sinks'); void van.getBoundingClientRect(); van.classList.add('sinks'); });
     };
-    s.say('Let’s see what that comes to.');
+    s.say('Let’s see what that comes to.'); s.fromTop();
     for (const i of [...on].sort((a, b) => six[a].price - six[b].price)) {
       await s.wait(950); total += six[i].price; show(i); sound.ding(); aboard(i);
       goal.classList.remove('long'); goal.innerHTML = `<b>${money(total)}</b> of ${money(limit)}`; goal.classList.toggle('bad', total > limit); fill(total); s.tell(`${money(total)}, ${Math.floor(total * 100 / limit)}% of the limit.`);

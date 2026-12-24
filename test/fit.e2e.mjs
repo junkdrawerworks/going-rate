@@ -4,7 +4,9 @@
 import assert from 'node:assert/strict';
 import { site } from './site.mjs';
 
-const SIZES = ['390x844', '360x640', '344x700', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed', '640x360', '640x304', '568x320', '667x331', '844x340 cards']; // only the cards on the last one
+const SIZES = ['390x844', '360x640', '344x700', '1280x800', '1280x720', '430x740', '412x780', '390x700', '390x664', '375x553', '320x568', '768x1024', '844x390', '750x340', '390x844 installed', '375x812 installed', '844x390 installed', '640x360', '640x304', '568x320', '667x331', '195x422', '260x443', '320x256', '390x844 print 32', '844x340 cards']; // only the cards on the last one
+// The four before it are a phone zoomed to 200%, one at 150% with the browser's bars showing, a window at 400%, and a phone
+// whose browser is set to type twice the size, which has to come out like the first of them.
 // The notch and the bar at the bottom of an iPhone, on the home screen: top, right, bottom, left.
 const EDGES = { 390: [47, 0, 34, 0], 375: [50, 0, 34, 0], 844: [0, 47, 21, 47] };
 // A phone set to very big print is as good as this narrow. The hens fit it. And between a small phone on its side with the
@@ -21,11 +23,21 @@ const only = process.argv[2], sizes = process.argv[3]?.split(',') || SIZES, { ba
 async function look(p, c, size) {
   const [width, height] = size.match(/\d+/g).map(Number);
   if (size.includes('installed')) { const [top, right, bottom, left] = EDGES[width]; await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top, right, bottom, left } }); }
+  const print = +size.split('print ')[1] || 16; if (print > 16) await (await c.newCDPSession(p)).send('Page.setFontSizes', { fontSizes: { standard: print } });
   await p.goto(base); await p.waitForSelector('.hero'); await p.evaluate(() => document.fonts.ready);
+  if (size === '195x422' || print > 16) await bigger(p, print);
   for (const [id, hows] of Object.entries(HOWS)) if (!(only || NARROW[size]) || id === (only || NARROW[size])) for (const [seed, how] of [...hows.map((how, i) => [i + 3 + (+process.env.SEED || 0), how]), ...HARD[id] || []]) {
     const odd = await p.evaluate(async ([id, seed, how]) => { const { play, eyes } = await import('/test/quick.mjs'); return (await play(id, seed, how, { eyes: eyes(), words: 'longest', show: seed % 2 > 0, grade: id === 'moving-day' ? seed % 4 : undefined, dt: 1 / 20, price: how === 'each' ? () => 3.29 : undefined })).odd; }, [id, seed, how]);
     wrong.push(...odd.map(x => `${size}, ${id}, ${how}: ${x}`));
   }
+}
+// Type follows the size the browser is set to, and everything that holds it does too, so it's laid out as if it were zoomed. The page is
+// longer than the screen then, and once the truck's off, what it comes to is at the top of it.
+async function bigger(p, print) {
+  await p.goto(`${base}#moving-day`); await p.waitForSelector('#play'); await p.locator('#play').evaluate(b => b.click()); await p.waitForSelector('.ctl .btn');
+  const [type, wide, low] = await p.evaluate(() => { const px = (s, k) => parseFloat(getComputedStyle(document.querySelector(s))[k]); document.querySelector('.lawn button').click(); scrollTo(0, 1e6); const low = scrollY; document.querySelector('.ctl .btn').click(); return [px('.say', 'fontSize'), px('.lawn button', 'width'), low]; });
+  assert.equal(type, 15 * print / 16); assert.ok(Math.abs(wide * 16 / print - 77.5) < 2, `a prize on the lawn is ${wide} px across`); assert.ok(low > 100, 'the page isn’t any longer'); await p.waitForFunction(() => scrollY === 0, null, { timeout: 3000 });
+  await p.goto(base); await p.waitForSelector('.hero');
 }
 // Going Up's last price: every name there is beside its tag, neither on the other, over the floors or off the screen.
 async function last(p, size) {
@@ -43,9 +55,11 @@ async function last(p, size) {
 // The cards: Play is on the screen without scrolling, on a game's own card and on one in a show, and so are the buttons
 // on the closing card, however much was won.
 async function cards(p, c, size) {
+  // In very big type the closing card's longer than the screen, and in a short window so is how a game went.
+  const [across, down] = size.match(/\d+/g).map(Number), big = across < 305 || (across < 560 && down <= 552), brief = big && down <= 352;
   const kept = d => p.evaluate(d => localStorage.setItem('going-rate.v1', JSON.stringify(d)), d), low = async (what, sel) => {
     const [over, wide, small] = await p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].map(x => x.getBoundingClientRect()); return [Math.max(...b.map(x => x.bottom)) - innerHeight, document.documentElement.scrollWidth - innerWidth, Math.min(...b.map(x => x.height))]; }, sel);
-    if (over > 0 || wide > 0 || small < 43.5) wrong.push(`${size}, ${what}: ${sel} is ${over} under the screen, ${wide} too wide or ${small} high`);
+    if ((over > 0 && !(big && what.startsWith('the closing card')) && !(brief && / prizes on /.test(what))) || wide > 0 || small < 43.5) wrong.push(`${size}, ${what}: ${sel} is ${over} under the screen, ${wide} too wide or ${small} high`);
   };
   const show = (seed, at, more) => ({ seed, today: '', at, total: 12000, marks: Array(at).fill('🟩'), prizes: [], grade: 1, playing: '', left: 'paper-or-plastic', over: at > 4, filed: true, ...more });
   await p.goto(base); await p.waitForSelector('.hero');
@@ -59,7 +73,7 @@ async function cards(p, c, size) {
     const near = (path, r) => { const m = path.getScreenCTM().inverse(), half = 10.25; for (let d = 0, len = path.getTotalLength(); d < len; d += 4) { const q = path.getPointAtLength(d); const [x, y] = [[r.left, r.top], [r.right, r.bottom]].map(([a, b]) => [a * m.a + m.e, b * m.d + m.f]); if (q.x > x[0] - half && q.x < y[0] + half && q.y > x[1] - half && q.y < y[1] + half) return true; } };
     return [document.querySelector('.ticket.today .btn').getBoundingClientRect().bottom, ![...all.getClientRects()].some(r => [...document.querySelectorAll('.stripes path')].some(x => near(x, r)))];
   });
-  const tall = +size.match(/x(\d+)/)[1]; if (!clear) wrong.push(`${size}: the front page's line is on the stripes`); if (tall < 400 && button > tall) wrong.push(`${size}: today's button is ${button - tall} under the screen`);
+  const tall = +size.match(/x(\d+)/)[1]; if (!clear) wrong.push(`${size}: the front page's line is on the stripes`); if (tall < 400 && !big && button > tall) wrong.push(`${size}: today's button is ${button - tall} under the screen`);
   // Nothing on a full-width page is under a notch at the side.
   if (size === '844x390 installed') for (const [at, sel] of [['', '.ticket, .games a, .haul, .logo'], ['garage', '.back, .shelf li, .intro']]) { await p.goto(`${base}#${at}`); assert.ok(await p.locator(sel).evaluateAll(a => a.every(x => { const b = x.getBoundingClientRect(); return b.left >= 47 && b.right <= innerWidth - 47; })), `${sel} is under the notch`); }
   // A tablet's floor and garage go from side to side, with no hole at the end of the games.
@@ -80,8 +94,8 @@ async function cards(p, c, size) {
   for (const [to, sel] of [['#show', '#next'], ['#moving-day', '#again']]) for (const n of [6, 4, 3, 1, 0]) {
     await p.goto(`${base}#garage`); await kept({ other: show('a', 4) }); await p.evaluate(([n, to]) => { globalThis.many = n; location.hash = to; }, [n, to]);
     await p.waitForSelector('#play'); await p.locator('#play').evaluate(b => b.click()); await p.waitForSelector(sel); assert.equal(await p.locator('.won li').count(), n && n + 1); await low(`${n} prizes on ${to}`, sel);
-    const [line, sum, hidden, on] = await p.evaluate(sel => { const box = s => document.querySelector(s)?.getBoundingClientRect(), up = s => { const a = box(s), b = box(sel); return !a || (a.top >= 0 && a.bottom <= b.top); }, now = [up('#how'), up('.sum')]; scrollTo(0, 1e6); const a = box('.won'), b = box(sel); return [...now, !!a && a.bottom > b.top && a.left < b.right, b.bottom - innerHeight]; }, sel);
-    if (!line || !sum || hidden || on > 0) wrong.push(`${size}, ${n} prizes on ${to}: ${[!line && 'the button’s over the line', !sum && 'the button’s over the total', hidden && 'the last prize is under the button', on > 0 && 'the button goes'].filter(Boolean)}`);
+    const [line, sum, hidden, on] = await p.evaluate(sel => { const box = s => document.querySelector(s)?.getBoundingClientRect(), up = s => { const a = box(s), b = box(sel); return !a || (a.top >= 0 && a.bottom <= b.top); }, now = [up('#how'), up('.sum')]; scrollTo(0, 1e6); const a = box('.won'), b = box(sel); return [...now, !!a && a.bottom > b.top && a.top < b.bottom && a.left < b.right, b.bottom - innerHeight]; }, sel);
+    if (!line || (!sum && !brief) || hidden || on > 0) wrong.push(`${size}, ${n} prizes on ${to}: ${[!line && 'the button’s over the line', !sum && 'the button’s over the total', hidden && 'the last prize is under the button', on > 0 && 'the button goes'].filter(Boolean)}`);
   }
   for (const [n, slot] of [[0, 'other'], [3, 'other'], [11, 'today']]) {
     await p.goto(`${base}#garage`); await kept({ shows: 2, bestShow: 99, [slot]: show('a', 5, { today: slot === 'today' ? await p.evaluate(async () => (await import('/js/store.js')).day()) : '', prizes: ['sofa', 'tent', 'piano', 'lamp', 'kayak', 'toaster', 'eggs', 'scooter', 'jigsaw', 'blender', 'backpack'].slice(0, n).map(id => ({ id, price: 800 })) }) });
@@ -89,7 +103,7 @@ async function cards(p, c, size) {
   }
 }
 try {
-  const turns = [...sizes, ...(process.argv[3] ? [] : Object.keys(NARROW).filter(s => !only || NARROW[s] === only))], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { if (!size.includes('cards')) await look(p, c, size); if (!NARROW[size] && (!only || only === 'going-up')) await last(p, size); if (!only && !NARROW[size]) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
+  const turns = [...sizes, ...(process.argv[3] ? [] : Object.keys(NARROW).filter(s => !only || NARROW[s] === only))], lane = async () => { for (let size; (size = turns.shift());) { const [width, height] = size.match(/\d+/g).map(Number); await phone((p, c) => (async () => { if (!size.includes('cards')) await look(p, c, size); if (!NARROW[size] && (!only || only === 'going-up')) await last(p, size); if (!only && !NARROW[size] && !size.includes('print')) await cards(p, c, size); })(), { size: { width, height }, calm: true }); } };
   await Promise.all([lane(), lane(), lane(), lane()]);
   if (process.env.ALL) { console.log(wrong.join('\n')); wrong.length = 0; } assert.deepEqual(wrong, []); assert.deepEqual(problems, []);
 } finally { await close(); }
