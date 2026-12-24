@@ -150,6 +150,9 @@ const parts = {
     await goes(a.p, ''); assert.equal(await a.p.locator('#cloud').isVisible(), false);
     // A phone that's been wiped, or a new one, gets it all back.
     const b = await device(g); await turnOn(b.p); assert.deepEqual((await saved(b.p)).garage, { sofa: 1 });
+    // Stopping is how accounts are changed, so Google asks which the next time, though the last sign-in would still do.
+    await a.p.evaluate(() => localStorage.setItem('__who', 'ana')); await a.p.reload(); await turnOn(a.p); assert.deepEqual((await a.p.evaluate(() => globalThis.__prompts)).at(-1), { prompt: 'select_account' }); assert.equal((await state(a.p)).email, 'ana@gmail.com');
+    const [his, hers] = ['sam', 'ana'].map(who => g.files().filter(f => f.owner === who && f.appProperties.goingrate === 'sync').map(f => totals(clean(JSON.parse(f.body)), DAY).garage)); assert.deepEqual([his, hers], [[{ sofa: 1 }], [{ sofa: 1, tent: 1 }]]);
   },
   async 'a file that’s been spoiled, or is from a later version, is left alone'(g) {
     const { p } = await device(g); await wins(p, 'gumdrop', 'sofa'); await turnOn(p); const [{ id }] = files(g), f = g.drive.files[id];

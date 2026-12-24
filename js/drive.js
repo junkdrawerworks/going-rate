@@ -22,7 +22,8 @@ const SOON = 3000, GAP = 30000, EVERY = 5 * 60000, STALE = 30 * 60000;
 const get = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or off */ } };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fresh = () => ({ on: false, email: '', last: 0 });
+// `pick` is on once somebody has stopped: it may be to change accounts, so the next time it's turned on, Google asks which.
+const fresh = () => ({ on: false, email: '', last: 0, pick: false });
 let st = { ...fresh(), ...get(STATE) }, tok = get(TOKEN);
 // off, ok, busy, tap (it needs signing in to again) or error. `note` is what went wrong, and `grave` if waiting won't put it right.
 let status = 'off', note = '', grave = false, busy = null, again = false, client = null, loading = false, timer = 0, tried = 0, dirty = false;
@@ -142,22 +143,22 @@ function signedIn(r) {
   whose(t).then(email => {
     if (g !== gen) return; if (!email) throw { http: 0 };
     if (st.email && !same(email, st.email)) { set('error', `You signed in as ${email}, but this device saves to ${st.email}, so nothing went to that Drive. Sign in as ${st.email}, or stop saving on this device to change accounts.`, true); return; }
-    tok = { ...t, email }; put(TOKEN, tok); st.on = true; st.email = email; put(STATE, st); return sync();
+    tok = { ...t, email }; put(TOKEN, tok); st.on = true; st.email = email; st.pick = false; put(STATE, st); return sync();
   }).catch(e => { if (g === gen) set(st.on ? 'error' : 'off', e?.auth ? 'Google’s sign-in didn’t finish.' : 'Couldn’t reach Google Drive. Check the connection and try again.'); });
 }
 // Google only opens its window for a tap, so these are for a click.
 function signIn() {
   if (!client) { load(); set(status, 'Google’s sign-in is still loading. Tap again in a second.'); return; }
-  const hint = st.email || tok?.email || ''; client.requestAccessToken(hint ? { prompt: '', login_hint: hint } : { prompt: 'select_account' });
+  const hint = st.pick ? '' : st.email || tok?.email || ''; client.requestAccessToken(hint ? { prompt: '', login_hint: hint } : { prompt: 'select_account' });
 }
 function now() {
   if (!st.on) tok = get(TOKEN);
-  if (!live()) { signIn(); return; }
+  if (st.pick || !live()) { signIn(); return; }
   if (!st.on) { st.on = true; st.email = tok.email || ''; put(STATE, st); }
   sync();
 }
 // The sign-in stays for the other projects, and nothing's revoked: that would sign all of them out for good.
-function stop() { clearTimeout(timer); timer = 0; gen++; st = fresh(); put(STATE, st); set('off'); }
+function stop() { clearTimeout(timer); timer = 0; gen++; st = { ...fresh(), pick: true }; put(STATE, st); set('off'); }
 
 // ---- what's on the screen
 function ago(t) {

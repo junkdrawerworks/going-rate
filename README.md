@@ -75,7 +75,7 @@ It's optional, and only at [going-rate.junkdrawer.works](https://going-rate.junk
 - **How two devices add up.** Every prize, win and dollar counts once, whichever order the devices sync in. A day's show played on one is played on all of them, and one that's part-way goes on from whichever device got furthest. If two devices played the same part of a show while they were out of touch, it counts as one play, with what you won on either. The streak goes by the days whose shows were finished, on any device.
 - **When it syncs.** As the page opens, a few seconds after you win or leave something (then at most every 30 seconds), when you leave the page and come back, and every 5 minutes. The cloud on the front page shows a green dot when it's synced, amber while it's syncing, and red when it wants a tap: Google signs you out after an hour, and one tap signs you back in and syncs. When it's been a while, the front page and the first card of today's show offer to sync before you play. The games never wait for Drive.
 - **Your Google account.** The page reads your Google account's email address, to show where it's saving and to make sure a device doesn't save into a different account's Drive.
-- **Stopping.** **Stop saving on this device** stops it there and leaves the file in your Drive for your other devices. To take the permission back altogether, remove junkdrawer.works under Third-party apps & services in your Google Account.
+- **Stopping.** **Stop saving on this device** stops it there and leaves the file in your Drive for your other devices. Turn it on again and Google asks which account to use. To take the permission back altogether, remove junkdrawer.works under Third-party apps & services in your Google Account.
 
 ## Running it
 
