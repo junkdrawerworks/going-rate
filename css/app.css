@@ -163,7 +163,8 @@ html:has(.garage) { scroll-padding-bottom: 130px; }
 .two { display: grid; grid-template: minmax(0, 1fr) / 1fr 1fr; gap: 10px; min-height: 0; }
 .pickme { --big: min(34vw, 204px); display: flex; flex-direction: column; justify-content: center; background: var(--W); border: 0; border-radius: 16px; padding: 14px 8px 16px; cursor: pointer; } .pickme:hover:enabled { box-shadow: 0 0 0 3px var(--M); } .pickme.chosen { box-shadow: 0 0 0 4px var(--K); }
 .pickme .disc .tag { right: -4%; } .pickme .prize figcaption span { font-size: 13px; } .pickme .prize figcaption b { font-size: 16px; }
-.machine { touch-action: none; cursor: grab; } .cups .hit rect { animation: pop .5s; } .cups text { font-size: 13px; } .cups .rich { font-size: 11px; }
+.machine { touch-action: none; cursor: grab; } .cups .hit rect { animation: pop .5s; } .cups text { font-size: 13px; } .cups .rich { font-size: 11px; } .pegs .hit { fill: var(--M); stroke: var(--M); stroke-width: 5; }
+.machine .won { animation: till .3s 5 alternate; } @keyframes till { to { fill: #fff; font-size: 24px; } }
 @container (max-height: 480px) { .cups text { font-size: 16px; } .cups .rich { font-size: 14px; } }
 @keyframes pop { 40% { fill: #fff; } }
 

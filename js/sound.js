@@ -38,7 +38,7 @@ function tone({ freq = 440, dur = .15, type = 'sine', gain = .15, at = 0, slide 
 }
 export const tap = () => burst({ dur: .02, freq: 2000, q: 2, gain: .15 });
 export const tick = (gain = .12, freq = 4200) => burst({ dur: .015, freq, q: 5, gain });
-export const peg = () => tone({ freq: 900 + Math.random() * 900, dur: .06, type: 'triangle', gain: .05 });
+export const peg = (row = 4) => tone({ freq: 1750 - row * 115 + Math.random() * 250, dur: .06, type: 'triangle', gain: .05 });
 export const drop = () => tone({ freq: 1250 + Math.random() * 350, dur: .06, gain: .07, slide: .55 });
 export const thunk = () => { tone({ freq: 140, dur: .14, type: 'triangle', gain: .25, slide: .6 }); burst({ dur: .04, freq: 900, q: 2, gain: .2 }); };
 export const ding = () => { tone({ freq: 1319, dur: .5, gain: .12 }); tone({ freq: 2637, dur: .35, gain: .05 }); };

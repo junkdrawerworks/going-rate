@@ -48,7 +48,10 @@ export function deal(rnd, price) {
   let got; do got = draw(rnd, 8, ['shelf'], { price }); while ([0, 2, 4, 6].some(i => near(got[i], got[i + 1])));
   return got;
 }
-const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O];
+const HUE = [PAL.R, PAL.T, PAL.M, PAL.G, PAL.O], WIN = 500;
+// A cup's color goes by what it pays now, so it's hotter each time it doubles. The cup, and the number on it.
+const heat = v => (v < 50 ? [PAL.W, PAL.K] : v < 100 ? ['#f7d774', PAL.K] : v < 200 ? [PAL.M, PAL.K] : v < 500 ? ['#ee8c3a', PAL.K] : v < 1000 ? [PAL.O, PAL.K] : [PAL.R, PAL.W]);
+const cup = (v, i) => { const [fill, ink] = heat(v); return `<rect x="${i * DIV + 1.5}" y="${CUP_TOP}" width="${DIV - 3}" height="${H - CUP_TOP + 1}" rx="5" fill="${fill}"/><text ${v < 1000 ? '' : `class="rich" textLength="${DIV - 6}" lengthAdjust="spacingAndGlyphs"`} x="${(i + .5) * DIV}" y="${CUP_TOP + 23}" text-anchor="middle" font-family="Shrikhand, serif" fill="${ink}">${money(v)}</text>`; };
 export default {
   id: 'gumdrop', name: 'Gumdrop', hue: 'R', line: 'Win gumballs, then drop them',
   art: r(26, 66, 48, 26, PAL.R, 4) + c(50, 42, 32, PAL.K) + c(50, 42, 28, PAL.L) + [[36, 50, 'R'], [50, 56, 'M'], [63, 49, 'T'], [44, 38, 'G'], [58, 34, 'O']].map(([x, y, f]) => c(x, y, 7.5, PAL[f])).join('') + r(38, 6, 24, 9, PAL.R, 3) + r(42, 74, 16, 12, PAL.K, 2),
@@ -70,21 +73,24 @@ export default {
       els.forEach((el, j) => { el.disabled = true; el.setAttribute('aria-label', `${el.getAttribute('aria-label')} ${money([a, b][j].price)}`); reveal(el, [a, b][j].price, (j === 0) === (a.price > b.price)); });
       els[got].classList.add('chosen');
       if (right) { balls++; sound.ding(); const count = s.set.querySelector('.count'); count.setAttribute('aria-label', `${balls} of 5 gumballs`); count.innerHTML = `${'●'.repeat(balls)}<span>${'●'.repeat(5 - balls)}</span>`; } else sound.lose();
-      s.say(right ? 'Right. That’s another gumball.' : 'Other one. No gumball for that.');
+      const [mine, other] = got ? [b, a] : [a, b];
+      s.say(right ? `Right, ${money(mine.price)} to ${money(other.price)}. That’s another gumball.` : `Other one. That’s ${money(mine.price)} to ${money(other.price)}, so no gumball.`);
       await s.choose([[i < 3 ? 'Next pair' : `Drop ${balls === 1 ? 'your gumball' : `all ${balls} gumballs`}`, 1, 'main']]);
     }
     const pay = [...CUPS]; let cash = 0, got = 0;
     s.set.replaceChildren(h(`<svg class="machine" viewBox="-14 -30 ${W + 28} ${H + 44}"><rect x="-14" y="-6" width="${W + 28}" height="${H + 20}" rx="26" fill="${PAL.R}"/><rect x="60" y="-28" width="200" height="30" rx="10" fill="${PAL.K}"/>
       <rect x="0" y="6" width="${W}" height="${H - 2}" rx="16" fill="#e3f1ea"/><path d="M14 30 Q18 18 34 18 L80 18" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none"/>
-      ${PEGS.map(([x, y]) => c(x, y, PEG, PAL.B)).join('')}<g class="cups">${CUPS.map((v, i) => `<g><rect x="${i * DIV + 1.500}" y="${CUP_TOP}" width="${DIV - 3}" height="${H - CUP_TOP + 1}" rx="5" fill="${i % 2 ? PAL.M : PAL.O}"/><text x="${(i + .5) * DIV}" y="${CUP_TOP + 23}" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.K}">$${v}</text></g>`).join('')}</g>
-      <text class="till" x="160" y="-7" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.M}">$0</text><g class="balls"></g><g class="aim"><path d="M0 34 l-6 -9 h12Z" fill="${PAL.K}"/><circle cy="14" r="${R}"/></g></svg>`));
-    const svg = s.set.firstElementChild, aim = svg.querySelector('.aim'), cups = [...svg.querySelectorAll('.cups g')], layer = svg.querySelector('.balls');
+      <g class="pegs">${PEGS.map(([x, y]) => c(x, y, PEG, PAL.B)).join('')}</g><g class="cups">${CUPS.map((v, i) => `<g>${cup(v, i)}</g>`).join('')}</g>
+      <text class="till" x="160" y="-7" font-size="20" text-anchor="middle" font-family="Shrikhand, serif" fill="${PAL.M}">$0 of $${WIN}</text><g class="waiting">${HUE.slice(0, balls).map((f, i) => c(268 + (i - 1) * 14, -13, 6.5, f)).join('')}</g><g class="balls"></g><g class="aim"><path d="M0 34 l-6 -9 h12Z" fill="${PAL.K}"/><circle cy="14" r="${R}"/></g></svg>`));
+    const svg = s.set.firstElementChild, aim = svg.querySelector('.aim'), cups = [...svg.querySelectorAll('.cups g')], layer = svg.querySelector('.balls'), pegs = svg.querySelector('.pegs').children, waiting = [...svg.querySelector('.waiting').children], till = svg.querySelector('.till');
+    // The peg the ball has just come off: the one it's touching. (A wall between two cups isn't one.)
+    const flash = b => { const i = PEGS.findIndex(([x, y]) => Math.hypot(b.x - x, b.y - y) < R + PEG + .5); if (i < 0) return; pegs[i].classList.add('hit'); s.wait(120).then(() => pegs[i].classList.remove('hit')); return Math.round((PEGS[i][1] - 70) / 33); };
     let x = W / 2;
     const place = v => { x = aimed(v); aim.setAttribute('transform', `translate(${x} 0)`); };
     for (let n = 0; n < balls; n++) {
       const f = HUE[n % 5];
-      aim.querySelector('circle').setAttribute('fill', f); aim.style.display = ''; place(x);
-      s.say(`${balls - n === 1 ? 'Last one' : `${balls - n} to go`}. Slide along the glass to aim, and let go to drop.`);
+      aim.querySelector('circle').setAttribute('fill', f); aim.style.display = ''; place(x); waiting[n].remove();
+      s.say(`${balls - n === 1 ? 'Last one' : `${balls - n} to go`}. ${matchMedia('(pointer: fine)').matches ? 'Slide along the glass or use the arrow keys, then drop it.' : 'Slide along the glass to aim, and let go to drop.'}`);
       s.show(h('<div class="row n1"><button type="button" class="btn main">Drop it</button></div>'));
       await new Promise(done => {
         const one = new AbortController(), o = { signal: one.signal }, go = () => { one.abort(); done(); };
@@ -97,7 +103,7 @@ export default {
         svg.addEventListener('pointerup', ev => { if (held === ev.pointerId) go(); }, o);
         svg.addEventListener('pointercancel', ev => { if (held === ev.pointerId) held = null; }, o);
         s.press(s.ctl.querySelector('button'), go);
-        addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft') place(x - 8); if (ev.key === 'ArrowRight') place(x + 8); if (ev.key === ' ' && (!control(ev) || s.ctl.contains(control(ev)))) { ev.preventDefault(); go(); } }, o);
+        addEventListener('keydown', ev => { const way = { ArrowLeft: -8, ArrowRight: 8 }[ev.key]; if (way) { const was = cupAt(x); place(x + way); if (cupAt(x) !== was) s.tell(`Over the ${money(pay[cupAt(x)])} cup, ${cupAt(x) + 1} of ${CUPS.length}.`); } if (ev.key === ' ' && (!control(ev) || s.ctl.contains(control(ev)))) { ev.preventDefault(); go(); } }, o);
         s.off.signal.addEventListener('abort', () => one.abort());
       });
       s.ctl.replaceChildren(); aim.style.display = 'none'; s.say('');
@@ -106,22 +112,25 @@ export default {
       dot.setAttribute('r', R); dot.setAttribute('fill', f); layer.append(dot);
       let spare = 0;
       await s.loop(dt => {
-        for (spare += dt; spare > STEP && !landed(b); spare -= STEP) if (onward(b) && b.vy < 400) sound.peg();
+        for (spare += dt; spare > STEP && !landed(b); spare -= STEP) if (onward(b)) { const row = flash(b); if (b.vy < 400) sound.peg(row); }
         dot.setAttribute('cx', b.x); dot.setAttribute('cy', Math.min(b.y, H - R - 2));
         return landed(b);
       });
       const k = cupAt(b.x);
-      got = pay[k]; cash += got; pay[k] *= 2; sound.ding();
-      svg.querySelector('.till').textContent = money(cash);
-      cups[k].querySelector('text').textContent = `$${pay[k]}`; cups[k].classList.add('hit');
-      if (pay[k] >= 1000) cups[k].querySelector('text').classList.add('rich');
+      const made = cash < WIN && cash + pay[k] >= WIN;
+      got = pay[k]; cash += got; pay[k] *= 2;
+      till.textContent = cash < WIN ? `${money(cash)} of $${WIN}` : money(cash);
+      cups[k].innerHTML = cup(pay[k], k); cups[k].classList.add('hit');
+      // What it takes to win gets its due when it's reached, however many are left.
+      if (made) { sound.win(); till.classList.add('won'); } else sound.ding();
       if (n === balls - 1) break;
-      s.say(`${money(got)}. That cup pays ${money(pay[k])} now.`);
-      await s.wait(1100);
+      s.say(made ? `${money(cash)}. That’s a win, and there${balls - n - 1 === 1 ? '’s one' : ` are ${balls - n - 1}`} left.` : `${money(got)}. That cup pays ${money(pay[k])} now.`);
+      await s.wait(made ? 2000 : 1100);
       dot.remove();
     }
-    s.say(balls === 1 ? `${money(cash)}, and that was your only gumball.` : `${money(got)}. That’s ${money(cash)} in all.`);
-    return s.finish('Cash out', { won: cash >= 500, items: [], cash, score: cash, mark: cash >= 500 ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'}, ${money(cash)}.` });
+    const short = cash < WIN ? `${money(WIN - cash)} short` : '';
+    s.say(balls === 1 ? `${money(cash)}, and that was your only gumball. ${short}.` : `${money(got)}. That’s ${money(cash)} in all${short ? `, ${short}` : cash - got < WIN ? ', and a win' : ''}.`);
+    return s.finish('Cash out', { won: cash >= WIN, items: [], cash, score: cash, mark: cash >= WIN ? '🟩' : '🟨', line: `${balls} gumball${balls === 1 ? '' : 's'}, ${money(cash)}.${short && ` ${short}.`}` });
   },
   record: g => g.best == null ? wins(g) : `Best: ${money(g.best)}`,
 };

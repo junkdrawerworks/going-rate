@@ -8,7 +8,8 @@ const sum = a => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100, dollars =
 const num = t => Number(t.replace(/,/g, ''));
 const sold = x => x.said.filter(t => t.startsWith('Sold to you')).length, close1 = x => x.said.filter(t => t.includes('$500 on top')).length;
 const auction = x => ({ n: sold(x), cash: 500 * close1(x), mark: sold(x) ? '🟩' : '🟥' });
-const drops = x => x.said.filter(t => /^\$/.test(t)).map(dollars);
+// What each gumball paid. The one that wins it is told by what's in the till.
+const drops = x => { let till = 0; return x.said.filter(t => /^\$/.test(t)).map(t => { const v = dollars(t), paid = t.includes('That’s a win') ? v - till : v; till += paid; return paid; }); };
 const machine = x => ({ n: 0, cash: sum(drops(x)), mark: sum(drops(x)) >= 500 ? '🟩' : '🟨', won: sum(drops(x)) >= 500 });
 // how to play, what's said when that comes off, and what it pays: n prizes, some cash, a mark. It's a win if it pays,
 // unless it says otherwise.
@@ -63,6 +64,8 @@ const parts = [
         if (id === 'paper-or-plastic') for (const t of x.said.filter(t => t.includes('How many'))) { const [, a, b] = t.match(/^You need \$?([\d.]+(?: cents?)?) to \$([\d.]+) more/), low = a.includes('cent') ? parseFloat(a) / 100 : +a; assert.ok(Math.abs(b - low - 2) < .001, t); }
         // How full the truck was, and never 90% of the limit without the neighbors.
         if (id === 'moving-day' && x.won) { const [, pc] = x.line.match(/(\d+)% (?:full, and the neighbors|of the limit)/); assert.equal(+pc, x.score); assert.equal(x.score >= 90, how === 'full', x.line); }
+        // Reaching $500 is a win there and then, and a loss says how far off it was.
+        if (id === 'gumdrop') { const at = drops(x).findIndex((v, i, a) => sum(a.slice(0, i + 1)) >= 500), all = x.said.filter(t => /^\$/.test(t)), short = `$${500 - x.cash} short.`; if (x.won) assert.match(all[at], at < all.length - 1 ? /That’s a win, and there(’s one| are \d) left\.$/ : /, and a win\.$/); else assert.ok(all.at(-1).endsWith(short) && x.line.endsWith(short), `${what} ${x.line}`); assert.doesNotMatch(x.shown, />\$\d{4}/); }
         // The cat has the last word, and a loss says what each thing was off by: together, that's how deep it got.
         if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), how === 'dry' ? /^Dry as a bone\. It will never/ : /^Dry, with 2 inches to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }
         // The kettle's time is said as well as drawn.
