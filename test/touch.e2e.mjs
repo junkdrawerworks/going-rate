@@ -77,7 +77,7 @@ const parts = {
     const f = await hand(p, c); await open(p, 'paddle-up'); const opens = await text(p, '.ask');
     await hold(p, f, 60); await pause(p, 300);
     assert.equal(await say(p), 'Keep holding. Letting go is your bid.'); assert.equal(await text(p, '.ask'), opens);
-    assert.equal(await p.locator('.paddles .up').count(), 3); assert.equal(await p.locator('.paddles .down').count(), 0); assert.equal(await p.locator('.paddles i').allTextContents().then(a => a.join('')), '');
+    assert.equal(await p.locator('.paddles .up').count(), 1); assert.equal(await p.locator('.paddles .down').count(), 0); assert.equal(await p.locator('.paddles i').allTextContents().then(a => a.join('')), '');
     await hold(p, f, 700); await p.waitForSelector('.ctl .main'); assert.match(await say(p), /^(Sold|Over|\w+ was closer)/); await pause(p, 800);
     await f.double('.ctl .main'); await pause(p, 500);
     assert.equal(await text(p, '.lot-n'), 'Lot 2 of 3'); assert.match(await say(p), /^Bidding opens/); assert.equal(await p.locator('.paddles .down').count(), 0);
@@ -371,8 +371,8 @@ const parts = {
     await open(p, 'gumdrop'); assert.match(await words(), /1 of 5 gumballs/); const two = (await names('gumdrop')).slice(1), shown = await p.locator('.pickme').evaluateAll(a => a.map(x => [x.querySelector('figcaption b').textContent, x.querySelector('figcaption span').textContent]));
     assert.deepEqual(two, shown.map(([a, b]) => `${a}. ${b}`)); await p.locator('.pickme').first().click(); await p.waitForSelector('.ctl button');
     const told = (await tree()).filter(n => n[0] === 'button').map(n => n[1]).slice(0, 2), prices = await p.locator('.pickme .tag').allTextContents(); assert.deepEqual(told, shown.map(([a, b], i) => `${a}. ${b} ${prices[i]}`));
-    await open(p, 'paddle-up'); assert.match(await words(), /no price yet/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'not in yet,in,in,in');
-    await p.locator('.hold').hover(); await p.mouse.down(); await pause(p, 400); assert.match((await p.locator('.paddles .sr').allTextContents()).join(), /^in,/); await p.mouse.up(); await said(p, /Going once/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'out,out,out,out');
+    await open(p, 'paddle-up'); assert.match(await words(), /no price yet/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'not in yet,in');
+    await p.locator('.hold').hover(); await p.mouse.down(); await pause(p, 400); assert.match((await p.locator('.paddles .sr').allTextContents()).join(), /^in,/); await p.mouse.up(); await said(p, /Going once/); assert.equal((await p.locator('.paddles .sr').allTextContents()).join(), 'out,out');
     await open(p, 'going-up'); const here = () => p.locator('.shaft [aria-current]').allTextContents(); assert.deepEqual(await here(), ['LLobby']); for (let i = 0; i < 12 && await p.locator('.ctl .n2').count(); i++) { await p.click('.ctl button'); await said(p, /Going up|One more and it goes|goes the cable/); if (/Going up/.test(await say(p))) { assert.match((await here())[0], /^1Notions/); break; } await p.waitForSelector('.ctl button', { timeout: 9000 }); await pause(p, 400); }
     await p.goto(`${base}#garage`); await names('the garage');
     await p.evaluate(async () => { const { newShow } = await import('/js/show.js'); localStorage.setItem('going-rate.v1', JSON.stringify({ other: { ...newShow(5), at: 3, marks: ['🟩', '🟨', '⬛'] } })); }); await p.goto(`${base}#show`); await names('a show');

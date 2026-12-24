@@ -168,7 +168,7 @@ html:has(.garage) { scroll-padding: calc(64px + env(safe-area-inset-top)) 0 130p
 .lot { display: flex; flex-direction: column; text-align: center; } .lot-n { font-weight: 800; color: var(--B); }
 .whose { font-size: 14px; font-weight: 700; line-height: 1.2; margin-top: 6px; }
 .ask { font: 400 42px/1.1 Shrikhand, serif; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
-.paddles { display: grid; grid-template-columns: repeat(4, 1fr); overflow: hidden; flex: none; }
+.paddles { display: grid; grid-template-columns: repeat(var(--seats), minmax(0, 25%)); justify-content: center; overflow: hidden; flex: none; }
 .paddles li { font-size: 14px; } .paddles b, .paddles i { display: block; position: relative; } .paddles i { font-style: normal; font-weight: 800; min-height: 21px; }
 .paddles svg { width: var(--paddle, 54px); margin: 0 auto -8px; transform: translateY(57%); transition: transform .22s; } .paddles .up svg { transform: none; } .paddles .down svg { transform: translateY(57%); }
 .paddles .took svg { transform: none; } .paddles .took i { color: #33560f; } .paddles .over i { color: #8f2313; text-decoration: line-through; } .paddles b, .paddles i { background: color-mix(in srgb, var(--O) 30%, var(--sand)); z-index: 1; }
@@ -322,7 +322,7 @@ div.over { --over: 48px; display: grid; gap: 10px; } div.over > :first-child { h
 /* The smallest phones on their side: the buttons get more of the width, the dial less, and the bag goes over its receipt. */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) and (max-width: 699px) {
   .stage { grid-template-columns: minmax(0, 1fr) clamp(236px, 40%, 330px); } .set { padding-right: 8px; } .say, .ctl { padding-inline: 12px max(12px, env(safe-area-inset-right)); } .say { font-size: 14px; } .ctl .row { gap: 6px; }
-  .lot { column-gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } .paddles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .paddles i { font-size: min(13px, 3.5cqw); letter-spacing: -.03em; }
+  .lot { column-gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); } .paddles i { font-size: min(13px, 3.5cqw); letter-spacing: -.03em; }
   .phone { column-gap: 10px; } .phone .dial { height: min(100cqh, 58cqw); } .calls li { padding: 4px; } .phone .disc .tag, .lot .disc .tag { right: -8%; } .next .disc .tag { right: 0; } .key.go { font-size: 15px; }
   .checkout { grid-template-columns: minmax(0, 1fr) 166px; column-gap: 12px; } .till { grid-template-columns: none; gap: 2px; } .bag { width: 48px; margin: 0 auto; } .bag b { font-size: 22px; }
   .lawn .tag { font-size: 12.5px; padding: 1px 5px; } .lawn .tag:not(.good, .bad)::before { display: none; }

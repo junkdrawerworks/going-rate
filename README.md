@@ -7,7 +7,7 @@
 <p align="center">
   <img src="docs/phone-floor.png" alt="The front page: GOING RATE in cream lettering over teal, mustard, orange and red stripes, an orange ticket for today's show, another for a new show, $61,240 won so far, and the first of the games" width="250">
   &nbsp;
-  <img src="docs/phone-paddle-up.png" alt="Paddle Up: a push lawn mower on a plinth with a blank price tag, the bidding at $530, two of three rivals' paddles down at $509 and $486, a line saying Vern's out at $509, just you and Stan, and a button that says Hold your paddle up" width="250">
+  <img src="docs/phone-paddle-up.png" alt="Paddle Up: the third lot, a pool table with a blank price tag, the bidding at $2,276, one of three rivals' paddles down, a line saying Stan's out at $2,065, and a button that says Hold your paddle up" width="250">
   &nbsp;
   <img src="docs/phone-high-water.png" alt="High Water: an orange cat on a stack of furniture in a basement with the water up to 7 inches, and a board game that was guessed at $38 and costs $31" width="250">
 </p>
@@ -32,7 +32,7 @@ Nobody is sent home early. Everything you win goes in the garage, which has a pl
 
 ## The games
 
-- **Paddle Up.** The price climbs while you hold your paddle up, and letting go is your bid. The highest bid that isn't over the going rate takes the lot, against three rivals whose paddles you can watch.
+- **Paddle Up.** The price climbs while you hold your paddle up, and letting go is your bid. The highest bid that isn't over the going rate takes the lot. You're up against one rival for the first lot, two for the second and three for the third, and you can watch their paddles.
 - **Gumdrop.** Pick the dearer of two groceries to earn gumballs, then drop them through the pegs. Each time a cup pays, it's worth double to the next ball.
 - **High Water.** Price three things from the basement. Every dollar you're off is an inch of water, and the cat is sitting at 20.
 - **Boiling Point.** Higher or lower, to the dollar, for two prizes before the kettle whistles at 50 seconds.
@@ -48,7 +48,7 @@ Nobody is sent home early. Everything you win goes in the garage, which has a pl
 
 The brands are invented. Each price is a judgment of what a thing like that costs in the US in late 2026, not any shop's price, and it moves by up to a tenth either way from show to show, so remembering last time's answer only gets you close. Within a show a thing has one price all the way through, so one you've been told is worth remembering. (Wrong Number stretches its prize's price a little further, to find four different digits.) They're all in `js/items.js`, one line each.
 
-`node test/players.mjs` plays the games with simulated players who know prices well, fairly and badly, and says how often each wins. The fair one wins about three times in four at High Water, Pecking Order, Measure Up and Going Up, and about two in five at Paper or Plastic. Then it tries the obvious tricks, like bidding a bit over double the opening every time or loading all but the dearest thing, and marks the ones that do as well as knowing prices.
+`node test/players.mjs` plays the games with simulated players who know prices well, fairly and badly, and says how often each wins. The fair one wins about three times in four at High Water, Pecking Order, Measure Up and Going Up, and about two in five at Paper or Plastic. Then it tries the obvious tricks, like letting go just after the first rival drops out or loading all but the dearest thing, and marks the ones that do as well as knowing prices.
 
 No account and no server. Your winnings stay in your browser. It works offline and installs to a phone's home screen.
 

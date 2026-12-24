@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ITEMS, about, byId, draw, tagged, priceOf } from '../js/items.js';
 import { mulberry, hashSeed } from '../js/rng.js';
 import { GAMES, MIDDLE, from, game } from '../js/games/index.js';
-import { hammer, nerve, CLOSE, BONUS } from '../js/games/paddle-up.js';
+import { hammer, nerve, rivals, opening, pace, climb, CLOSE, BONUS } from '../js/games/paddle-up.js';
 import { deal, drop, CUPS, WIN } from '../js/games/gumdrop.js';
 import { rise, DEEP, PUMPED } from '../js/games/high-water.js';
 import { SECS, LEAST, MOST } from '../js/games/boiling-point.js';
@@ -16,7 +16,7 @@ import { flow, pumped, drip, grade, FULL, NEAR, PAYS } from '../js/games/fill-er
 import { limitFor, load, best, FULL as PACKED } from '../js/games/moving-day.js';
 import { lineup, newShow, advance, prices, shareText } from '../js/show.js';
 import { Stage, aloud, money } from '../js/stage.js';
-import { players } from './players.mjs';
+import { players, tricks } from './players.mjs';
 
 const seeds = (n, f) => { for (let i = 0; i < n; i++) f(mulberry(i * 7919 + 1), i); };
 
@@ -51,9 +51,24 @@ test('Paddle Up: the highest bid that is not over', () => {
   assert.equal(hammer([500, 499, 2, 3], 500), 0);
   assert.equal(hammer([501, 600, 700, 800], 500), -1);
 });
-test('Paddle Up: the rivals go over about four times in ten', () => {
+test('Paddle Up: the rivals go over nearly half the time, and don’t know much', () => {
   const bids = []; seeds(4000, rnd => bids.push(nerve(1000, rnd))); const share = (lo, hi) => bids.filter(b => b > lo && b <= hi).length / bids.length;
-  assert.ok(Math.abs(share(1000, Infinity) - .42) < .03, `${share(1000, Infinity)}`); assert.ok(Math.abs(share(900, 1100) - .32) < .03, `within a tenth: ${share(900, 1100)}`);
+  assert.ok(Math.abs(share(1000, Infinity) - .46) < .03, `${share(1000, Infinity)}`); assert.ok(Math.abs(share(900, 1100) - .165) < .03, `within a tenth: ${share(900, 1100)}`);
+});
+test('Paddle Up: one more rival each lot, and an opening from a tenth to six tenths', () => {
+  assert.deepEqual([0, 1, 2].map(rivals), [1, 2, 3]);
+  const all = []; seeds(4000, rnd => all.push(opening(10000, rnd) / 10000)); assert.ok(Math.min(...all) >= .1 && Math.max(...all) <= .6);
+  const share = (lo, hi) => all.filter(v => v >= lo && v < hi).length / all.length; for (const lo of [.1, .15, .2, .3]) assert.ok(Math.abs(share(lo, lo * 2) - .387) < .03, `${lo} to ${lo * 2}: ${share(lo, lo * 2)}`);
+});
+test('Paddle Up: the climb sets off at twice the pace, never jumps, and even the longest is over soon', () => {
+  const steep = t => (climb(t + 1e-6) - climb(t)) / 1e-6; assert.equal(climb(0), 0); assert.ok(Math.abs(steep(0) - 2) < .001);
+  for (let t = 0; t < 3; t += .01) assert.ok(climb(t + .01) - climb(t) < .0201 && steep(t) > .999 && steep(t + .01) <= steep(t) + 1e-6, `at ${t}`);
+  // From a tenth of the price up to the price, at the slowest it goes.
+  let t = 0; while (climb(t) < Math.log(10)) t += .001; assert.ok(t / pace(() => 0) < 13, `${t / pace(() => 0)} s`);
+});
+test('Paddle Up: no trick does better than knowing what things cost', () => {
+  const N = 30000, fair = players(.2, mulberry(7), N).paddle(), t = tricks(mulberry(8), N), copying = t.copying(.3), opening = Math.max(...[1.4, 1.5, 1.6, 1.7, 1.8, 2, 2.2, 2.5].map(t.opening));
+  assert.ok(copying < fair + .005, `letting go just after the first paddle takes ${copying} of lots, and the fair player ${fair}`); assert.ok(opening < fair - .03, `a multiple of the opening takes ${opening}, and the fair player ${fair}`);
 });
 test('Gumdrop: no pair is a coin toss', () => seeds(3000, (rnd, i) => {
   const eight = deal(rnd), p = eight.map(x => x.price); assert.equal(new Set(eight.map(x => x.item.id)).size, 8);
@@ -144,7 +159,7 @@ test('the amounts in the rules are the ones the games go by', () => {
   const [lo, hi] = game('high-water').rules[0].match(/\$\d+/g).map(x => +x.slice(1)); for (const i of ITEMS.filter(x => x.tier === 'handy')) for (const end of [0, .999999]) { const v = priceOf(i, () => end); assert.ok(v >= lo && v <= hi, `${i.id} at ${v}`); }
 });
 test('the fair player wins about as often as the README says', () => {
-  const p = players(.2, mulberry(5), 700), about = { water: .75, hens: .75, tape: .78, lift: .77, bag: .43, paddle: .28, phone: .83 };
+  const p = players(.2, mulberry(5), 700), about = { water: .75, hens: .75, tape: .78, lift: .77, bag: .43, paddle: .45, phone: .83 };
   for (const [k, want] of Object.entries(about)) { const got = p[k](); assert.ok(Math.abs(got - want) < .06, `${k}: ${got.toFixed(2)}, not about ${want}`); }
 });
 

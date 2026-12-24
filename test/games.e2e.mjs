@@ -114,7 +114,9 @@ const parts = [
           }
           // On the last lot everybody's bid is up, and it went to the highest that isn't over.
           const bids = [...x.shown.matchAll(/<li class="([^"]*)">.*?<i>\$([\d,]+)<\/i>/g)].map(m => [m[1].includes('took'), num(m[2])]), { price } = lots(x)[2], best = Math.max(0, ...bids.map(b => b[1]).filter(b => b <= price)); assert.equal(bids.length, 4); assert.deepEqual(bids.filter(b => b[0]).map(b => b[1]), best ? [best] : [], what);
-          assert.ok(x.told.every(t => /^\$[\d,]+$/.test(t)), x.told.join()); if (how === 'greedy') assert.ok(x.told.length, what), assert.equal(x.said.filter(t => t.endsWith('You’re the last one up.')).length, 3, what);
+          assert.ok(x.told.every(t => /^\$[\d,]+$/.test(t)), x.told.join()); if (how === 'greedy') assert.ok(x.told.length, what), assert.equal(x.said.filter(t => t.endsWith('You’re the last one up.') || / still up\.$/.test(t)).length, 3, what);
+          // One rival for the first lot, and each one after that brings in another, who's named.
+          const opens = x.said.filter(t => t.startsWith('Bidding opens')), joined = opens.slice(1).map(t => t.match(/, and (\w+)’s in too\./)[1]), room = [...x.shown.matchAll(/<b>(\w+)<\/b><i>/g)].map(m => m[1]); assert.equal(opens.length, 3); assert.deepEqual([room.length, ...joined], [4, ...room.slice(2)], what);
         }
         // The cat has the last word, and a loss says what each thing was off by: together, that's how deep it got.
         if (id === 'high-water') { if (x.won) assert.match(x.said.at(-1), { dry: /^Dry as a bone\. It will never/, damp: /^Dry, with 2 inches to spare\. It will never/ }[how] || /^Dry, with nothing to spare\. It will never/); else { const [deep, ...off] = x.line.match(/\d+/g).map(Number); assert.equal(sum(off), deep, x.line); assert.equal(deep, x.score); } assert.doesNotMatch(x.said.join(), /\b1 inches/); }

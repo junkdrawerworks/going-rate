@@ -3,7 +3,7 @@
 // who has never seen a price tag, and the obvious tricks, beside what knowing prices gets you.
 import { draw } from '../js/items.js';
 import { mulberry, normal, shuffle } from '../js/rng.js';
-import { nerve, hammer } from '../js/games/paddle-up.js';
+import { nerve, hammer, rivals, opening, pace, climb } from '../js/games/paddle-up.js';
 import { deal, fall, CUPS } from '../js/games/gumdrop.js';
 import { rise, DEEP } from '../js/games/high-water.js';
 import { where, STOPS } from '../js/games/paper-or-plastic.js';
@@ -19,13 +19,22 @@ import { fileURLToPath } from 'node:url';
 
 const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(q => [x, ...q]));
 const no = ['car', 'pickup', 'camper', 'boat'], pct = v => `${Math.round(v * 100)}%`.padStart(4);
+// An auction: three lots, with one more rival for each. bid says when somebody lets go, by the price, the opening, the rivals'
+// paddles (lowest first) and how fast it climbs. Which of the three they take.
+const auction = (rnd, bid) => [0, 1, 2].map(i => {
+  const p = draw(rnd, 1, ['good', 'grand'])[0].price, start = opening(p, rnd), room = Array.from({ length: rivals(i) }, () => Math.max(start, nerve(p, rnd))).sort((a, b) => a - b);
+  return hammer([Math.max(start, Math.floor(bid(p, start, room, pace(rnd)))), ...room], p) === 0;
+});
+// So many seconds after the price got to `at`.
+const later = (at, start, rate, secs) => { let a = 0, b = 9; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (start * Math.exp(climb(m)) < at) a = m; else b = m; } return start * Math.exp(climb(b + rate * secs)); };
 // How often somebody with a spread of s wins at each game, in N goes. (test/games.unit.test.mjs holds the README to it.) s can
 // be how they guess instead: a price in, what they'd say out.
 export function players(s, rnd, N) {
   const g = typeof s === 'function' ? s : p => p * Math.exp(normal(rnd) * s), rate = f => { let n = 0; for (let i = 0; i < N; i++) n += f(); return n / N; };
   return {
-    // Lets go a little under what they think it's worth.
-    paddle: () => rate(() => { const p = draw(rnd, 1, ['good', 'grand'])[0].price; return hammer([Math.round(g(p) * .95), nerve(p, rnd), nerve(p, rnd), nerve(p, rnd)], p) === 0; }),
+    // Lets go a little under what they think it's worth. How many lots of the three, and how often it's none of them.
+    paddle: () => rate(() => auction(rnd, p => g(p) * .95).filter(Boolean).length / 3),
+    outbid: () => rate(() => !auction(rnd, p => g(p) * .95).some(Boolean)),
     gumballs() {
       let cash = 0, big = 0;
       for (let i = 0; i < N / 5; i++) { const w = deal(rnd); let balls = 1; for (let k = 0; k < 8; k += 2) if ((g(w[k].price) > g(w[k + 1].price)) === (w[k].price > w[k + 1].price)) balls++; const pay = [...CUPS]; let c = 0; while (balls--) { const k = fall(100 + rnd() * 120, rnd); c += pay[k]; pay[k] *= 2; } cash += c; big += c >= 500; }
@@ -69,7 +78,8 @@ export function hands(sd, rnd, N) {
 export const tricks = (rnd, N) => {
   const rate = f => { let n = 0; for (let i = 0; i < N; i++) n += f(); return n / N; }, sum = a => a.reduce((x, y) => x + y, 0);
   return {
-    opening: x => rate(() => { const p = draw(rnd, 1, ['good', 'grand'])[0].price, start = Math.max(1, Math.round(p * (.22 + rnd() * .25))); return hammer([Math.floor(start * x), nerve(p, rnd), nerve(p, rnd), nerve(p, rnd)], p) === 0; }),
+    opening: x => rate(() => auction(rnd, (p, start) => start * x).filter(Boolean).length / 3),
+    copying: late => rate(() => auction(rnd, (p, start, room, pace) => later(room[0], start, pace, late)).filter(Boolean).length / 3),
     always: v => rate(() => draw(rnd, 3, ['handy']).reduce((w, i) => (w > DEEP ? w : rise(w, v, i.price)), 0) <= DEEP),
     low: v => rate(() => { const l = ride(rnd).map(x => x.price); let f = 0, w = 0; for (let k = 1; f < 10 && w < 2; k++) if ((l[k - 1] < v) === (l[k] > l[k - 1])) f++; else w++; return f === 10; }),
     butTheDearest: g => rate(() => { const p = [...draw(rnd, 3, ['grand'], { gap: 1.1 }), ...draw(rnd, 3, ['good'])].map(x => x.price); return load(sum(p) - Math.max(...p), limitFor(p, TRUCKS[g][1])) !== 'over'; }),
@@ -79,8 +89,8 @@ export const tricks = (rnd, N) => {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const N = +process.argv[2] || 1500, rnd = mulberry(5);
   const tell = (who, s, rnd) => {
-    const all = Object.fromEntries(Object.entries(players(s, rnd, N)).map(([k, f]) => [k, f()])), { paddle, gumballs, water, bag, tape, hens, phone, lift, move } = all;
-    console.log(`${who}:  Paddle Up ${pct(paddle)} a lot · Gumdrop ${pct(gumballs[0])} for $500, $${Math.round(gumballs[1])} a go · High Water ${pct(water)} · Paper or Plastic ${pct(bag)}\n  Measure Up ${pct(tape)} · Pecking Order ${pct(hens)} · Wrong Number ${pct(phone)} · Going Up ${pct(lift)} to the roof · Moving Day ${move.map(([ok, full]) => `${pct(ok)}/${pct(full).trim()} full`).join(', ')}`);
+    const all = Object.fromEntries(Object.entries(players(s, rnd, N)).map(([k, f]) => [k, f()])), { paddle, outbid, gumballs, water, bag, tape, hens, phone, lift, move } = all;
+    console.log(`${who}:  Paddle Up ${pct(paddle)} a lot, and none of the three ${pct(outbid).trim()} · Gumdrop ${pct(gumballs[0])} for $500, $${Math.round(gumballs[1])} a go · High Water ${pct(water)} · Paper or Plastic ${pct(bag)}\n  Measure Up ${pct(tape)} · Pecking Order ${pct(hens)} · Wrong Number ${pct(phone)} · Going Up ${pct(lift)} to the roof · Moving Day ${move.map(([ok, full]) => `${pct(ok)}/${pct(full).trim()} full`).join(', ')}`);
     return all;
   };
   const [, average] = [.12, .2, .35].map(s => tell(`spread ${s}`, s, rnd));
@@ -96,7 +106,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // Each beside the average player. One that does as well, or within 5 points of it, is marked.
   console.log('\ntricks that take no idea of prices, beside the average player (* within 5 points, or better)');
   const t = tricks(more, N * 4), beside = (what, got, fair) => console.log(`${got > fair - .05 ? '*' : ' '} ${pct(got)} against ${pct(fair)}  ${what}`);
-  beside('Paddle Up: let go at 2.12 times the opening bid, a lot', t.opening(2.12), average.paddle);
+  const [often, x] = Array.from({ length: 15 }, (_, i) => 1.2 + i / 10).map(x => [t.opening(x), x]).sort((a, b) => b[0] - a[0])[0];
+  beside(`Paddle Up: let go at ${x.toFixed(1)} times the opening bid, the best there is, a lot`, often, average.paddle);
+  beside('Paddle Up: let go 0.3 seconds after the first paddle drops, a lot', t.copying(.3), average.paddle);
   beside('High Water: always $30', t.always(30), average.water);
   beside('Going Up: more when the last was under $200, less when it wasn’t', t.low(200), average.lift);
   PACES.forEach(s => { const [a, b] = [halves, mine].map(x => boiled(x, s)); beside(`Boiling Point: halving, ${s} seconds a guess, at least one prize`, a[0], b[0]); beside(`Boiling Point: halving, ${s} seconds a guess, both`, a[1], b[1]); });
